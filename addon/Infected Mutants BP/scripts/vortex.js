@@ -113,6 +113,10 @@ export function cancelVortex(boss) {
     active.delete(id);
 }
 
+export function isVortexActive(bossId) {
+    return active.has(bossId);
+}
+
 function spawnRingParticles(dim, origin, radius, points, particleId) {
     for (let i = 0; i < points; i++) {
         const angle = (2 * Math.PI * i) / points;
@@ -147,8 +151,7 @@ function pullPulse(boss, stepIndex) {
     if (stepIndex === 0 || stepIndex === 4 || stepIndex === 8) {
         const pitch = 0.62 + stepIndex * 0.065;
         try {
-            dim.playSound("mob.endermen.portal", origin, { volume: 2.5, pitch });
-            dim.playSound("block.amethyst_block.chime", origin, { volume: 2.2, pitch: pitch + 0.15 });
+            dim.playSound("infected.mutant.tinkle", origin, { volume: 2.2, pitch: pitch + 0.15 });
         } catch {}
     }
 
@@ -161,6 +164,7 @@ function pullPulse(boss, stepIndex) {
     }
 
     const shakeOnThisPulse = stepIndex === 2 || stepIndex === 6 || stepIndex === 10;
+    let streamsDrawn = 0;
     for (const target of candidates) {
         try {
             if (!target || target.id === boss.id || !eligible(target)) continue;
@@ -183,6 +187,24 @@ function pullPulse(boss, stepIndex) {
                 }
                 const lift = dy > 1.5 ? 0 : horiz < VORTEX.pullBrakeRadius ? 0.08 : VORTEX.pullLift;
                 safeKnockback(target, dx, dz, strength, lift, 0.48, 0.95, true);
+
+                // Spectator-visible gravity tether stream particles pulling toward the boss's chest
+                if (streamsDrawn < 4 && stepIndex % 2 === 0 && horiz >= 3.5) {
+                    streamsDrawn++;
+                    const chestY = origin.y + 2.2;
+                    for (const frac of [0.25, 0.55, 0.8]) {
+                        try {
+                            dim.spawnParticle(
+                                frac === 0.55 ? "infected:slam_wave_shards" : "minecraft:mob_portal",
+                                {
+                                    x: p.x + dx * frac,
+                                    y: p.y + 1.0 + (chestY - (p.y + 1.0)) * frac,
+                                    z: p.z + dz * frac,
+                                }
+                            );
+                        } catch {}
+                    }
+                }
             }
 
             if (shakeOnThisPulse && target.typeId === "minecraft:player") {
@@ -194,28 +216,37 @@ function pullPulse(boss, stepIndex) {
     }
 }
 
-function detonateNova(boss) {
+function detonateNova(boss, helpers = {}) {
     const dim = boss.dimension;
     const origin = boss.location;
+    const dmgScale = helpers?.getDamageScale?.(boss) ?? 1.0;
+    const kbScale = helpers?.getKnockbackScale?.(boss) ?? 1.0;
 
     try {
-        dim.spawnParticle("infected:crystal_nova_ring", { x: origin.x, y: origin.y + 0.1, z: origin.z });
+        // Multi-layered outward violet nova release burst (readable from spectator height)
+        dim.spawnParticle("infected:crystal_nova_ring", { x: origin.x, y: origin.y + 0.15, z: origin.z });
+        dim.spawnParticle("infected:crystal_nova_ring", { x: origin.x, y: origin.y + 1.6, z: origin.z });
+        dim.spawnParticle("infected:overdrive_cataclysm", { x: origin.x, y: origin.y + 0.4, z: origin.z });
         dim.spawnParticle("infected:enrage_burst", { x: origin.x, y: origin.y + 2.0, z: origin.z });
-        dim.playSound("random.explode", origin, { volume: 2.0, pitch: 0.55 });
-        dim.playSound("mace.heavy_smash_ground", origin, { volume: 2.0, pitch: 0.65 });
-        dim.playSound("block.amethyst_cluster.break", origin, { volume: 1.8, pitch: 0.5 });
+        dim.spawnParticle("minecraft:knockback_roar_particle", { x: origin.x, y: origin.y + 1.2, z: origin.z });
+        dim.playSound("random.explode", origin, { volume: 2.8, pitch: 0.55 });
+        dim.playSound("mace.heavy_smash_ground", origin, { volume: 2.8, pitch: 0.65 });
+        dim.playSound("infected.mutant.fracture", origin, { volume: 2.4, pitch: 0.5 });
     } catch {}
 
-    // Expanding 360-degree ground shard & dust shockwave rings out to 12 blocks
-    spawnRingParticles(dim, origin, 3.5, 10, "infected:slam_wave_shards");
-    spawnRingParticles(dim, origin, 3.5, 10, "minecraft:dust_plume");
+    // Expanding 360-degree crystal shard, dirt debris & dust shockwave rings out to 12 blocks
+    spawnRingParticles(dim, origin, 3.5, 12, "infected:slam_wave_shards");
+    spawnRingParticles(dim, origin, 3.5, 10, "infected:slam_dirt_debris");
+    spawnRingParticles(dim, origin, 3.5, 8, "minecraft:dust_plume");
     system.runTimeout(() => {
-        spawnRingParticles(dim, origin, 7.5, 16, "infected:slam_wave_shards");
-        spawnRingParticles(dim, origin, 7.5, 16, "minecraft:dust_plume");
+        spawnRingParticles(dim, origin, 7.5, 18, "infected:slam_wave_shards");
+        spawnRingParticles(dim, origin, 7.5, 14, "infected:slam_dirt_debris");
+        spawnRingParticles(dim, origin, 7.5, 10, "minecraft:dust_plume");
     }, 2);
     system.runTimeout(() => {
-        spawnRingParticles(dim, origin, 11.5, 20, "infected:slam_wave_shards");
-        spawnRingParticles(dim, origin, 11.5, 20, "minecraft:dust_plume");
+        spawnRingParticles(dim, origin, 11.5, 22, "infected:slam_wave_shards");
+        spawnRingParticles(dim, origin, 11.5, 16, "infected:slam_dirt_debris");
+        spawnRingParticles(dim, origin, 11.5, 12, "minecraft:dust_plume");
     }, 4);
 
     const seen = new Set([boss.id]);
@@ -240,8 +271,8 @@ function detonateNova(boss) {
 
             seen.add(target.id);
             const isCore = horiz <= VORTEX.novaCoreRange;
-            const dmg = Math.round(VORTEX.novaDamage * (isCore ? 1 : VORTEX.novaEdgeScale));
-            const push = isCore ? VORTEX.novaPushCore : VORTEX.novaPushEdge;
+            const dmg = Math.max(1, Math.round(VORTEX.novaDamage * (isCore ? 1 : VORTEX.novaEdgeScale) * dmgScale));
+            const push = (isCore ? VORTEX.novaPushCore : VORTEX.novaPushEdge) * kbScale;
             const lift = isCore ? VORTEX.novaLiftCore : VORTEX.novaLiftEdge;
             const outX = horiz > 0.01 ? dx : Math.cos(seen.size * 2.1);
             const outZ = horiz > 0.01 ? dz : Math.sin(seen.size * 2.1);
@@ -286,7 +317,7 @@ function detonateNova(boss) {
     } catch {}
 }
 
-export function updateVortex(boss, tick) {
+export function updateVortex(boss, tick, helpers = {}) {
     const id = boss.id;
     if (active.has(id)) return true;
     if (ownsPose(boss)) {
@@ -334,17 +365,35 @@ export function updateVortex(boss, tick) {
         return false;
     }
     active.set(id, state);
-    cooldown.set(id, tick + VORTEX.cooldown);
+    const cd = Math.max(40, Math.round(VORTEX.cooldown * (helpers?.getCooldownScale?.(boss) ?? 1.0)));
+    cooldown.set(id, tick + cd);
     system.runTimeout(() => {
-        if (cooldown.get(id) === tick + VORTEX.cooldown) cooldown.delete(id);
-    }, VORTEX.cooldown);
+        if (cooldown.get(id) === tick + cd) cooldown.delete(id);
+    }, cd);
 
     try {
-        boss.dimension.playSound("block.amethyst_block.chime", origin, { volume: 1.4, pitch: 0.45 });
+        boss.dimension.playSound("infected.mutant.tinkle", origin, { volume: 1.4, pitch: 0.45 });
         boss.dimension.playSound("mob.endermen.portal", origin, { volume: 1.2, pitch: 0.55 });
     } catch {}
 
     const ready = () => active.get(id) === state && !state.cancelled && ownsPose(boss);
+
+    // Both fists plant before the pull begins.
+    system.runTimeout(() => {
+        if (!ready()) return;
+        try {
+            const { x, y, z } = boss.location;
+            const yaw = boss.getRotation().y * Math.PI / 180;
+            for (const side of [-2.23, 2.23]) {
+                const fx = x - Math.sin(yaw) * 1.64 + Math.cos(yaw) * side;
+                const fz = z + Math.cos(yaw) * 1.64 + Math.sin(yaw) * side;
+                boss.dimension.spawnParticle("infected:slam_dirt_impact", { x: fx, y: y + 0.08, z: fz });
+                boss.dimension.spawnParticle("infected:slam_fist_impact", { x: fx, y: y + 0.08, z: fz });
+            }
+            boss.dimension.playSound("mace.heavy_smash_ground", boss.location, { volume: 2.4, pitch: 0.65 });
+            boss.dimension.playSound("dig.gravel", boss.location, { volume: 2.2, pitch: 0.65 });
+        } catch {}
+    }, 6);
 
     // 1.20s gravity pull channel (t = 9..33 ticks, every 2 ticks)
     let stepIndex = 0;
@@ -368,7 +417,7 @@ export function updateVortex(boss, tick) {
     system.runTimeout(() => {
         if (!ready() || state.detonated) return;
         state.detonated = true;
-        detonateNova(boss);
+        detonateNova(boss, helpers);
     }, VORTEX.novaTick);
 
     // End animation & resume Phase 2 combat

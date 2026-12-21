@@ -2,28 +2,28 @@ import { system, GameMode } from "@minecraft/server";
 
 // Phase 2 signature combo: Retreat Teleport (1.45s) -> 6-Spike Back-Pluck Barrage (3.20s).
 // Timings are in 20Hz ticks synced 1:1 to animation.mutant_zombie.teleport (1.45s) and
-// animation.mutant_zombie.throw_barrage (3.20s = 64 ticks).
+// animation.mutant_zombie.throw_barrage (4.25s = 85 ticks).
 export const BARRAGE = {
-    triggerMaxRange: 16.0,
-    triggerMaxHeight: 5.0,
-    retreatDistances: [26, 22, 30, 19],
+    triggerMaxRange: 24.0,
+    triggerMaxHeight: 6.0,
+    retreatDistances: [26, 22, 30, 19, 14, 10],
     retreatAnglesDeg: [0, 25, -25, 55, -55, 85, -85, 115, -115],
     retreatYOffsets: [0, 1, -1, 2, -2, 3, -3],
     teleportWarnTick: 7,     // 0.35s warning rift at retreat spot
     teleportBlinkTick: 15,   // 0.75s exact vanished midpoint of teleport clip
     barrageStartTick: 28,    // 1.40s seamless handoff into throw_barrage
-    stompTick: 5,            // 0.25s right foot anchor stomp into wide stance
-    recoveryEnd: 64,         // 3.20s exact end of throw_barrage
-    cooldown: 260,           // 13.0s between retreat barrages
-    triggerChance: 0.45,     // keeps Phase 2 cycling naturally between Vortex, Barrage, Slam & Blink
-    // Exact release (+0.02s finger open) and pluck-jolt (+0.07s) frames from Entity Maker
+    stompTick: 7,            // 0.35s right foot anchor stomp into wide stance
+    recoveryEnd: 85,         // 4.25s exact end of throw_barrage
+    cooldown: 220,           // 11.0s between retreat barrages
+    triggerChance: 0.85,     // boss_brain already weights moves; keep high so chosen barrages reliably fire
+    // Nearest ticks to finger opening and the shoulder recoil 0.12s after each grab.
     throws: [
-        { hand: "right", joltTick: 7,  releaseTick: 11, speed: 2.45, spread: 0.45, finisher: false },
-        { hand: "left",  joltTick: 12, releaseTick: 19, speed: 2.50, spread: -0.45, finisher: false },
-        { hand: "right", joltTick: 20, releaseTick: 27, speed: 2.55, spread: 0.50, finisher: false },
-        { hand: "left",  joltTick: 28, releaseTick: 35, speed: 2.60, spread: -0.50, finisher: false },
-        { hand: "right", joltTick: 36, releaseTick: 43, speed: 2.70, spread: 0.35, finisher: false },
-        { hand: "left",  joltTick: 44, releaseTick: 52, speed: 3.00, spread: 0.0,  finisher: true },
+        { hand: "right", joltTick: 10, releaseTick: 16, speed: 2.45, spread: 0.45, finisher: false },
+        { hand: "left",  joltTick: 18, releaseTick: 26, speed: 2.50, spread: -0.45, finisher: false },
+        { hand: "right", joltTick: 28, releaseTick: 36, speed: 2.55, spread: 0.50, finisher: false },
+        { hand: "left",  joltTick: 38, releaseTick: 46, speed: 2.60, spread: -0.50, finisher: false },
+        { hand: "right", joltTick: 48, releaseTick: 56, speed: 2.70, spread: 0.35, finisher: false },
+        { hand: "left",  joltTick: 58, releaseTick: 69, speed: 3.00, spread: 0.0,  finisher: true },
     ],
 };
 
@@ -170,7 +170,7 @@ function spawnPluckFeedback(boss, target, hand, index, helpers) {
         };
         dim.spawnParticle("infected:slam_wave_shards", pluckLoc);
         dim.spawnParticle("minecraft:mob_portal", pluckLoc);
-        dim.playSound("block.amethyst_cluster.break", pluckLoc, {
+        dim.playSound("infected.mutant.fracture", pluckLoc, {
             volume: 1.0,
             pitch: 0.72 + index * 0.08,
         });
@@ -200,10 +200,12 @@ function fireBarrageSpike(boss, primaryTarget, shot, index, helpers) {
         const sideSign = shot.hand === "right" ? 1 : -1;
 
         // Spawn out of the exact throwing hand (right or left) in front of the shoulder
+        const forward = shot.finisher ? 3.36 : 3.5;
+        const lateral = (shot.finisher ? 1.27 : 0.55) * sideSign;
         let spawnLoc = {
-            x: bLoc.x + fwdX * 1.65 + rightX * (0.95 * sideSign),
-            y: bLoc.y + 3.15,
-            z: bLoc.z + fwdZ * 1.65 + rightZ * (0.95 * sideSign),
+            x: bLoc.x + fwdX * forward + rightX * lateral,
+            y: bLoc.y + (shot.finisher ? 3.64 : 3.54),
+            z: bLoc.z + fwdZ * forward + rightZ * lateral,
         };
         try {
             const blk = dim.getBlock(spawnLoc);
@@ -248,9 +250,9 @@ function fireBarrageSpike(boss, primaryTarget, shot, index, helpers) {
         helpers.registerProjectile(proj.id, boss.id, true);
 
         try {
-            dim.playSound("mob.irongolem.throw", spawnLoc, {
-                volume: shot.finisher ? 2.4 : 1.7,
-                pitch: shot.finisher ? 0.58 : 0.78 + index * 0.05,
+            dim.playSound("item.trident.throw", spawnLoc, {
+                volume: shot.finisher ? 2.4 : 1.9,
+                pitch: shot.finisher ? 0.62 : 0.76 + index * 0.06,
             });
             dim.spawnParticle("minecraft:mob_portal", spawnLoc);
             if (shot.finisher) {
@@ -283,6 +285,10 @@ export function cancelBarrage(boss) {
     if (!state) return;
     state.cancelled = true;
     active.delete(id);
+}
+
+export function isBarrageActive(bossId) {
+    return active.has(bossId);
 }
 
 export function updateBarrage(boss, tick, helpers) {
@@ -327,16 +333,18 @@ export function updateBarrage(boss, tick, helpers) {
     }
 
     active.set(id, state);
-    cooldown.set(id, tick + BARRAGE.cooldown);
+    const cd = Math.max(40, Math.round(BARRAGE.cooldown * (helpers.getCooldownScale?.(boss) ?? 1.0)));
+    cooldown.set(id, tick + cd);
     system.runTimeout(() => {
-        if (cooldown.get(id) === tick + BARRAGE.cooldown) cooldown.delete(id);
-    }, BARRAGE.cooldown);
+        if (cooldown.get(id) === tick + cd) cooldown.delete(id);
+    }, cd);
     helpers.onBarrageStarted?.(id, tick);
 
-    // Departure rift effects
+    // Departure rift + afterimage silhouette effects
     try {
         helpers.spawnRiftBurst(dim, boss.location, 3.0);
-        dim.playSound("mob.endermen.portal", boss.location, { volume: 1.3, pitch: 0.58 });
+        dim.spawnParticle("infected:teleport_afterimage", { x: boss.location.x, y: boss.location.y + 0.1, z: boss.location.z });
+        dim.playSound("mob.endermen.portal", boss.location, { volume: 2.2, pitch: 0.58 });
     } catch {}
 
     const teleportReady = () => active.get(id) === state && !state.cancelled && ownsTeleportPhase(boss);
@@ -370,6 +378,7 @@ export function updateBarrage(boss, tick, helpers) {
             if (!dest) return;
 
             helpers.spawnRiftBurst(dim, departLoc, 2.8);
+            dim.spawnParticle("infected:teleport_afterimage", { x: departLoc.x, y: departLoc.y + 0.1, z: departLoc.z });
             const moved = boss.tryTeleport(dest, {
                 checkForBlocks: true,
                 keepVelocity: false,
@@ -380,7 +389,7 @@ export function updateBarrage(boss, tick, helpers) {
                 helpers.spawnRiftBurst(dim, dest, 3.2);
                 dim.spawnParticle("infected:enrage_burst", { x: dest.x, y: dest.y + 2.2, z: dest.z });
                 dim.playSound("mob.endermen.portal", dest, { volume: 2.4, pitch: 0.52 });
-                dim.playSound("block.amethyst_block.chime", dest, { volume: 2.0, pitch: 0.65 });
+                dim.playSound("infected.mutant.tinkle", dest, { volume: 2.0, pitch: 0.65 });
                 try {
                     boss.runCommandAsync?.("camerashake add @a[r=36] 0.22 0.45 positional");
                 } catch {}
@@ -406,7 +415,7 @@ export function updateBarrage(boss, tick, helpers) {
             return;
         }
 
-        // Anchor stomp into wide barrage stance (0.25s into throw_barrage)
+        // Anchor stomp into wide barrage stance (0.35s into throw_barrage)
         system.runTimeout(() => {
             if (!barrageReady()) return;
             try {

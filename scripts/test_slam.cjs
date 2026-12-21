@@ -14,9 +14,9 @@ function advance(to) {
         for (const job of jobs.filter(j => j.at === system.currentTick)) job.fn();
     }
 }
-const {updateSlam, interruptSlam} = Function("system", "GameMode", "EntityDamageCause",
+const {updateSlam, interruptSlam, scheduleRoarSlams, isSlamDamage} = Function("system", "GameMode", "EntityDamageCause",
     source.replace(/^import .*;/, "").replaceAll("export function", "function") +
-    "\nreturn {updateSlam, interruptSlam};")(system, {creative:"creative", spectator:"spectator"}, {entityAttack:"attack"});
+    "\nreturn {updateSlam, interruptSlam, scheduleRoarSlams, isSlamDamage};")(system, {creative:"creative", spectator:"spectator"}, {entityAttack:"attack"});
 function target(id, x, z, y=0, typeId="minecraft:player") {
     return {
         id, typeId, location:{x,y,z}, damage:[], push:[], impulses:[], cleared:0, shake:[],
@@ -75,15 +75,15 @@ for (const tick of [0,180]) {
     assert.equal(golem.push.length, 0, "Iron Golem should bypass applyKnockback via applyImpulse");
     advance(tick+36);
     assert(!state["infected:slamming"]);
-    assert.deepEqual(sounds.filter(([t])=>t>=tick).map(([t])=>t-tick),[8,16,16]);
+    assert.deepEqual(sounds.filter(([t])=>t>=tick).map(([t])=>t-tick),[8,16,16,16]);
     for(let i=0;i<=8;i++) {
         const expectedR = 0.55+11.45*i/8;
-        assert(particles.some(([t,r,n])=>t===tick+16+i && n==="minecraft:dust_plume" && Math.abs(r-expectedR)<1e-6));
-        assert(particles.some(([t,r,n])=>t===tick+16+i && n==="infected:slam_wave_shards" && Math.abs(r-expectedR)<1e-6));
+        assert(particles.some(([t,r,n])=>t===tick+16+i && n==="infected:slam_dirt_debris" && Math.abs(r-expectedR)<1e-6));
+        assert(particles.some(([t,r,n])=>t===tick+16+i && n==="infected:slam_dirt_crumble" && Math.abs(r-expectedR)<1e-6));
     }
     assert(!particles.some(([t])=>t>tick+24));
-    assert.equal(particles.filter(([t,r,n])=>t===tick+16 && r>3 && n==="minecraft:dust_plume").length,6);
-    assert.equal(particles.filter(([t,r,n])=>t===tick+16 && r>3 && n==="infected:slam_fist_impact").length,2);
+    assert.equal(particles.filter(([t,r,n])=>t===tick+16 && r>3 && n==="infected:slam_dirt_debris").length,6);
+    assert.equal(particles.filter(([t,r,n])=>t===tick+16 && r>3 && n==="infected:slam_dirt_impact").length,2);
 }
 assert.deepEqual(north.damage,[14,14]);
 assert.deepEqual(north.shake,[16,196]);
@@ -106,3 +106,48 @@ for (const tick of [360,540]) {
     assert(!sounds.some(([t])=>t>=tick+16));
 }
 console.log("PASS: north wedge, height/range/angle limits, exclusions, two swings, timing, wave, hurt and death");
+
+state["infected:dying"]=false;
+state["infected:roaring"]=true;
+const rear=target("rear",0,6), outer=target("outer",9,0), above=target("above",0,1,2.1);
+entities.push(rear,outer,above);
+scheduleRoarSlams(boss);
+advance(599);
+assert.deepEqual(rear.damage,[]);
+for (const [tick,count] of [[600,1],[614,1],[631,2]]) {
+    advance(tick);
+    assert(isSlamDamage(boss,golem,tick));
+    assert.equal(particles.filter(([t,,n])=>t===tick && n==="infected:slam_dirt_impact").length,count);
+    for (const kind of ["infected:slam_dirt_debris","infected:slam_dirt_crumble"])
+        assert(particles.some(([t,,n])=>t===tick && n===kind));
+}
+assert.deepEqual(rear.damage,[6,6,10]);
+assert.deepEqual(outer.damage,[10]);
+assert.deepEqual(above.damage,[]);
+assert.deepEqual(north.damage,[14,14,6,6,10]);
+assert.deepEqual(golem.damage,[14,14,6,6,10]);
+for (const e of excluded.filter(e=>["boss","other","stand","creative"].includes(e.id))) assert.deepEqual(e.damage,[]);
+scheduleRoarSlams(boss);
+state["infected:dying"]=true;
+advance(690);
+assert.deepEqual(rear.damage,[6,6,10]);
+assert(!particles.some(([t])=>t>631));
+
+// Heavy resistant boss knocked back ~12 blocks by Roar final slam (tick +51)
+state["infected:dying"]=false;
+state["infected:roaring"]=true;
+const heavyBoss = Object.assign(target("heavyBoss", 8, 0, 0, "minecraft:warden"), {
+    isValid: () => true,
+    dimension: { id: "overworld" },
+    tryTeleport(dest, opts) {
+        if (!opts?.checkForBlocks) return false;
+        this.location = { ...dest };
+        return true;
+    },
+});
+entities.push(heavyBoss);
+scheduleRoarSlams(boss);
+advance(690 + 70);
+assert(heavyBoss.location.x - 8 >= 11.5, `Roar must launch heavy boss ~12 blocks, moved ${(heavyBoss.location.x - 8).toFixed(2)}`);
+
+console.log("PASS: roar slam timing, single/double fists, 360 damage, 12-block heavy knockback, exclusions and death cancellation");

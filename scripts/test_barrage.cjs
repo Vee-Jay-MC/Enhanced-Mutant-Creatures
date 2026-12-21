@@ -158,45 +158,47 @@ advance(28);
 assert.equal(state["infected:teleporting"], false);
 assert.equal(state["infected:barraging"], true);
 
-// Advance through the full 64-tick (3.20s) throw_barrage clip -> tick 92
-advance(92);
-assert.equal(state["infected:barraging"], false, "Barrage must finish cleanly at tick 28+64=92");
+// Advance through the full 85-tick (4.25s) throw_barrage clip
+advance(112);
+assert.equal(state["infected:barraging"], true);
+advance(113);
+assert.equal(state["infected:barraging"], false, "Barrage must finish cleanly at tick 28+85=113");
 assert.equal(spawnedProjectiles.length, 6, "Must launch exactly 6 alternating obsidian spikes");
 assert.equal(registeredProjectiles.length, 6, "All 6 spikes must register with activeProjectiles");
 
 // Verify exact release ticks (28 + releaseTick) and strictly alternating Right -> Left hands!
-// Boss is at (0.5, 0, +13.5) facing player at (0, 0, 0) -> fwd = (0, -1), right = (+1, 0)!
-// So right hand spawns at x > boss.x, left hand spawns at x < boss.x!
-const expectedTicks = BARRAGE.throws.map((t) => 28 + t.releaseTick);
+const expectedTicks = [16, 26, 36, 46, 56, 69].map(t => 28 + t);
 assert.deepEqual(
     spawnedProjectiles.map((p) => p.tick),
     expectedTicks
 );
 spawnedProjectiles.forEach((p, idx) => {
-    const hand = BARRAGE.throws[idx].hand;
-    if (hand === "right") {
-        assert(p.spawnLoc.x > boss.location.x + 0.5, `Shot #${idx + 1} (right) should spawn on +X side`);
-    } else {
-        assert(p.spawnLoc.x < boss.location.x - 0.5, `Shot #${idx + 1} (left) should spawn on -X side`);
-    }
+    // Project onto the boss's local axes after the off-center retreat.
+    const { x, z } = boss.location;
+    const dx = p.spawnLoc.x - x, dz = p.spawnLoc.z - z;
+    const side = (dx * z - dz * x) / Math.hypot(x, z);
+    const forward = -(dx * x + dz * z) / Math.hypot(x, z);
+    const expectedSide = [0.55, -0.55, 0.55, -0.55, 0.55, -1.27][idx];
+    assert(Math.abs(side - expectedSide) < 0.001, 'Wrong release hand or offset');
+    assert(Math.abs(forward - (idx === 5 ? 3.36 : 3.5)) < 0.001);
     assert(p.velocity && p.velocity.z < 0, `Shot #${idx + 1} must fly toward player (-Z)`);
 });
 
 // Verify back-pluck shard particles, anchor stomp, and finisher roar fired
 assert(particles.filter((p) => p.name === "infected:slam_wave_shards").length === 6);
 assert(sounds.some((s) => s.tick === 28 + BARRAGE.stompTick && s.name === "mob.ravager.step"));
-assert(sounds.some((s) => s.tick === 28 + 52 && s.name === "mob.ravager.roar"));
+assert(sounds.some((s) => s.tick === 28 + 69 && s.name === "mob.ravager.roar"));
 
 // 3. Death cancellation mid-barrage stops remaining spikes
 const countBefore = spawnedProjectiles.length;
 boss.location = { x: 0, y: 0, z: 4 };
 advance(260);
 assert.equal(updateBarrage(boss, 260, helpers), true);
-advance(260 + 28 + 20); // 2 spikes fired (ticks +11 and +19)
+advance(260 + 28 + 27); // Two spikes fired at +16 and +26
 assert.equal(spawnedProjectiles.length, countBefore + 2);
 state["infected:dying"] = true;
 cancelBarrage(boss);
-advance(260 + 100);
+advance(260 + 120);
 assert.equal(spawnedProjectiles.length, countBefore + 2, "No more spikes may fire after death cancel");
 
 // 4. World-reload recovery unstucks barraging state

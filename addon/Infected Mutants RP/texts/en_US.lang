@@ -2,3 +2,5 @@ entity.infected:mutant_zombie.name=Mutant Zombie
 entity.infected:crystal_projectile.name=Obsidian Spike
 item.spawn_egg.entity.infected:mutant_zombie.name=Infected Mutants
 item.infected:infected_shard.name=Infected Crystal Shard
+item.infected:duel_wand.name=Mob Battle Duel Wand
+item.infected:mutant_catalyst.name=Mutant Summoning Catalyst

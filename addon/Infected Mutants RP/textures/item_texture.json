@@ -4,6 +4,12 @@
   "texture_data": {
     "infected_shard": {
       "textures": "textures/items/infected_shard"
+    },
+    "duel_wand": {
+      "textures": "textures/items/duel_wand"
+    },
+    "mutant_catalyst": {
+      "textures": "textures/items/mutant_catalyst"
     }
   }
 }

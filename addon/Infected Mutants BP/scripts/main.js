@@ -1,16 +1,55 @@
 import { world, system, EntityDamageCause, GameMode } from "@minecraft/server";
-
-import { updateSlam, interruptSlam, isSlamDamage } from "./slam.js";
-import { updateVortex, cancelVortex, isVortexDamage } from "./vortex.js";
-import { updateBarrage, cancelBarrage } from "./barrage.js";
+import { updateSlam, interruptSlam, isSlamDamage, isSlamActive, scheduleRoarSlams } from "./slam.js";
+import { updateVortex, cancelVortex, isVortexDamage, isVortexActive } from "./vortex.js";
+import { updateBarrage, cancelBarrage, isBarrageActive } from "./barrage.js";
+import { purgeCheeseEffects, findBossTarget, chooseMoveOrder, recordMove, getActiveMoveLabel, clearBrainState } from "./boss_brain.js";
+import { updateSkyDunk, cancelSkyDunk, isSkyDunkDamage, isSkyDunkActive } from "./skydunk.js";
+import { checkOverdrive, triggerOverdrive, isOverdriveDamage, triggerDeathImplosion, resetOverdrive, getCooldownScale, getDamageScale, getKnockbackScale } from "./overdrive.js";
+import { arenaState, getDuelPartner, handleDuelDeath, maintainActiveDuels, applyBossScaling, updateSpectatorHud, registerBattleToolEvents } from "./battle_tools.js";
 
 const BOSS_ID = "infected:mutant_zombie";
 const PROJ_ID = "infected:crystal_projectile";
 const DIMENSIONS = ["overworld", "nether", "the_end"];
 
+// Crystal Hide dynamic armor (stacks with damage_sensor multipliers in mutant_zombie.json)
+const RESISTANCE = {
+    enragedAmp: 0,       // Resistance I (+20% DR) throughout Phase 2
+    channelingAmp: 1,    // Resistance II (+40% DR) while channeling Roar, Vortex, or Barrage
+    effectDuration: 30,  // 1.5s, refreshed every 10 ticks
+    singleHitCap: 45,    // Max non-fire/non-void damage taken from a single hit (boss-vs-boss safeguard)
+};
+const UNCAP_DAMAGE_CAUSES = new Set(["fire", "fireTick", "lava", "void", "suicide"]);
+
+function syncBossResistance(boss, forceChanneling = false) {
+    try {
+        if (!boss || !boss.isValid()) return;
+        if (boss.getProperty("infected:dying") || boss.getProperty("infected:emerging")) return;
+        const channeling =
+            forceChanneling ||
+            Boolean(
+                boss.getProperty("infected:roaring") ||
+                    boss.getProperty("infected:vortexing") ||
+                    boss.getProperty("infected:barraging")
+            );
+        if (channeling) {
+            boss.addEffect("resistance", RESISTANCE.effectDuration, {
+                amplifier: RESISTANCE.channelingAmp,
+                showParticles: false,
+            });
+        } else if (boss.getProperty("infected:enraged")) {
+            boss.addEffect("resistance", RESISTANCE.effectDuration, {
+                amplifier: RESISTANCE.enragedAmp,
+                showParticles: false,
+            });
+        }
+    } catch {}
+}
+
 // Cooldowns & active state keyed by entity ID
 const throwCooldownUntil = new Map();
 const teleportCooldownUntil = new Map();
+const specialBreatherUntil = new Map();
+const lastVariantFlipTick = new Map();
 const activeThrows = new Set();
 const activeTeleports = new Set();
 const activeProjectiles = new Map();
@@ -150,13 +189,42 @@ function findThrowTarget(boss) {
     return bestTarget;
 }
 
+function setSpecialBreather(boss, tick, durationTicks) {
+    const enraged = Boolean(boss.getProperty?.("infected:enraged"));
+    const gap = enraged ? 32 : 42; // 1.6s–2.1s melee breather after a special so Cleave & Uppercut land reliably
+    specialBreatherUntil.set(boss.id, Math.max(specialBreatherUntil.get(boss.id) ?? 0, tick + durationTicks + gap));
+}
+
+function rotateMeleeVariant(boss, currentVariant, tick) {
+    const lastFlip = lastVariantFlipTick.get(boss.id) ?? -999;
+    if (tick - lastFlip <= 4) return;
+    lastVariantFlipTick.set(boss.id, tick);
+    system.runTimeout(() => {
+        try {
+            if (!boss.isValid() || boss.getProperty("infected:dying")) return;
+            const nextVariant = currentVariant === 1 ? 2 : 1;
+            boss.setProperty("infected:attack_variant", nextVariant);
+        } catch {}
+    }, 2);
+}
+
 function startCrystalThrow(boss, initialTarget, tick) {
     const bossId = boss.id;
+    if (
+        ["dying", "emerging", "roaring", "vortexing", "barraging", "slamming", "teleporting", "throwing"].some((s) =>
+            boss.getProperty("infected:" + s)
+        )
+    ) {
+        return;
+    }
     const enraged = Boolean(boss.getProperty("infected:enraged"));
-    const cooldownTicks = enraged ? 70 : 110; // 3.5s enraged, 5.5s normal
+    const baseCd = enraged ? 70 : 110; // 3.5s enraged, 5.5s normal
+    const cooldownTicks = Math.max(30, Math.round(baseCd * getCooldownScale(boss)));
 
     activeThrows.add(bossId);
     throwCooldownUntil.set(bossId, tick + cooldownTicks);
+    setSpecialBreather(boss, tick, 31);
+    recordMove(bossId, "throw", "Obsidian Spike Throw");
 
     faceTarget(boss, initialTarget.location);
     try {
@@ -253,8 +321,7 @@ function startCrystalThrow(boss, initialTarget, tick) {
             });
 
             try {
-                dim.playSound("block.amethyst_cluster.break", spawnLoc, { volume: 1.1, pitch: 0.65 });
-                dim.playSound("mob.irongolem.throw", spawnLoc, { volume: 1.0, pitch: 0.75 });
+                dim.playSound("item.trident.throw", spawnLoc, { volume: 2.1, pitch: 0.74 });
                 dim.spawnParticle("minecraft:mob_portal", spawnLoc);
             } catch {}
         } catch {
@@ -283,7 +350,7 @@ function handleCrystalImpact(dim, hitLoc, projId, directHitEntityId) {
 
     try {
         dim.playSound("item.trident.hit_ground", hitLoc, { volume: 1.1, pitch: 0.72 });
-        dim.playSound("block.amethyst_cluster.break", hitLoc, { volume: 1.0, pitch: 0.55 });
+        dim.playSound("infected.mutant.fracture", hitLoc, { volume: 1.0, pitch: 0.55 });
         dim.spawnParticle("minecraft:dust_plume", { x: hitLoc.x, y: hitLoc.y + 0.15, z: hitLoc.z });
         dim.spawnParticle("infected:slam_fist_impact", { x: hitLoc.x, y: hitLoc.y + 0.15, z: hitLoc.z });
         dim.spawnParticle("minecraft:mob_portal", { x: hitLoc.x, y: hitLoc.y + 0.3, z: hitLoc.z });
@@ -307,7 +374,8 @@ function handleCrystalImpact(dim, hitLoc, projId, directHitEntityId) {
         return;
     }
 
-    const splashDmg = meta?.enraged ? 7 : 5;
+    const baseSplash = meta?.enraged ? 7 : 5;
+    const splashDmg = Math.max(1, Math.round(baseSplash * (arenaState?.damageMultiplier ?? 1.0)));
     const pushQueue = [];
     for (const e of nearby) {
         if (!isValidTarget(e)) continue;
@@ -479,11 +547,21 @@ function findTeleportCandidate(boss) {
 
 function startBehindTeleport(boss, target, initialSpot, tick) {
     const bossId = boss.id;
+    if (
+        ["dying", "emerging", "roaring", "vortexing", "barraging", "slamming", "teleporting", "throwing"].some((s) =>
+            boss.getProperty("infected:" + s)
+        )
+    ) {
+        return;
+    }
     const enraged = Boolean(boss.getProperty("infected:enraged"));
-    const cooldownTicks = enraged ? 160 : 300; // 8s enraged, 15s normal
+    const baseCd = enraged ? 160 : 300; // 8s enraged, 15s normal
+    const cooldownTicks = Math.max(50, Math.round(baseCd * getCooldownScale(boss)));
 
     activeTeleports.add(bossId);
     teleportCooldownUntil.set(bossId, tick + cooldownTicks);
+    setSpecialBreather(boss, tick, 29);
+    recordMove(bossId, "teleport", "Ambush Blink");
     // Short breather so it doesn't immediately throw right after blinking
     throwCooldownUntil.set(bossId, Math.max(throwCooldownUntil.get(bossId) ?? 0, tick + 60));
 
@@ -496,10 +574,11 @@ function startBehindTeleport(boss, target, initialSpot, tick) {
         return;
     }
 
-    // Departure crouch/vanish rift effects
+    // Departure crouch/vanish rift + afterimage silhouette
     try {
         spawnRiftBurst(dim, boss.location, 3.0);
-        dim.playSound("mob.endermen.portal", boss.location, { volume: 1.2, pitch: 0.6 });
+        dim.spawnParticle("infected:teleport_afterimage", { x: boss.location.x, y: boss.location.y + 0.1, z: boss.location.z });
+        dim.playSound("mob.endermen.portal", boss.location, { volume: 2.2, pitch: 0.6 });
     } catch {}
 
     let warningSpot = initialSpot;
@@ -535,6 +614,7 @@ function startBehindTeleport(boss, target, initialSpot, tick) {
             if (!dest) return;
 
             spawnRiftBurst(dim, departLoc, 2.8);
+            dim.spawnParticle("infected:teleport_afterimage", { x: departLoc.x, y: departLoc.y + 0.1, z: departLoc.z });
             const moved = boss.tryTeleport(dest, {
                 checkForBlocks: true,
                 keepVelocity: false,
@@ -543,8 +623,8 @@ function startBehindTeleport(boss, target, initialSpot, tick) {
             if (moved) {
                 if (target.isValid()) faceTarget(boss, target.location);
                 spawnRiftBurst(dim, dest, 3.2);
-                dim.playSound("mob.endermen.portal", dest, { volume: 1.4, pitch: 0.55 });
-                dim.playSound("block.amethyst_block.chime", dest, { volume: 1.0, pitch: 0.55 });
+                dim.playSound("mob.endermen.portal", dest, { volume: 2.4, pitch: 0.55 });
+                dim.playSound("infected.mutant.tinkle", dest, { volume: 1.8, pitch: 0.55 });
                 try {
                     boss.runCommandAsync("camerashake add @a[r=10] 0.22 0.45 positional");
                 } catch {}
@@ -566,8 +646,15 @@ function startBehindTeleport(boss, target, initialSpot, tick) {
     }, 29);
 }
 
-const barrageHelpers = {
+const combatHelpers = {
     faceTarget,
+    getCooldownScale: (boss) => getCooldownScale(boss),
+    getDamageScale: (boss) => getDamageScale(boss, arenaState?.damageMultiplier ?? 1.0),
+    getKnockbackScale: (boss) => getKnockbackScale(boss),
+};
+
+const barrageHelpers = {
+    ...combatHelpers,
     isSpotClearForBoss,
     hasClearThrowLine,
     spawnRiftBurst,
@@ -579,12 +666,28 @@ const barrageHelpers = {
         });
     },
     onBarrageStarted(bossId, tick) {
+        recordMove(bossId, "barrage", "6-Spike Barrage");
         teleportCooldownUntil.set(bossId, Math.max(teleportCooldownUntil.get(bossId) ?? 0, tick + 150));
         throwCooldownUntil.set(bossId, Math.max(throwCooldownUntil.get(bossId) ?? 0, tick + 120));
     },
 };
 
-// 1. Periodic scanner: retreat-teleport barrage + vortex + slam + behind-target teleport + crystal throw + recovery
+registerBattleToolEvents({
+    triggerOverdrive: (boss) => triggerOverdrive(boss, combatHelpers),
+    resetBossState(boss) {
+        resetOverdrive(boss.id);
+        clearBrainState(boss.id);
+        throwCooldownUntil.delete(boss.id);
+        teleportCooldownUntil.delete(boss.id);
+        specialBreatherUntil.delete(boss.id);
+        lastVariantFlipTick.delete(boss.id);
+        cancelSkyDunk(boss);
+        cancelVortex(boss);
+        cancelBarrage(boss);
+    },
+});
+
+// 1. Periodic scanner: Boss Brain director, Phase 3 Overdrive, Sky-Dunk, Barrage, Vortex, Slam, Blink, Throw, HUD
 system.runInterval(() => {
     const tick = system.currentTick;
 
@@ -596,11 +699,14 @@ system.runInterval(() => {
         if (tick > exp) splashedProjectiles.delete(id);
     }
     for (const [id, strike] of recentMeleeStrike) {
-        if (tick - strike.tick > 10) recentMeleeStrike.delete(id);
+        if (tick - strike.tick >= 20) recentMeleeStrike.delete(id);
     }
     for (const [id, splashTick] of crystalSplashTargets) {
         if (tick - splashTick > 10) crystalSplashTargets.delete(id);
     }
+
+    maintainActiveDuels(tick);
+    const liveBosses = [];
 
     for (const dimName of DIMENSIONS) {
         let dim;
@@ -621,11 +727,35 @@ system.runInterval(() => {
                 if (!boss.isValid()) continue;
                 if (boss.getProperty("infected:dying") || boss.getProperty("infected:emerging")) continue;
 
-                if (updateBarrage(boss, tick, barrageHelpers)) continue;
-                if (updateVortex(boss, tick)) continue;
-                if (updateSlam(boss, tick)) continue;
+                liveBosses.push(boss);
+                purgeCheeseEffects(boss);
+                syncBossResistance(boss);
+                if (tick % 60 === 0 && (boss.getProperty("infected:enraged") || boss.getProperty("infected:overdrive"))) {
+                    try {
+                        boss.dimension.playSound("infected.mutant.tinkle", boss.location, {
+                            volume: boss.getProperty("infected:overdrive") ? 0.9 : 0.55,
+                            pitch: boss.getProperty("infected:overdrive") ? 0.42 : 0.52,
+                        });
+                    } catch {}
+                }
+                if (checkOverdrive(boss, combatHelpers)) {
+                    recordMove(boss.id, "overdrive", "Crystal Cataclysm!");
+                }
 
-                // Safety recovery if world reloaded mid-throw or mid-teleport
+                // If ANY scripted special is currently running, NEVER interrupt or abort it!
+                if (
+                    isSkyDunkActive(boss.id) ||
+                    isBarrageActive(boss.id) ||
+                    isVortexActive(boss.id) ||
+                    isSlamActive(boss.id)
+                ) {
+                    continue;
+                }
+
+                // Contact is tick 12 of a 32-tick melee clip in both phases.
+                if (tick - (recentMeleeStrike.get(boss.id)?.tick ?? -Infinity) < 20) continue;
+
+                // Safety recovery if world reloaded mid-throw, mid-teleport, mid-vortex, mid-slam, or mid-barrage
                 if (boss.getProperty("infected:throwing")) {
                     if (!activeThrows.has(boss.id)) {
                         boss.triggerEvent("infected:finish_throw");
@@ -638,34 +768,109 @@ system.runInterval(() => {
                     }
                     continue;
                 }
-
-                if (boss.getProperty("infected:roaring")) continue;
-                if (!boss.getProperty("infected:chasing")) continue;
-                if (activeThrows.has(boss.id) || activeTeleports.has(boss.id)) continue;
-
-                // Try Enderman-style blink behind target when off cooldown
-                const nextTp = teleportCooldownUntil.get(boss.id) ?? 0;
-                if (tick >= nextTp) {
-                    const tpCandidate = findTeleportCandidate(boss);
-                    if (tpCandidate) {
-                        startBehindTeleport(boss, tpCandidate.target, tpCandidate.spot, tick);
-                        continue;
-                    }
+                if (boss.getProperty("infected:vortexing")) {
+                    boss.triggerEvent("infected:finish_vortex");
+                    continue;
+                }
+                if (boss.getProperty("infected:barraging")) {
+                    boss.triggerEvent("infected:finish_barrage");
+                    continue;
+                }
+                if (boss.getProperty("infected:slamming")) {
+                    boss.triggerEvent("infected:finish_slam");
+                    continue;
                 }
 
-                // Otherwise try anti-tower / ranged crystal throw
-                const nextThrow = throwCooldownUntil.get(boss.id) ?? 0;
-                if (tick < nextThrow) continue;
+                if (boss.getProperty("infected:roaring")) {
+                    recordMove(boss.id, null, "Rampage Roar");
+                    continue;
+                }
+                if (!boss.getProperty("infected:chasing")) {
+                    recordMove(boss.id, null, "Stalking");
+                    continue;
+                }
+                if (activeThrows.has(boss.id) || activeTeleports.has(boss.id)) continue;
 
-                const target = findThrowTarget(boss);
-                if (target) {
-                    startCrystalThrow(boss, target, tick);
+                // Priority target selection (Duel partner > high-HP rival bosses > players > mobs)
+                const partnerId = getDuelPartner(boss.id);
+                const priorityTarget = findBossTarget(boss, 48.0, partnerId);
+                const inBreather = tick < (specialBreatherUntil.get(boss.id) ?? 0);
+                const moveOrder = inBreather ? ["skydunk"] : chooseMoveOrder(boss, priorityTarget);
+
+                let started = false;
+                for (const move of moveOrder) {
+                    if (move === "skydunk") {
+                        if (updateSkyDunk(boss, tick, priorityTarget, combatHelpers)) {
+                            recordMove(boss.id, "skydunk", "Sky-Dunk Intercept");
+                            setSpecialBreather(boss, tick, 44);
+                            started = true;
+                            break;
+                        }
+                    } else if (move === "barrage") {
+                        if (updateBarrage(boss, tick, barrageHelpers)) {
+                            setSpecialBreather(boss, tick, 113);
+                            started = true;
+                            break;
+                        }
+                    } else if (move === "vortex") {
+                        if (updateVortex(boss, tick, combatHelpers)) {
+                            recordMove(boss.id, "vortex", "Crystal Vortex");
+                            setSpecialBreather(boss, tick, 52);
+                            started = true;
+                            break;
+                        }
+                    } else if (move === "slam") {
+                        if (updateSlam(boss, tick, combatHelpers)) {
+                            recordMove(boss.id, "slam", "Ground Slam");
+                            setSpecialBreather(boss, tick, 36);
+                            started = true;
+                            break;
+                        }
+                    } else if (move === "teleport") {
+                        const nextTp = teleportCooldownUntil.get(boss.id) ?? 0;
+                        if (tick >= nextTp) {
+                            const tpCandidate = priorityTarget
+                                ? (() => {
+                                      const spot = findBehindTargetSpot(boss.dimension, boss, priorityTarget);
+                                      return spot ? { target: priorityTarget, spot } : findTeleportCandidate(boss);
+                                  })()
+                                : findTeleportCandidate(boss);
+                            if (tpCandidate) {
+                                startBehindTeleport(boss, tpCandidate.target, tpCandidate.spot, tick);
+                                started = true;
+                                break;
+                            }
+                        }
+                    } else if (move === "throw") {
+                        const nextThrow = throwCooldownUntil.get(boss.id) ?? 0;
+                        if (tick >= nextThrow) {
+                            const target =
+                                priorityTarget &&
+                                hasClearThrowLine(
+                                    boss.dimension,
+                                    { x: boss.location.x, y: boss.location.y + 3.1, z: boss.location.z },
+                                    { x: priorityTarget.location.x, y: priorityTarget.location.y + 1.15, z: priorityTarget.location.z }
+                                )
+                                    ? priorityTarget
+                                    : findThrowTarget(boss);
+                            if (target) {
+                                startCrystalThrow(boss, target, tick);
+                                started = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (!started) {
+                    recordMove(boss.id, null, "Melee Assault");
                 }
             } catch {
                 // Skip invalid entity
             }
         }
     }
+
+    updateSpectatorHud(liveBosses, { getActiveMoveLabel });
 }, 10);
 
 // 2. Obsidian spike projectile impact splash + embed in ground for 60s
@@ -732,9 +937,16 @@ world.afterEvents.projectileHitEntity.subscribe((ev) => {
     handleCrystalImpact(ev.dimension, ev.location, projId, hitEntity?.id ?? null);
 });
 
-// 3. Berserker "feeding" momentum: killing any mob heals + surges speed & strength
+// 3. Duel death tracking + Berserker "feeding" momentum: killing any mob heals + surges speed & strength
 world.afterEvents.entityDie.subscribe((ev) => {
     try {
+        if (ev.deadEntity) {
+            handleDuelDeath(ev.deadEntity);
+            if (ev.deadEntity.typeId === BOSS_ID) {
+                clearBrainState(ev.deadEntity.id);
+                resetOverdrive(ev.deadEntity.id);
+            }
+        }
         const killer = ev.damageSource?.damagingEntity;
         if (!killer || !killer.isValid() || killer.typeId !== BOSS_ID) return;
         if (killer.getProperty("infected:dying")) return;
@@ -752,7 +964,7 @@ world.afterEvents.entityDie.subscribe((ev) => {
         const dim = killer.dimension;
         dim.spawnParticle("minecraft:mob_portal", { x: kLoc.x, y: kLoc.y + 2.4, z: kLoc.z });
         dim.spawnParticle("minecraft:dragon_breath_trail", { x: kLoc.x, y: kLoc.y + 1.8, z: kLoc.z });
-        dim.playSound("block.amethyst_block.chime", kLoc, { volume: 1.2, pitch: 0.55 });
+        dim.playSound("infected.mutant.tinkle", kLoc, { volume: 1.2, pitch: 0.55 });
 
         const deadLoc = ev.deadEntity?.location;
         if (deadLoc) {
@@ -763,6 +975,49 @@ world.afterEvents.entityDie.subscribe((ev) => {
     }
 });
 
+// Some bosses accept an impulse but reset velocity on their next AI update.
+// Only assist the missing travel, in short collision-checked steps.
+const meleeLaunches = new Map();
+function launchMelee(target, dx, dz, uppercut, enraged) {
+    const distance = Math.hypot(dx, dz);
+    const nx = distance ? dx / distance : 0, nz = distance ? dz / distance : 1;
+    const start = target.location, dimension = target.dimension.id, id = target.id;
+    const steps = uppercut ? 10 : 16;
+    const stride = uppercut ? (enraged ? 0.5 : 0.42) : (enraged ? 0.8 : 0.72); // Cleave travels ~11.5-12.8 blocks
+    const maxTravel = steps * stride;
+    if (uppercut) {
+        safeKnockback(target, nx, nz, enraged ? 1.3 : 1, enraged ? 2 : 1.65, 0.38, 1);
+    } else {
+        safeKnockback(target, nx, nz, enraged ? 10.5 : 9.0, enraged ? 0.82 : 0.72, 0.30, 1.0);
+    }
+    const token = {};
+    meleeLaunches.set(id, token);
+    let step = 0;
+    function assist() {
+        if (meleeLaunches.get(id) !== token) return;
+        meleeLaunches.delete(id);
+        try {
+            if (!target.isValid() || target.dimension.id !== dimension) return;
+            const p = target.location;
+            const x = p.x - start.x, z = p.z - start.z, y = p.y - start.y;
+            const progress = uppercut ? y : x * nx + z * nz;
+            if (Math.hypot(x, y, z) > maxTravel + 5 || progress < -1.5) return;
+            const gap = ++step * stride - progress;
+            if (gap > 0.02) {
+                const d = Math.min(stride * 1.2, gap);
+                const dest = uppercut ? {x: p.x, y: p.y + d, z: p.z}
+                    : {x: p.x + nx * d, y: p.y, z: p.z + nz * d};
+                if (!target.tryTeleport(dest, {checkForBlocks: true, keepVelocity: true})) return;
+            }
+            if (step < steps && progress < maxTravel - 0.05) {
+                meleeLaunches.set(id, token);
+                system.runTimeout(assist, 1);
+            }
+        } catch {} // Removed or immovable entities end the assist.
+    }
+    system.runTimeout(assist, 1);
+}
+
 function flushPendingMeleeHits() {
     meleeFlushScheduled = false;
     while (pendingMeleeHits.length > 0) {
@@ -771,8 +1026,8 @@ function flushPendingMeleeHits() {
             const { boss, target, tick } = hit;
             if (!boss || !boss.isValid() || !target || !target.isValid()) continue;
 
-            const strike = recentMeleeStrike.get(boss.id);
-            if (!strike || Math.abs(strike.tick - tick) > 1) continue;
+            const recent = recentMeleeStrike.get(boss.id);
+            const strike = recent && Math.abs(recent.tick - tick) <= 1 ? recent : hit;
 
             // 1 = cleave, 2 = uppercut
             if (strike.variant !== 1 && strike.variant !== 2) continue;
@@ -793,19 +1048,25 @@ function flushPendingMeleeHits() {
             }
 
             const dim = target.dimension;
+            // Ensure melee variant alternates cleanly (Cleave <-> Uppercut) even if on_melee_hit arrived late
+            rotateMeleeVariant(boss, strike.variant, tick);
             if (strike.variant === 1) {
                 // Cleave haymaker: massive horizontal knockback sending targets (even Iron Golems) sailing back
-                safeKnockback(target, dx, dz, strike.enraged ? 5.8 : 4.5, strike.enraged ? 0.72 : 0.62, 0.34, 0.98, true);
+                recordMove(boss.id, null, "Right Cleave");
+                launchMelee(target, dx, dz, false, strike.enraged);
                 try {
                     dim.spawnParticle("minecraft:knockback_roar_particle", {
                         x: tLoc.x,
                         y: tLoc.y + 1.0,
                         z: tLoc.z,
                     });
+                    dim.playSound?.("mob.ravager.bite", tLoc, { volume: 2.3, pitch: 0.72 });
+                    dim.playSound?.("mace.heavy_smash_ground", tLoc, { volume: 1.8, pitch: 0.85 });
                 } catch {}
             } else if (strike.variant === 2) {
                 // Rising uppercut: catapults the opponent (even Iron Golems) way up into the sky
-                safeKnockback(target, dx, dz, strike.enraged ? 1.3 : 1.0, strike.enraged ? 2.0 : 1.65, 0.38, 1.0, true);
+                recordMove(boss.id, null, "Rising Uppercut");
+                launchMelee(target, dx, dz, true, strike.enraged);
                 try {
                     dim.spawnParticle("minecraft:knockback_roar_particle", {
                         x: tLoc.x,
@@ -817,6 +1078,8 @@ function flushPendingMeleeHits() {
                         y: tLoc.y + 0.5,
                         z: tLoc.z,
                     });
+                    dim.playSound?.("mob.irongolem.throw", tLoc, { volume: 2.4, pitch: 0.65 });
+                    dim.playSound?.("dig.stone", tLoc, { volume: 1.8, pitch: 0.68 });
                 } catch {}
             }
         } catch {
@@ -831,8 +1094,47 @@ world.afterEvents.dataDrivenEntityTrigger.subscribe((ev) => {
         const boss = ev.entity;
         if (!boss || !boss.isValid() || boss.typeId !== BOSS_ID) return;
         if (ev.eventId === "infected:start_dying") {
+            cancelSkyDunk(boss);
             cancelVortex(boss);
             cancelBarrage(boss);
+            clearBrainState(boss.id);
+            return;
+        }
+        if (ev.eventId === "infected:die") {
+            triggerDeathImplosion(boss);
+            return;
+        }
+        if (ev.eventId === "infected:emerged") {
+            applyBossScaling(boss);
+            return;
+        }
+        if (ev.eventId === "infected:enrage") {
+            syncBossResistance(boss, true);
+            scheduleRoarSlams(boss, combatHelpers);
+            setSpecialBreather(boss, system.currentTick, 102);
+            return;
+        }
+        if (ev.eventId === "infected:start_vortex" || ev.eventId === "infected:start_barrage") {
+            syncBossResistance(boss, true);
+            return;
+        }
+        // Keep the existing spawn and roar effects tied to visible animation cues.
+        if (ev.eventId === "minecraft:entity_spawned" || ev.eventId === "infected:start_roar") {
+            const emerging = ev.eventId === "minecraft:entity_spawned";
+            if (!emerging) {
+                syncBossResistance(boss, true);
+                scheduleRoarSlams(boss, combatHelpers);
+                setSpecialBreather(boss, system.currentTick, 102);
+            }
+            const pose = emerging ? "infected:emerging" : "infected:roaring";
+            const cue = emerging ? "infected:emerge_break" : "infected:roar_release";
+            system.runTimeout(() => {
+                try {
+                    if (boss.isValid() && boss.getProperty(pose) && !boss.getProperty("infected:dying")) {
+                        boss.triggerEvent(cue);
+                    }
+                } catch {}
+            }, emerging ? 14 : 63);
             return;
         }
         if (ev.eventId !== "infected:on_melee_hit") return;
@@ -846,13 +1148,7 @@ world.afterEvents.dataDrivenEntityTrigger.subscribe((ev) => {
         });
 
         // Rotate to the other melee animation after the hit tick settles (never repeats twice)
-        system.runTimeout(() => {
-            try {
-                if (!boss.isValid() || boss.getProperty("infected:dying")) return;
-                const nextVariant = currentVariant === 1 ? 2 : 1;
-                boss.setProperty("infected:attack_variant", nextVariant);
-            } catch {}
-        }, 2);
+        rotateMeleeVariant(boss, currentVariant, system.currentTick);
     } catch {
         // Ignore invalid entity
     }
@@ -865,12 +1161,41 @@ world.afterEvents.entityHurt.subscribe((ev) => {
         if (!hurt || !hurt.isValid()) return;
         const attacker = ev.damageSource?.damagingEntity;
 
-        // Mid-fight persistence lock: once a player damages the boss, it will never despawn
+        // Mid-fight persistence lock + Crystal Hide single-hit burst cap + Phase 3 check
         if (hurt.typeId === BOSS_ID) {
-            interruptSlam(hurt);
-            if (!hurt.getProperty("infected:dying") && !hurt.getProperty("infected:persistent_locked")) {
-                if (attacker && attacker.typeId === "minecraft:player") {
-                    hurt.triggerEvent("infected:lock_persistence");
+            if (!isSkyDunkActive(hurt.id)) interruptSlam(hurt);
+            if (!hurt.getProperty("infected:dying")) {
+                const cause = ev.damageSource?.cause;
+                const dmg = Number(ev.damage ?? 0);
+                if (dmg > RESISTANCE.singleHitCap && !UNCAP_DAMAGE_CAUSES.has(cause)) {
+                    try {
+                        const health = hurt.getComponent("minecraft:health");
+                        if (health && health.currentValue > 0) {
+                            const refund = dmg - RESISTANCE.singleHitCap;
+                            health.setCurrentValue(Math.min(health.effectiveMax, health.currentValue + refund));
+                            const loc = hurt.location;
+                            hurt.dimension?.spawnParticle?.("infected:slam_fist_impact", {
+                                x: loc.x,
+                                y: loc.y + 2.2,
+                                z: loc.z,
+                            });
+                            hurt.dimension?.spawnParticle?.("infected:crystal_guard_flare", {
+                                x: loc.x,
+                                y: loc.y + 2.2,
+                                z: loc.z,
+                            });
+                            hurt.dimension?.playSound?.("infected.mutant.fracture", loc, {
+                                volume: 2.2,
+                                pitch: 0.55,
+                            });
+                        }
+                    } catch {}
+                }
+                checkOverdrive(hurt, combatHelpers);
+                if (!hurt.getProperty("infected:persistent_locked")) {
+                    if (attacker && attacker.typeId === "minecraft:player") {
+                        hurt.triggerEvent("infected:lock_persistence");
+                    }
                 }
             }
             return;
@@ -885,12 +1210,19 @@ world.afterEvents.entityHurt.subscribe((ev) => {
         if (
             isSlamDamage(attacker, hurt, tick) ||
             isVortexDamage(attacker, hurt, tick) ||
+            isSkyDunkDamage(attacker, hurt, tick) ||
+            isOverdriveDamage(attacker, hurt, tick) ||
             crystalSplashTargets.get(hurt.id) === tick
         ) {
             return;
         }
 
-        pendingMeleeHits.push({ boss: attacker, target: hurt, tick });
+        // Snapshot the variant in case the data-driven event arrives late.
+        pendingMeleeHits.push({
+            boss: attacker, target: hurt, tick,
+            variant: Number(attacker.getProperty("infected:attack_variant")),
+            enraged: Boolean(attacker.getProperty("infected:enraged")),
+        });
         if (!meleeFlushScheduled) {
             meleeFlushScheduled = true;
             system.run(flushPendingMeleeHits);

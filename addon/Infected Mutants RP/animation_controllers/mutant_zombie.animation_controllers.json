@@ -198,6 +198,12 @@
               "roaring": "q.property('infected:roaring')"
             },
             {
+              "attacking_cleave": "!q.property('infected:vortexing') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
+            },
+            {
+              "attacking_uppercut": "!q.property('infected:vortexing') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 2"
+            },
+            {
               "run": "!q.property('infected:vortexing') && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
             },
             {
@@ -222,6 +228,12 @@
             },
             {
               "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "attacking_cleave": "!q.property('infected:barraging') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
+            },
+            {
+              "attacking_uppercut": "!q.property('infected:barraging') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 2"
             },
             {
               "run": "!q.property('infected:barraging') && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
@@ -251,6 +263,15 @@
             },
             {
               "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "attacking_cleave": "!q.property('infected:teleporting') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
+            },
+            {
+              "attacking_uppercut": "!q.property('infected:teleporting') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 2"
             },
             {
               "run": "!q.property('infected:teleporting') && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
@@ -285,6 +306,12 @@
               "teleporting": "q.property('infected:teleporting')"
             },
             {
+              "attacking_cleave": "!q.property('infected:throwing') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
+            },
+            {
+              "attacking_uppercut": "!q.property('infected:throwing') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 2"
+            },
+            {
               "run": "!q.property('infected:throwing') && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
             },
             {
@@ -312,6 +339,12 @@
             },
             {
               "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "attacking_cleave": "!q.property('infected:slamming') && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
+            },
+            {
+              "attacking_uppercut": "!q.property('infected:slamming') && q.is_delayed_attacking && q.property('infected:attack_variant') == 2"
             },
             {
               "default": "!q.property('infected:slamming')"
@@ -344,6 +377,9 @@
             },
             {
               "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_uppercut": "q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 2"
             },
             {
               "run": "!q.is_delayed_attacking && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
@@ -382,6 +418,9 @@
             },
             {
               "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_cleave": "q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
             },
             {
               "run": "!q.is_delayed_attacking && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"

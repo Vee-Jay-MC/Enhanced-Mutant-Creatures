@@ -29,12 +29,14 @@
         "vortex": "animation.mutant_zombie.vortex",
         "throw_barrage": "animation.mutant_zombie.throw_barrage",
         "enrage_aura": "animation.mutant_zombie.enrage_aura",
+        "overdrive_aura": "animation.mutant_zombie.overdrive_aura",
         "move_controller": "controller.animation.mutant_zombie.move",
         "hurt_controller": "controller.animation.mutant_zombie.hurt"
       },
       "particle_effects": {
         "enrage_smoke": "infected:enrage_aura_smoke",
-        "enrage_sparks": "infected:enrage_aura_sparks"
+        "enrage_sparks": "infected:enrage_aura_sparks",
+        "overdrive_flames": "infected:overdrive_aura_flames"
       },
       "scripts": {
         "scale": "1.05",
@@ -45,25 +47,32 @@
           {
             "enrage_aura": "q.property('infected:enraged') && !q.property('infected:dying') && !q.property('infected:teleporting')"
           },
+          {
+            "overdrive_aura": "q.property('infected:overdrive') && !q.property('infected:dying') && !q.property('infected:teleporting')"
+          },
           "move_controller",
           "hurt_controller"
         ]
       },
       "sound_effects": {
-        "attack_windup": "mob.zoglin.angry",
-        "heavy_step": "mob.ravager.step",
-        "cleave_slash": "mob.ravager.bite",
-        "uppercut_smash": "mob.irongolem.throw",
-        "crystal_throw": "mob.irongolem.throw",
-        "crystal_flare": "block.amethyst_block.chime",
-        "teleport_charge": "mob.endermen.portal",
-        "teleport_implode": "mob.endermen.portal",
-        "teleport_arrive": "mob.endermen.portal",
-        "roar": "mob.ravager.roar",
+        "stone_crack": "dig.stone",
+        "boss_roar": "mob.warden.roar",
         "emerge": "mob.warden.emerge",
         "emerge_break": "dig.gravel",
         "death": "mob.ravager.death",
-        "death_fall": "mace.heavy_smash_ground"
+        "breath": "infected.mutant.breath",
+        "effort": "infected.mutant.effort",
+        "fracture": "infected.mutant.fracture",
+        "hurl": "infected.mutant.hurl",
+        "inhale": "infected.mutant.inhale",
+        "landing": "infected.mutant.landing",
+        "rift": "infected.mutant.rift",
+        "snarl": "infected.mutant.snarl",
+        "step": "infected.mutant.step",
+        "stomp": "infected.mutant.stomp",
+        "suction": "infected.mutant.suction",
+        "sweep": "infected.mutant.sweep",
+        "tinkle": "infected.mutant.tinkle"
       },
       "render_controllers": [
         "controller.render.mutant_zombie"

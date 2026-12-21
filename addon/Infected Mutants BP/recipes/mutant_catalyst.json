@@ -1,0 +1,36 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "infected:mutant_catalyst_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      "OSO",
+      "SDS",
+      "OSO"
+    ],
+    "key": {
+      "O": {
+        "item": "minecraft:obsidian"
+      },
+      "S": {
+        "item": "infected:infected_shard"
+      },
+      "D": {
+        "item": "minecraft:diamond"
+      }
+    },
+    "unlock": [
+      {
+        "item": "infected:infected_shard"
+      }
+    ],
+    "result": {
+      "item": "infected:mutant_catalyst",
+      "count": 1
+    }
+  }
+}

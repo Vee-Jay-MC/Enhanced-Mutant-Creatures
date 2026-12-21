@@ -277,141 +277,212 @@ def run():
     secondary(c,1.2,drool_gain=1.3)
     return c
 
-# ---------------- melee: shared timing ----------------
-ML,MI=1.35,.60
-CLV=88;UPW=36
-ATK_SX=88
-def melee_shake(c,f,t,amp=1.0):
-    sh=lambda a,hz=13,ph=0:shiver(t,MI,.2,a*amp,hz,ph)
-    return sh
-
+# ---------------- melee ----------------
 @clip
 def attack():
-    """Two-handed overhead ground slam. Impact 0.60 s."""
-    SX=ATK_SX
-    c=Clip('attack',ML,'once')
-    hy=T([(0,0),(.12,-1.6),(.42,.8,'io3'),(.48,1.0,'lin'),(.60,-7.5,'inexpo'),(.64,-7.9,'out'),(.75,-7.5),(1.05,-3,'io3'),(1.35,0)])
-    fw=T([(0,0),(.42,-1.5,'io3'),(.48,-1.6,'lin'),(.60,3,'inexpo'),(.75,3,'lin'),(1.35,0,'io3')])
-    hp=T([(0,0),(.12,-2),(.42,7,'io3'),(.48,8,'lin'),(.60,-14,'inexpo'),(.64,-16,'out'),(.75,-15),(1.35,0,'io3')])
-    lf=T([(0,0),(.36,0,'lin'),(.56,6),(1.0,6,'lin'),(1.22,0),(1.35,0)])
-    ll=T([(0,0),(.36,0,'lin'),(.46,3,'out'),(.56,0,'in'),(1.0,0,'lin'),(1.11,2.5,'out'),(1.22,0,'in'),(1.35,0)])
-    cx=T([(0,0),(.12,-5),(.42,24,'io3'),(.48,26,'lin'),(.60,-34,'inexpo'),(.64,-39,'out'),(.75,-35),(1.05,-14,'io3'),(1.35,0)])
-    hx=T([(0,0),(.12,5),(.42,-12,'io3'),(.48,-13,'lin'),(.60,30,'inexpo'),(.63,35,'out'),(.75,29),(1.05,12,'io3'),(1.35,0)])
-    sx=T([(0,0),(.12,-18),(.42,170,'io3'),(.48,174,'lin'),(.60,SX,'inexpo'),(.64,SX+9,'out'),(.75,SX+4),(1.0,SX*.6),(1.35,0,'io3')])
-    sz=T([(0,0),(.42,22,'io3'),(.48,24,'lin'),(.60,4,'inexpo'),(.75,6),(1.35,0,'io3')])
-    ex=T([(0,0),(.12,12),(.42,62,'io3'),(.48,66,'lin'),(.59,6,'inexpo'),(.63,2,'out'),(.75,6),(1.05,14),(1.35,0)])
-    wx=T([(0,0),(.42,28,'io3'),(.50,30,'lin'),(.61,4,'inexpo'),(.66,12,'out'),(.75,10),(1.35,0,'io3')])
-    fn=T([(0,0),(.40,-18,'io3'),(.50,-18,'lin'),(.58,14,'inexpo'),(.95,14,'lin'),(1.25,0)])
-    flare=T([(0,0),(.42,1,'io3'),(.50,1,'lin'),(.58,0,'in'),(1.35,0)])
+    """Two-fist ground slam. At 0.75x playback, impact and recovery end are ticks 16 and 36."""
+    from scipy.interpolate import PchipInterpolator
+    c=Clip('attack',1.35,'once')
+    # Time, hips Y/advance/pitch, chest pitch, head pitch, shoulder pitch/flare,
+    # elbow, wrist. The hips reverse before the hands finish rising.
+    poses=np.array([
+        (0,0,0,0,0,0,0,0,0,0),
+        (.10,-2.6,.4,-3,-7,8,-9,9,15,-5),
+        (.20,-1.6,-.3,0,0,2,34,24,33,-9),
+        (.30,.7,-1,4,10,-8,103,25,36,-6),
+        (.39,1.7,-1.6,7,16,-13,143,16,32,0),
+        (.44,1.4,-1.4,6,15,-12,148,14,34,4),
+        (.49,-.6,-.2,1,7,-5,145,13,31,5),
+        (.54,-3.8,1.8,-6,-10,6,123,10,20,4),
+        (.575,-6.2,3.2,-11,-25,18,96,5,10,2),
+        (.60,-7.5,3,-14,-34,25,73,-2,14,0),
+        (.65,-9,3.1,-17,-40,31,71,-2,34,0),
+        (.725,-8.4,3.1,-16,-38,36,70.85,-2,28,0),
+        (.825,-8.5,3.1,-16,-38,39,71,-2,28,0),
+        (.90,-7.7,3,-14,-34,37,72.8,-2,15,0),
+        (1.00,-5.4,2.5,-9,-24,27,61,5,8,-4),
+        (1.13,-2.1,1,-3,-10,11,28,8,12,-7),
+        (1.27,-.2,.1,0,-1,1,2,3,4,-2),
+        (1.35,0,0,0,0,0,0,0,0,0)],float)
+    pose=PchipInterpolator(poses[:,0],poses[:,1:])
+    # Compensate for the torso continuing down after the fists plant.
+    plant=T([(0,0),(.60,0),(.625,2.4),(.65,0),(.825,0),(.875,.8),(.925,0)])
+    step=T([(0,0),(.32,0),(.55,7),(.94,7),(1.23,0)])
+    lift=T([(0,0),(.32,0),(.435,2.4),(.55,0),(.94,0),(1.085,2.5),(1.23,0)])
+    curl=T([(0,0),(.23,-10),(.46,17),(.55,22),(.90,22),(1.23,0)])
+    flare=T([(0,0),(.36,1),(.48,1),(.62,0)])
     for f,t in c.frames():
-        tr=sin(2*pi*14*t)*T([(0,0),(.36,0,'lin'),(.44,1),(.50,1,'lin'),(.52,0)])(t)       # tense tremble at the apex
-        sh=lambda a,hz=13,ph=0:shiver(t,MI,.2,a,hz,ph)
-        y=hy(t)+sh(.5,10)
-        body(c,f,y,fw(t),pitch=hp(t))
-        legs(c,f,y,fw(t),R=(0,0),L=(lf(t),ll(t)),spread=3*flare(t))
-        c.k('Chest',f,[cx(t)+1.2*tr+sh(3),0,sh(2,11,1)])
-        c.k('Head',f,[hx(t)+sh(5,12,2),0,sh(3,10)])
-        c.k('Exposed rib cage',f,[0,0,sh(.6,12)],'position')
+        y,fw,hp,cx,hx,sx,sz,ex,wx=pose(t)
+        body(c,f,y,fw,pitch=hp)
+        legs(c,f,y,fw,L=(step(t),lift(t)))
+        c.k('Chest',f,[cx,0,0])
+        shock=shiver(t,.60,.28,8,8)
+        c.k('Head',f,[hx-.4*shock,0,0])
+        c.k('Exposed rib cage',f,[0,0,.055*shock],'position')
+        v=flare(t)
         for side,s in SIDES:
-            c.k(side+'shoulder',f,[sx(t)+2*tr+sh(4,13,s),0,s*sz(t)])
-            c.k(side+'elbow',f,[ex(t)+sh(5,12,s+1),0,0])
-            c.k(side+'wrist',f,[wx(t)+sh(4,11),0,0])
-            fingers(c,f,t,side,fn,.02)
-            c.k(side+'crown',f,[-10*flare(t)+sh(8,9),0,s*(-6*flare(t)+sh(5,9))])
-            c.k(side+'spines',f,[-8*flare(t)+sh(7,9,1),0,s*(-10*flare(t)+sh(6,9,1))])
-            drool_once(c,f,t,side,.62)
-        c.k('Spinal growth',f,[8*flare(t)-sh(7,9),0,0]);c.k('Central crystal',f,[-6*flare(t)+sh(6,9),0,0])
-        c.k('Central crystal',f,[1+.2*flare(t)]*3,'scale')
+            c.k(side+'shoulder',f,[sx+plant(t),0,s*sz])
+            c.k(side+'elbow',f,[ex,0,0])
+            c.k(side+'wrist',f,[wx,0,0])
+            fingers(c,f,t,side,curl)
+            c.k(side+'crown',f,[-10*v+shock,0,s*(-6*v+.6*shock)])
+            c.k(side+'spines',f,[-8*v+.8*shock,0,s*(-10*v+.8*shock)])
+            drool_once(c,f,t,side,.39)
+        c.k('Spinal growth',f,[8*v-shock,0,0])
+        c.k('Central crystal',f,[-6*v+.8*shock,0,0])
+        c.k('Central crystal',f,[1+.2*v]*3,'scale')
     secondary(c,.6)
     return c
 
 @clip
 def attack_cleave():
-    """Right-arm horizontal claw haymaker. Impact 0.60 s."""
-    c=Clip('attack_cleave',ML,'once')
-    hy=T([(0,0),(.42,-2.8,'io3'),(.48,-3.0,'lin'),(.60,-7,'inexpo'),(.64,-7.5,'out'),(.75,-7),(1.05,-3,'io3'),(1.35,0)])
-    fw=T([(0,0),(.42,-1.5,'io3'),(.48,-1.6,'lin'),(.60,3.5,'inexpo'),(.75,3.5,'lin'),(1.35,0,'io3')])
-    hp=T([(0,0),(.42,3,'io3'),(.60,-8,'inexpo'),(.75,-7),(1.35,0,'io3')])
-    hyaw=T([(0,0),(.42,-20,'io3'),(.46,-22,'lin'),(.56,20,'inexpo'),(.62,25,'out'),(.75,22),(1.35,0,'io3')])
-    cyaw=T([(0,0),(.42,-30,'io3'),(.48,-32,'lin'),(.59,30,'inexpo'),(.65,37,'out'),(.75,32),(1.35,0,'io3')])
-    cx=T([(0,0),(.42,8,'io3'),(.48,9,'lin'),(.60,-26,'inexpo'),(.66,-30,'out'),(.75,-26),(1.05,-10,'io3'),(1.35,0)])
-    cr=T([(0,0),(.42,-6,'io3'),(.60,8,'inexpo'),(.75,7),(1.35,0,'io3')])
-    lf=T([(0,0),(.38,0,'lin'),(.56,7),(1.0,7,'lin'),(1.22,0),(1.35,0)])
-    ll=T([(0,0),(.38,0,'lin'),(.47,3.2,'out'),(.56,0,'in'),(1.0,0,'lin'),(1.11,2.5,'out'),(1.22,0,'in'),(1.35,0)])
-    rsx=T([(0,0),(.42,-38,'io3'),(.48,-40,'lin'),(.61,CLV,'inexpo'),(.66,CLV+6,'out'),(.75,CLV-4),(1.05,30,'io3'),(1.35,0)])
-    rsz=T([(0,0),(.42,58,'io3'),(.48,60,'lin'),(.61,-22,'inexpo'),(.68,-46,'out'),(.75,-40),(1.05,-12,'io3'),(1.35,0)])
-    rex=T([(0,0),(.42,30,'io3'),(.50,34,'lin'),(.62,4,'inexpo'),(.68,12,'out'),(.75,18),(1.35,0,'io3')])
-    rwx=T([(0,0),(.42,-18,'io3'),(.52,-20,'lin'),(.63,14,'inexpo'),(.70,18,'out'),(1.35,0,'io3')])
-    rwz=T([(0,0),(.42,10,'io3'),(.52,16,'lin'),(.64,-20,'inexpo'),(.72,-12),(1.35,0,'io3')])
-    rfn=T([(0,0),(.40,-18,'io3'),(.56,-18,'lin'),(.64,16,'inexpo'),(.90,12),(1.25,0)])
-    lsx=T([(0,0),(.42,52,'io3'),(.48,55,'lin'),(.60,-30,'inexpo'),(.66,-34,'out'),(.75,-30),(1.35,0,'io3')])
-    lsz=T([(0,0),(.42,-14,'io3'),(.60,22,'inexpo'),(.75,20),(1.35,0,'io3')])
-    lex=T([(0,0),(.42,36,'io3'),(.60,14,'inexpo'),(1.35,0,'io3')])
-    lfn=T([(0,0),(.42,-12),(.60,10,'inexpo'),(1.0,10,'lin'),(1.25,0)])
+    """Right-arm cleave. The hips lead the claw through center at 0.60 s."""
+    from scipy.interpolate import PchipInterpolator
+    c=Clip('attack_cleave',1.6,'once')
+    def poses(rows):
+        a=np.array(rows,float)
+        return PchipInterpolator(a[:,0],a[:,1:])
+    # time, sink, advance, weight shift, hip turn, chest turn, forward tilt, bank
+    trunk=poses([
+        (0,0,0,0,0,0,0,0),
+        (.12,-1.6,-.3,-.6,-7,-6,-5,-2),
+        (.30,-3.8,-2,-2.6,-21,-24,-3,-4),
+        (.375,-4.1,-2,-2.8,-23,-27,-2,-4),
+        (.45,-3.7,-1.3,-2,-12,-24,-3,-3),
+        (.525,-3,1,0,6,-9,-8,-2),
+        (.60,-4.5,3.6,1.8,18,8,-13,-3),
+        (.65,-5.9,4.3,2.5,21,13,-16,-3),
+        (.775,-6.3,4.6,3,26,30,-18,-2),
+        (.90,-6,4.3,2.7,25,34,-19,0),
+        (1.04,-5.4,3.7,2,22,35,-18,4),
+        (1.25,-3.4,1.8,.8,10,16,-11,2),
+        (1.48,-.6,.2,0,1,1,-2,0),
+        (1.60,0,0,0,0,0,0,0)])
+    # Right shoulder XYZ, elbow, wrist, fingers. Load wide, then extend and rake across.
+    strike=poses([
+        (0,0,0,0,0,0,0),
+        (.12,-9,0,14,14,-4,-4),
+        (.30,-26,0,49,33,-14,-13),
+        (.40,-29,0,51,38,-18,-17),
+        (.475,-18,2,49,35,-19,-18),
+        (.525,10,7,43,25,-16,-16),
+        (.575,50,13,19,10,-9,-10),
+        (.60,63,13,4,5,-4,-3),
+        (.625,62,15,1,9,4,9),
+        (.70,57,36,-8,13,12,17),
+        (.80,49,49,-11,19,16,18),
+        (.94,42,46,-10,24,12,14),
+        (1.12,32,34,-6,22,5,6),
+        (1.33,13,8,3,12,-4,-3),
+        (1.48,-3,0,2,4,-2,0),
+        (1.60,0,0,0,0,0,0)])
+    # Left arm braces during the load and pulls back against the strike.
+    brace=poses([
+        (0,0,0,0),(.20,-6,-4,23),(.37,-14,-4,38),
+        (.46,-13,-9,33),(.60,-17,-25,22),(.74,-34,-29,19),
+        (.93,-20,-26,20),(1.10,-4,-23,23),(1.28,6,-6,10),(1.60,0,0,0)])
+    step=T([(0,0),(.32,0),(.55,7),(1.1,7),(1.4,0)])
+    lift=T([(0,0),(.32,0),(.44,3),(.55,0),(1.1,0),(1.25,2),(1.4,0)])
+    curl=lambda t:strike(max(0,t))[5]
     for f,t in c.frames():
-        tr=sin(2*pi*14*t)*T([(0,0),(.38,0,'lin'),(.44,1),(.48,1,'lin'),(.50,0)])(t)
-        sh=lambda a,hz=13,ph=0:shiver(t,MI+.02,.18,a,hz,ph)
-        y=hy(t);ya=hyaw(t)
-        body(c,f,y,fw(t),pitch=hp(t),yaw=ya)
-        legs(c,f,y,fw(t),R=(0,0),L=(lf(t),ll(t)),spread=3*T([(0,0),(.4,1),(1.15,1),(1.35,0)])(t))
-        cy=cyaw(t)
-        c.k('Chest',f,[cx(t)+sh(2.5),cy+sh(3,12,1),cr(t)+tr])
-        c.k('Head',f,[-.7*(cx(t)+hp(t))+4*T([(0,0),(.6,1),(1.35,0)])(t)+sh(4,12,2),-.8*(hyaw(t-.03)+cyaw(t-.03)),0])
-        c.k('Right shoulder',f,[rsx(t)+1.5*tr+sh(4),0,rsz(t)+sh(3,11,1)])
-        c.k('Right elbow',f,[rex(t)+sh(5,12,2),0,0])
-        c.k('Right wrist',f,[rwx(t),0,rwz(t)])
-        fingers(c,f,t,'Right ',rfn,.02)
-        c.k('Left shoulder',f,[lsx(t),0,-lsz(t)])
-        c.k('Left elbow',f,[lex(t),0,0])
-        fingers(c,f,t,'Left ',lfn,.02)
+        y,fw,sway,hip,chest,tilt,bank=trunk(t)
+        sx,sy,sz,bend,wrist,_=strike(t)
+        lx,lz,flex=brace(t)
+        body(c,f,y,fw,sway,yaw=hip)
+        legs(c,f,y,fw,L=(step(t),lift(t)))
+        c.k('Chest',f,[tilt,chest,bank])
+        c.k('Head',f,[-.72*tilt,-.68*(hip+chest),-.6*bank])
+        shock=shiver(t,.60,.24,5,7)
+        c.k('Right shoulder',f,[sx,sy,sz])
+        c.k('Right elbow',f,[bend,0,0])
+        c.k('Right wrist',f,[wrist,0,0])
+        fingers(c,f,t,'Right ',curl)
+        c.k('Left shoulder',f,[lx,0,lz])
+        c.k('Left elbow',f,[flex,0,0])
         for side,s in SIDES:
-            c.k(side+'crown',f,[sh(8,9),0,s*sh(5,9)]);c.k(side+'spines',f,[sh(7,9,1),0,s*sh(6,9,1)])
+            c.k(side+'crown',f,[shock,0,s*.6*shock])
+            c.k(side+'spines',f,[.8*shock,0,s*shock])
             drool_once(c,f,t,side,.62)
-        c.k('Spinal growth',f,[-sh(7,9),0,0]);c.k('Central crystal',f,[sh(6,9),0,0])
-    secondary(c,.6)
+        c.k('Spinal growth',f,[-shock,0,0])
+        c.k('Central crystal',f,[shock,0,0])
+    secondary(c,.65)
     return c
 
 @clip
 def attack_uppercut():
-    """Left-arm rising uppercut. Impact 0.60 s."""
-    c=Clip('attack_uppercut',ML,'once')
-    hy=T([(0,0),(.42,-8,'io3'),(.48,-8.5,'lin'),(.60,1.8,'out3'),(.80,2.0,'lin'),(.92,-5,'in3'),(.97,-5.6,'out'),(1.05,-4.8),(1.35,0,'io3')])
-    hp=T([(0,0),(.42,-10,'io3'),(.48,-11,'lin'),(.60,8,'out3'),(.80,8,'lin'),(.95,-6,'in3'),(1.35,0,'io3')])
-    hyaw=T([(0,0),(.42,14,'io3'),(.48,15,'lin'),(.60,-14,'out3'),(.80,-14,'lin'),(1.35,0,'io3')])
-    cx=T([(0,0),(.42,-32,'io3'),(.48,-34,'lin'),(.60,12,'out3'),(.64,14,'out'),(.80,12),(.95,-14,'in3'),(1.05,-10),(1.35,0)])
-    cyaw=T([(0,0),(.42,24,'io3'),(.48,26,'lin'),(.60,-26,'out3'),(.80,-24),(1.35,0,'io3')])
-    cr=T([(0,0),(.42,10,'io3'),(.60,-10,'out3'),(.80,-8),(1.35,0,'io3')])
-    hx=T([(0,0),(.42,40,'io3'),(.48,42,'lin'),(.60,14,'out3'),(.80,16),(.95,8),(1.35,0)])
-    sp=T([(0,0),(.42,7,'io3'),(.80,4),(1.35,0)])
-    lsx=T([(0,0),(.42,UPW,'io3'),(.48,UPW+2,'lin'),(.61,176,'inexpo'),(.66,183,'out'),(.82,178,'lin'),(.98,84,'in3'),(1.12,40),(1.35,0,'io3')])
-    lsz=T([(0,0),(.42,-12),(.61,-6),(.82,-8),(1.35,0)])
-    lex=T([(0,0),(.42,70,'io3'),(.50,74,'lin'),(.62,8,'inexpo'),(.82,10),(.98,30),(1.35,0)])
-    lwx=T([(0,0),(.42,-24),(.62,-10),(1.35,0)])
-    lfn=T([(0,0),(.20,14),(1.05,14,'lin'),(1.30,0)])
-    rsx=T([(0,0),(.42,40,'io3'),(.48,42,'lin'),(.60,-36,'inexpo'),(.80,-32),(1.35,0,'io3')])
-    rsz=T([(0,0),(.42,-8),(.60,24,'inexpo'),(.80,20),(1.35,0)])
-    rex=T([(0,0),(.42,50),(.60,30,'inexpo'),(1.35,0)])
+    """Left uppercut. Drive through contact at .60, catch the weight at .97."""
+    from scipy.interpolate import PchipInterpolator
+    c=Clip('attack_uppercut',1.6,'once')
+    def poses(rows):
+        a=np.array(rows,float)
+        return PchipInterpolator(a[:,0],a[:,1:])
+    # Sink, advance, lateral shift, hip yaw, chest pitch/yaw/roll.
+    trunk=poses([
+        (0,0,0,0,0,0,0,0),
+        (.14,-1.6,.4,.7,6,-7,6,3),
+        (.34,-6.8,-1,2.7,18,-20,19,8),
+        (.425,-7.6,-1.4,3,19,-23,21,9),
+        (.50,-7,0,2,8,-25,16,8),
+        (.575,-4,2.8,.4,-8,-21,-3,4),
+        (.60,-2.6,3.8,-.4,-13,-17,-10,2),
+        (.675,1,4.6,-1.6,-19,0,-22,-6),
+        (.75,1.8,4.4,-2,-21,9,-26,-10),
+        (.82,1.4,4,-2,-20,10,-25,-10),
+        (.90,-1,3.8,-1,-17,5,-21,-7),
+        (.975,-5.5,4.3,1,-14,-9,-16,-3),
+        (1.04,-5.9,4.2,1.3,-13,-15,-13,0),
+        (1.25,-3.4,2,.5,-7,-10,-7,2),
+        (1.5,-.3,.1,0,0,-1,0,0),
+        (1.6,0,0,0,0,0,0,0)])
+    # Shoulder XYZ, elbow flexion, wrist pitch. Keep the elbow bent under the fist.
+    arm=poses([
+        (0,0,0,0,0,0),
+        (.15,3,-3,-9,23,-6),
+        (.34,4,-8,-13,52,-12),
+        (.45,4,-9,-12,60,-15),
+        (.525,14,-16,-9,54,-12),
+        (.575,32,-22,-4,44,-8),
+        (.60,45,-20,0,38,-4),
+        (.625,50,-9,1,39,-1),
+        (.70,93,0,6,38,2),
+        (.775,121,-9,10,30,4),
+        (.84,125,-9,10,29,3),
+        (.975,84,9,-15,55,-2),
+        (1.10,38,10,-24,59,-8),
+        (1.3,12,3,-14,33,-6),
+        (1.50,-2,0,-2,4,0),
+        (1.60,0,0,0,0,0)])
+    brace=poses([
+        (0,0,0,0),(.22,-4,8,24),(.42,-9,12,41),
+        (.55,-15,18,34),(.71,-33,28,22),(.81,-36,27,20),
+        (1.05,-6,23,24),(1.25,9,11,15),(1.60,0,0,0)])
+    curl=T([(0,0),(.35,21),(.76,23),(1,14),(1.42,0)])
+    guard=T([(0,0),(.38,10),(.78,3),(1.36,0)])
+    step=T([(0,0),(.75,0),(.97,6),(1.16,6),(1.46,0)])
+    lift=T([(0,0),(.75,0),(.86,3),(.97,0),(1.16,0),(1.31,2),(1.46,0)])
     for f,t in c.frames():
-        tr=sin(2*pi*14*t)*T([(0,0),(.38,0,'lin'),(.44,1),(.48,1,'lin'),(.50,0)])(t)
-        hang=sin(2*pi*13*t)*T([(0,0),(.60,0,'lin'),(.62,1,'lin'),(.80,.8,'lin'),(.86,0)])(t)
-        sh=lambda a,hz=11,ph=0:shiver(t,.95,.22,a,hz,ph)             # heavy landing
-        y=hy(t)+sh(.5)
-        body(c,f,y,0,pitch=hp(t),yaw=hyaw(t))
-        legs(c,f,y,0,spread=sp(t))
-        c.k('Chest',f,[cx(t)+1.5*hang+sh(3),cyaw(t),cr(t)+tr])
-        c.k('Head',f,[hx(t)+2*hang+sh(4,12,1),-.7*(hyaw(t-.03)+cyaw(t-.03)),2*hang])
-        c.k('Left shoulder',f,[lsx(t)+2*hang+1.5*tr,0,-lsz(t)])
-        c.k('Left elbow',f,[lex(t)+2.5*hang,0,0])
-        c.k('Left wrist',f,[lwx(t),0,0])
-        fingers(c,f,t,'Left ',lfn,.02)
-        c.k('Right shoulder',f,[rsx(t),0,rsz(t)]);c.k('Right elbow',f,[rex(t),0,0])
-        fingers(c,f,t,'Right ',T([(0,0),(.42,8),(1.0,8,'lin'),(1.3,0)]),.02)
+        y,fw,sway,hip,pitch,yaw,roll=trunk(t)
+        sx,sy,sz,bend,wrist=arm(t)
+        rx,rz,flex=brace(t)
+        body(c,f,y,fw,sway,yaw=hip)
+        legs(c,f,y,fw,R=(step(t),lift(t)))
+        c.k('Chest',f,[pitch,yaw,roll])
+        c.k('Head',f,[-.76*pitch,-.72*(hip+yaw),-.6*roll])
+        c.k('Left shoulder',f,[sx,sy,sz])
+        c.k('Left elbow',f,[bend,0,0])
+        c.k('Left wrist',f,[wrist,0,0])
+        fingers(c,f,t,'Left ',curl)
+        c.k('Right shoulder',f,[rx,0,rz])
+        c.k('Right elbow',f,[flex,0,0])
+        fingers(c,f,t,'Right ',guard)
+        shock=shiver(t,.60,.22,6,8)-shiver(t,.97,.27,7,7)
         for side,s in SIDES:
-            v=5*hang+sh(7,9)
-            c.k(side+'crown',f,[v,0,s*.7*v]);c.k(side+'spines',f,[.9*v,0,s*.9*v])
+            c.k(side+'crown',f,[shock,0,s*.7*shock])
+            c.k(side+'spines',f,[.9*shock,0,s*.9*shock])
             drool_once(c,f,t,side,.62)
-        c.k('Spinal growth',f,[-5*hang-sh(7,9),0,0]);c.k('Central crystal',f,[4*hang+sh(6,9),0,0])
-    secondary(c,.6)
+        c.k('Spinal growth',f,[-shock,0,0])
+        c.k('Central crystal',f,[.8*shock,0,0])
+    secondary(c,.65)
     return c
 
 # ---------------- throw: brute crystal hurl, 1.55 s, release 0.82 s ----------------
@@ -499,48 +570,73 @@ def teleport():
     secondary(c,.5)
     return c
 
-# ---------------- roar: boss cinematic, 2.70 s ----------------
+# ---------------- roar: rampage (3 heavy ground slams at different spots) then roar, 5.10 s ----------------
+CON={1.00:[72.4,68.7,56.9],1.70:[73.4,69.8,56.1],2.55:[84.9,81.9,70.6]}   # slam contact shoulder angles (impact, bounce, lean), solved so the fist meets the floor
+RIMP=[(1.00,1,1.0),(1.70,-1,1.05),(2.55,0,1.4)]      # (impact time, hand: 1 right / -1 left / 0 both, strength)
 @clip
 def roar():
-    c=Clip('roar',2.70,'once')
-    rf=T([(0,0),(.10,0,'lin'),(.36,3),(2.18,3,'lin'),(2.44,0),(2.70,0)])
-    rl=T([(0,0),(.10,0,'lin'),(.22,3.5,'out'),(.34,0,'in3'),(2.18,0,'lin'),(2.31,2.5,'out'),(2.44,0,'in'),(2.70,0)])
-    hy=T([(0,0),(.34,-2,'in3'),(.40,-3,'out'),(.62,-6.5,'io3'),(.70,-7,'lin'),(.84,1.0,'expo'),(1.95,.6,'lin'),(2.22,-3.5,'io3'),(2.45,-2.2),(2.70,0)])
-    hp=T([(0,0),(.62,-10,'io3'),(.70,-11,'lin'),(.84,8,'expo'),(1.95,6,'lin'),(2.22,-6,'io3'),(2.70,0)])
-    cx=T([(0,0),(.36,-8),(.62,-32,'io3'),(.70,-34,'lin'),(.84,28,'expo'),(.95,24),(1.95,22,'lin'),(2.22,-16,'io3'),(2.38,-10),(2.50,-15),(2.70,0)])
-    hx=T([(0,0),(.36,6),(.62,24,'io3'),(.70,26,'lin'),(.82,34,'expo'),(1.95,30,'lin'),(2.22,14,'io3'),(2.70,0)])
-    sx=T([(0,0),(.62,42,'io3'),(.70,44,'lin'),(.84,30,'expo'),(1.95,32,'lin'),(2.22,14,'io3'),(2.70,0)])
-    sz=T([(0,0),(.62,-30,'io3'),(.70,-32,'lin'),(.84,86,'expo'),(.92,80),(1.95,82,'lin'),(2.22,12,'io3'),(2.70,0)])
-    ex=T([(0,0),(.62,108,'io3'),(.70,112,'lin'),(.86,28,'expo'),(1.95,32,'lin'),(2.22,18),(2.70,0)])
-    ez=T([(0,0),(.62,34,'io3'),(.70,36,'lin'),(.86,0,'expo'),(2.70,0)])
-    wx=T([(0,0),(.62,14),(.88,-24,'expo'),(1.95,-20,'lin'),(2.30,0),(2.70,0)])
-    fn=T([(0,0),(.40,14),(.72,14,'lin'),(.86,-12,'expo'),(1.0,10),(1.95,10,'lin'),(2.40,0)])
-    scream=T([(0,0),(.80,0,'lin'),(.90,1),(1.70,1.15),(1.95,0)])
-    flare=T([(0,0),(.70,0,'lin'),(.86,1,'expo'),(1.80,1,'lin'),(2.2,0)])
-    heave=T([(0,0),(2.22,0,'lin'),(2.38,1),(2.50,.3),(2.70,0)])
+    L=5.10;c=Clip('roar',L,'once')
+    def K(*ks):return T([(0,0)]+list(ks))
+    # aim: torso turns to a new spot for each slam (+ turns the right side forward = faces left)
+    AY=K((.45,0),(.82,-28,'io3'),(1.22,-28,'lin'),(1.55,32,'io3'),(1.95,32,'lin'),(2.38,0,'io3'),(L,0))
+    slam=lambda w,ap,i:[(w,(90,24,30,6),'io'),(ap,(140,24,20,0),'io3'),(ap+.05,(144,24,22,0),'lin'),
+                       (i,(CON[i][0],6,6,-22),'in'),(i+.08,(CON[i][1],8,10,-16),'out'),(i+.22,(CON[i][2],8,12,-18),'lin')]
+    hammer=[(2.05,(100,12,30,8),'io'),(2.40,(142,14,24,0),'io3'),(2.44,(145,14,26,0),'lin'),
+            (2.55,(CON[2.55][0],4,8,-22),'in'),(2.66,(CON[2.55][1],5,12,-16),'out'),(2.80,(CON[2.55][2],5,14,-18),'lin')]
+    roarp=[(3.15,(-15,24,30,0),'io3'),(3.34,(-10,36,40,-10),'out3'),(4.35,(-8,34,42,-8),'lin'),(4.75,(14,12,18,0),'io3'),(L,(0,0,0,0),'io3')]
+    brace=lambda t0,t1:[(t0,(-26,30,52,4),'io3'),(t1,(-22,28,50,2),'io'),(t1+.25,(8,14,30,0),'io')]
+    seq={1:[(.40,(10,6,16,0),'io')]+slam(.55,.85,1.00)+[(1.31,(62,10,40,-6),'io'),(1.45,(8,14,30,0),'io')]+brace(1.60,1.75)[:2]+hammer+roarp,
+         -1:[(.40,(10,6,16,0),'io')]+brace(.85,1.00)[:2]+slam(1.25,1.53,1.70)+hammer+roarp}
+    F={s:[T([(0,0)]+[(t,v[j],e) for t,v,e in seq[s]]) for j in range(4)] for s in seq}
+    fn={s:K((.40,10),(1.5,16) if s>0 else (.9,16),(2.9,18,'lin'),(3.15,6),(3.34,20,'out3'),(4.35,18,'lin'),(4.80,0)) for s in (1,-1)}
+    hy=K((.18,-2),(.34,-4.4,'in3'),(.42,-4.8,'out'),(.55,-4),(.85,-2.6,'io3'),(.90,-2.4,'lin'),(1.00,-7.5,'in3'),(1.08,-7,'out'),(1.25,-6.5),
+         (1.53,-3,'io3'),(1.58,-2.8,'lin'),(1.70,-7.8,'in3'),(1.78,-7.3,'out'),(1.95,-6.5),(2.05,-5.5),(2.22,-3.8,'io'),(2.30,-5.2,'in3'),
+         (2.40,-2.2,'io3'),(2.44,-2.0,'lin'),(2.55,-8.5,'in3'),(2.62,-8,'out'),(2.80,-7.5),(3.15,-3,'io3'),(3.34,-2.6,'out3'),(4.35,-2.8,'lin'),
+         (4.60,-3,'io3'),(4.80,-2.2),(L,0))
+    hp=K((.55,2),(.85,6,'io3'),(1.00,-10,'in3'),(1.25,-8),(1.53,6,'io3'),(1.70,-10,'in3'),(1.95,-8),(2.40,8,'io3'),(2.55,-12,'in3'),(2.80,-10),
+         (3.15,2,'io3'),(3.34,4,'out3'),(4.35,3,'lin'),(4.60,-5,'io3'),(L,0,'io3'))
+    cx=K((.40,-4),(.85,14,'io3'),(1.00,-30,'in3'),(1.08,-32,'out'),(1.25,-28),(1.53,14,'io3'),(1.70,-31,'in3'),(1.78,-33,'out'),(1.95,-28),
+         (2.20,-10),(2.40,16,'io3'),(2.55,-34,'in3'),(2.62,-36,'out'),(2.80,-32),(3.15,6,'io3'),(3.34,-18,'out3'),(4.35,-16,'lin'),
+         (4.60,-14,'io3'),(4.72,-8),(4.86,-12),(L,0))
+    hx=K((.85,-6),(1.00,24,'in3'),(1.25,20),(1.53,-6,'io3'),(1.70,24,'in3'),(1.95,20),(2.40,-8,'io3'),(2.55,26,'in3'),(2.80,24),
+         (3.15,-4,'io3'),(3.34,22,'out3'),(4.35,20,'lin'),(4.60,10,'io3'),(L,0))
+    fw=K((.85,-1),(1.00,2,'in3'),(1.25,1.5),(1.53,-1,'io3'),(1.70,2,'in3'),(1.95,1.5),(2.40,-1.2,'io3'),(2.55,2.5,'in3'),(2.80,2),
+         (3.34,1.2,'out3'),(4.35,1,'lin'),(L,0))
+    lsp=K((.02,0,'lin'),(.18,3),(4.75,3,'lin'),(4.92,0),(L,0))
+    llf=K((.02,0,'lin'),(.10,2.5,'out'),(.18,0,'in3'),(4.75,0,'lin'),(4.84,2,'out'),(4.92,0,'in'),(L,0))
+    rsp=K((.16,0,'lin'),(.34,3),(4.60,3,'lin'),(4.77,0),(L,0))
+    rlf=K((.16,0,'lin'),(.25,3.5,'out'),(.34,0,'in3'),(2.05,0,'lin'),(2.18,4,'out'),(2.30,0,'in3'),(4.60,0,'lin'),(4.69,2,'out'),(4.77,0,'in'),(L,0))
+    scream=K((3.22,0,'lin'),(3.34,1,'io'),(4.20,1.1),(4.40,0))
+    flare=K((3.20,0,'lin'),(3.34,1,'out3'),(4.30,1,'lin'),(4.70,0))
+    breath=K((2.80,0,'lin'),(3.18,1,'io3'),(3.30,.4),(4.40,0))
+    heave=K((4.55,0,'lin'),(4.70,1),(4.85,.3),(L,0))
     for f,t in c.frames():
         v=scream(t);tr=lambda a,hz,ph=0:a*v*sin(2*pi*hz*t+ph)
-        stomp=shiver(t,.34,.25,1,10)
-        y=hy(t)+.6*stomp+tr(.25,9.5)
-        body(c,f,y,0,pitch=hp(t))
-        legs(c,f,y,0,R=(rf(t),rl(t)),L=(0,0),spread=6*T([(0,0),(.6,1),(2.2,1),(2.70,0)])(t))
-        c.k('Chest',f,[cx(t)+tr(1.8,13)+2*stomp-3*heave(t),0,tr(2,11,1)])
-        c.k('Head',f,[hx(t)+tr(3,12,2)+4*stomp,tr(2,9),tr(3,14,1)])
-        c.k('Exposed rib cage',f,[0,0,-.8*flare(t)+tr(.3,12)],'position')
-        c.k('Exposed rib cage',f,[1+.05*flare(t)]*3,'scale')
+        im=sum(shiver(t,i,.35,k,7) for i,s,k in RIMP)
+        side_im={s:sum(shiver(t,i,.35,k,7) for i,ss,k in RIMP if ss in (s,0)) for s in (1,-1)}
+        stomp=shiver(t,.34,.28,1,7)+1.2*shiver(t,2.30,.3,1,7)
+        ay=AY(t);g=min(1,(L-t)/.25,t/.2)
+        y=hy(t)+.15*im+.6*stomp+tr(.25,9)
+        body(c,f,y,fw(t),pitch=hp(t)+.4*im,yaw=.45*AY(t+.04*g))
+        legs_spread(c,f,y,R=(rsp(t),rlf(t)),L=(lsp(t),llf(t)),fwd=fw(t))
+        c.k('Chest',f,[cx(t)+.8*im+2*stomp+tr(1.6,11)-3*heave(t)+4*breath(t),.55*ay-.45*(AY(t+.04*g)-ay),tr(1.8,10,1)])
+        c.k('Head',f,[hx(t)+4*im+3*stomp+tr(3,11,2),.35*AY(t-.06*g)+tr(2,8),tr(3,12,1)])
+        c.k('Exposed rib cage',f,[0,0,-.8*flare(t)-.4*breath(t)+.4*im+tr(.3,11)],'position')
+        c.k('Exposed rib cage',f,[1+.05*flare(t)+.04*breath(t)]*3,'scale')
         for side,s in SIDES:
-            c.k(side+'shoulder',f,[sx(t)+tr(3,13,s),-s*6*flare(t),s*(sz(t)+tr(3,11,s+1))])
-            c.k(side+'shoulder',f,[0,1.2*flare(t)-1.5*heave(t),0],'position')
-            c.k(side+'elbow',f,[ex(t)+tr(4,12,s),0,s*ez(t)])
-            c.k(side+'wrist',f,[wx(t)+tr(4,14,s),0,0])
-            fingers(c,f,t,side,lambda u:fn(u)+4*scream(u)*sin(2*pi*15*u),.02)
-            c.k(side+'crown',f,[-12*flare(t)+tr(5,10,s)+6*stomp,0,s*(-8*flare(t)+tr(4,12))])
-            c.k(side+'spines',f,[-10*flare(t)+tr(5,11,s),0,s*(-14*flare(t)+tr(4,13))])
-            drool_once(c,f,t,side,.86 if s>0 else .92)
-        c.k('Spinal growth',f,[10*flare(t)+tr(5,12),0,0])
-        c.k('Central crystal',f,[tr(4,13),0,tr(3,11)])
-        c.k('Central crystal',f,[1+.28*flare(t)+.06*v*sin(2*pi*8*t)]*3,'scale')
-    secondary(c,.5,drool_gain=1.2)
+            sx,sz,ex,wx=(F[s][j](t) for j in range(4))
+            c.k(side+'shoulder',f,[sx+tr(3,12,s)+side_im[s],-s*6*flare(t),s*(sz+tr(3,10,s+1))])
+            c.k(side+'shoulder',f,[0,1.2*max(0,(sx-120)/90)+1.2*flare(t)-1.5*heave(t),0],'position')
+            c.k(side+'elbow',f,[ex+tr(4,11,s)+side_im[s],0,0])
+            c.k(side+'wrist',f,[wx+tr(4,13,s),0,0])
+            fingers(c,f,t,side,lambda u:fn[s](u)+4*scream(u)*sin(2*pi*14*u),.02)
+            c.k(side+'crown',f,[-12*flare(t)+tr(5,9,s)+6*stomp+5*im,0,s*(-8*flare(t)+tr(4,11)+3*im)])
+            c.k(side+'spines',f,[-10*flare(t)+tr(5,10,s)+6*im,0,s*(-14*flare(t)+tr(4,12)-5*im)])
+            drool_once(c,f,t,side,3.34 if s>0 else 3.38)
+        c.k('Spinal growth',f,[10*flare(t)+tr(5,11)+5*im,0,0])
+        c.k('Central crystal',f,[tr(4,12)-4*im,0,tr(3,10)])
+        c.k('Central crystal',f,[1+.28*flare(t)+.05*im+.06*v*sin(2*pi*8*t)]*3,'scale')
+    secondary(c,.7,drool_gain=1.2)
     return c
 
 # ---------------- hurt: additive flinch, 0.50 s (no leg keys: it layers over walk/run) ----------------
@@ -574,48 +670,57 @@ def hurt():
 
 # ---------------- spawn: claws out of the ground, 3.2 s ----------------
 SP=dict(right_break=.16,left_break=.61,heave=1.75,standing=2.10,slam=2.30,flare=2.56)
+# planted-hand keys (time, shoulder x, elbow x): solved by spawn_solve so the claws grip one spot of ground while the body rises
+SPL={1:[(1.05, 192.4, 22.2, 7.6, 42.7), (1.3, 195.5, 22.5, 6.5, 42.9), (1.55, 197.3, 23.3, 9.3, 45.9), (1.8, 199.8, 23.6, 9.0, 45.6), (2.05, 200.0, 23.5, 8.7, 47.2), (2.175, 200.0, 23.5, 11.0, 48.5), (2.55, 150, 32, 70, 40), (3.0, 104, 36, 92, 48), (3.45, 58, 36, 76, 32), (3.9, 32, 30, 44, 20)],
+     -1:[(1.9, 196.6, 23.8, 10.5, 45.5), (2.025, 197.4, 24.4, 10.1, 46.6), (2.15, 198.1, 23.7, 10.2, 47.5), (2.65, 146, 32, 72, 40), (3.1, 100, 36, 92, 48), (3.55, 56, 36, 74, 32), (3.95, 32, 30, 42, 20)]}   # (time, shoulder x, shoulder z, elbow x, wrist x): grip keys solved to the ground, then hand-keyed climb
+SPOP={1:.70,-1:1.55}
 @clip
 def spawn():
-    c=Clip('spawn',3.2,'once')
-    hy=T([(0,-80),(.10,-80,'lin'),(.22,-73,'expo'),(.40,-72),(1.0,-70),(1.30,-52,'io3'),(1.38,-55,'out'),(1.45,-54.5),
-          (1.62,-50),(1.75,-46,'lin'),(2.10,1.5,'out3'),(2.18,1.8),(2.30,-3.8,'in3'),(2.36,-4.2,'out'),(2.50,-3),(2.80,-1),(3.20,0)])
-    hp=T([(0,-20),(1.0,-24),(1.30,-30),(1.75,-28),(2.10,-6,'out3'),(2.30,-8),(2.8,0),(3.2,0)])
-    fold=T([(0,1),(1.75,1,'lin'),(2.10,0,'out3'),(3.2,0)])
-    cx=T([(0,-10),(1.0,-14),(1.30,-24),(1.75,-22),(2.10,12,'out3'),(2.30,-14,'in3'),(2.60,-4),(3.2,0)])
-    hx=T([(0,26),(.6,20),(1.0,30),(1.38,12),(1.62,28),(1.75,26),(2.10,-8,'out3'),(2.30,18),(2.60,6),(3.2,0)])
-    hroll=T([(0,0),(2.5,0,'lin'),(2.68,18,'out3'),(2.95,15),(3.2,0)])
-    def arm(d,a0):
-        return dict(
-          sx=T([(0,a0),(.10+d,175 if d==0 else 130),(.22+d,184,'expo'),(.30+d,178),(.40+d,124,'in3'),(.45+d,120,'out'),(1.0,112),
-                (1.30,84,'io3'),(1.38,90),(1.75,70),(2.10,-14,'out3'),(2.30,8),(2.55,-6),(2.85,-4),(3.2,0)]),
-          sz=T([(0,8),(.22+d,4),(.40+d,16),(1.75,22),(2.10,42,'out3'),(2.35,14),(2.55,34),(2.85,30),(3.2,0)]),
-          ex=T([(0,60),(.10+d,64),(.22+d,0,'expo'),(.40+d,20),(1.30,36),(1.75,28),(2.10,20),(2.4,10),(3.2,0)]),
-          wx=T([(0,0),(.22+d,-20,'expo'),(.40+d,30,'in3'),(1.75,24),(2.10,-10),(2.6,0),(3.2,0)]),
-          fn=T([(0,10),(.10+d,10),(.22+d,-22,'expo'),(.36+d,-20),(.42+d,14,'in3'),(1.75,14),(2.05,-14,'out3'),(2.4,4),(2.8,-6),(3.2,0)]))
-    arms={'Right ':arm(0,150),'Left ':arm(.45,30)}
-    flare=T([(0,0),(2.40,0,'lin'),(2.56,1,'expo'),(2.80,.5),(3.2,0)])
+    L=5.20;c=Clip('spawn',L,'once')
+    P1,P2=SPOP[1],SPOP[-1]
+    hy=T([(0,-80),(P1-.15,-80,'lin'),(P1,-77.5,'expo'),(P1+.25,-77),(P2-.15,-76.5),(P2,-74.5,'expo'),(P2+.30,-74),(2.10,-73.5),
+          (2.45,-50,'io3'),(2.60,-48.5),(2.95,-40,'io3'),(3.10,-39),(3.45,-30,'io3'),(3.60,-29),(3.95,-20,'io3'),(4.10,-19),
+          (4.55,-3,'io3'),(4.70,-3.6),(5.00,-1),(L,0)])
+    hp=T([(0,-20),(2.10,-26),(3.50,-30),(4.00,-24),(4.55,-8,'io3'),(5.00,-2),(L,0)])
+    fold=T([(0,1),(3.95,1,'lin'),(4.55,0,'io3'),(L,0)])
+    cx=T([(0,-10),(1.05,-14),(2.10,-18),(3.00,-24),(4.00,-20),(4.55,-6,'io3'),(4.75,-10),(L,0)])
+    hx=T([(0,26),(P1,30),(P2,30),(2.40,34),(3.50,30),(4.55,10,'io3'),(4.75,16),(L,0)])
+    hroll=T([(0,0),(4.55,0,'lin'),(4.72,16,'out3'),(4.95,12),(L,0)])
+    heave=T([(0,0),(2.10,0,'lin'),(2.40,1),(2.60,.2),(2.90,1),(3.10,.2),(3.40,1),(3.60,.2),(3.90,1),(4.10,.2),(4.5,0)])   # effort pulses
+    def arm(s):
+        p=SPOP[s];pl=SPL[s];tp=pl[0][0]
+        keys=[(0,(60,8,60,0)),(p-.20,(70,8,64,4),'io'),(p-.05,(130,6,70,10),'in'),(p,(184,4,0,-20),'expo'),(p+.10,(180,6,4,-16),'out'),
+              (p+.22,(176,8,8,-10),'io'),(tp,pl[0][1:],'in3')]
+        keys+=[(k[0],k[1:],'io') for k in pl[1:]]
+        keys+=[(4.25,(30,30,16,10),'io3'),(4.55,(-14,42,20,-10),'io3'),(4.80,(8,14,10,0)),(5.00,(-4,30,4,0)),(L,(0,0,0,0),'io3')]
+        F=[T([(k[0],k[1][j])+((k[2],) if len(k)>2 else ()) for k in keys]) for j in range(4)]
+        fn=T([(0,10),(p-.05,10),(p,-22,'expo'),(p+.15,-20),(tp-.05,-16),(tp,16,'in3'),(4.10,16,'lin'),(4.30,-10),(4.6,4),(4.9,-4),(L,0)])
+        return F,fn
+    arms={s:arm(s) for s in (1,-1)}
+    flare=T([(0,0),(4.55,0,'lin'),(4.68,1,'out3'),(4.90,.5),(L,0)])
     for f,t in c.frames():
-        y=hy(t);fo=fold(t)
-        strain=T([(0,0),(1.0,0,'lin'),(1.1,1),(1.75,1,'lin'),(1.8,0)])(t)
-        st=lambda a,ph:a*strain*sin(2*pi*11*t+ph)
-        land=shiver(t,2.30,.3,1,10)
-        c.k('Hips',f,[0,y+.6*land,0],'position');c.k('Hips',f,[hp(t)+st(2,0),0,st(2,1)])
+        y=hy(t);fo=fold(t);hv=heave(t)
+        st=lambda a,ph:a*hv*sin(2*pi*11*t+ph)
+        land=shiver(t,4.55,.3,1,8)
+        pop={s:shiver(t,SPOP[s],.25,1,9) for s in (1,-1)}
+        grip={s:shiver(t,SPL[s][0][0],.25,1,9) for s in (1,-1)}
+        c.k('Hips',f,[0,y+.6*land,0],'position');c.k('Hips',f,[hp(t)+st(1.5,0),0,st(1.5,1)+2*(pop[1]-pop[-1])])
         w=1-fo
         c.k('Leg balance',f,[-hp(t)*w,0,0])
         th,shn,an=ik(min(1.8,max(y,-6)))
         for side,s in SIDES:
-            spr=4*w*T([(0,0),(2.0,1),(2.8,1),(3.2,0)])(t)
+            spr=4*w*T([(0,0),(4.4,1),(4.9,1),(L,0)])(t)
             c.k(side+'thigh',f,[th+60*fo,0,s*spr]);c.k(side+'shin',f,[shn-95*fo,0,0]);c.k(side+'ankle',f,[an+35*fo,0,-s*spr])
-        c.k('Chest',f,[cx(t)+st(3,2)+4*land,0,st(3,3)])
-        c.k('Head',f,[hx(t)+st(4,4)+6*land,0,hroll(t)+st(3,5)])
+        c.k('Chest',f,[cx(t)+st(2.5,2)+4*land-3*hv,0,st(2.5,3)])
+        c.k('Head',f,[hx(t)+st(3,4)+6*land,0,hroll(t)+st(2.5,5)])
         for side,s in SIDES:
-            a=arms[side]
-            c.k(side+'shoulder',f,[a['sx'](t)+st(3,s),0,s*a['sz'](t)])
-            c.k(side+'elbow',f,[a['ex'](t)+st(4,s+1),0,0]);c.k(side+'wrist',f,[a['wx'](t),0,0])
-            fingers(c,f,t,side,a['fn'],.02)
-            r=-14*flare(t)+shiver(t,2.30,.3,8,9)
+            F,fn=arms[s]
+            c.k(side+'shoulder',f,[F[0](t),0,s*F[1](t)])
+            c.k(side+'elbow',f,[F[2](t)+3*grip[s],0,0]);c.k(side+'wrist',f,[F[3](t),0,0])
+            fingers(c,f,t,side,lambda u:fn(u)+3*heave(u)*sin(2*pi*13*u+s),.02)
+            r=-14*flare(t)+shiver(t,4.55,.3,8,9)-6*pop[s]
             c.k(side+'crown',f,[r,0,s*.7*r]);c.k(side+'spines',f,[.8*r,0,s*(.8*r-6*flare(t))])
-        c.k('Spinal growth',f,[10*flare(t)-shiver(t,2.30,.3,8,9),0,0])
+        c.k('Spinal growth',f,[10*flare(t)-shiver(t,4.55,.3,8,9),0,0])
         c.k('Central crystal',f,[1+.3*flare(t)]*3,'scale')
     secondary(c,.4)
     return c
@@ -691,125 +796,165 @@ def legs_spread(c,f,hy,R,L,fwd=0):
         c.k(side+'thigh',f,[th,0,s*degrees(sp)]);c.k(side+'shin',f,[sh,0,0]);c.k(side+'ankle',f,[an,0,-s*degrees(sp)])
 @clip
 def vortex():
-    c=Clip('vortex',2.60,'once');N=VX['nova']
-    SP=2.8
-    lsp=T([(0,0),(.02,0,'lin'),(.18,SP),(2.20,SP,'lin'),(2.36,0),(2.60,0)])
-    llf=T([(0,0),(.02,0,'lin'),(.10,2.5,'out'),(.18,0,'in3'),(2.20,0,'lin'),(2.28,2,'out'),(2.36,0,'in'),(2.60,0)])
-    rsp=T([(0,0),(.14,0,'lin'),(.30,SP),(2.36,SP,'lin'),(2.52,0),(2.60,0)])
-    rlf=T([(0,0),(.14,0,'lin'),(.22,4.5,'out'),(.30,0,'in3'),(2.36,0,'lin'),(2.44,2.5,'out'),(2.52,0,'in'),(2.60,0)])
-    hy=T([(0,0),(.16,-1.5),(.30,-5.5,'in3'),(.34,-6.6,'out'),(.45,-5.6),(1.05,-6.3),(1.65,-7.2),(1.78,-10,'in3'),(N,-10,'lin'),
-          (1.86,1.0,'expo'),(2.05,.5),(2.32,-3.0,'io3'),(2.60,0)])
-    hp=T([(0,0),(.30,1),(.45,5),(1.05,1),(1.65,-4),(1.78,-7,'in3'),(N,-7,'lin'),(1.86,10,'expo'),(1.90,11,'out'),(2.05,9),(2.32,-2,'io3'),(2.60,0)])
-    cx=T([(0,0),(.30,-4),(.45,18,'out'),(1.05,8),(1.65,-10),(1.78,-22,'in3'),(N,-22,'lin'),(1.86,32,'expo'),(1.89,36,'out'),(2.05,28),(2.32,-7,'io3'),(2.46,-4),(2.60,0)])
-    hx=T([(0,0),(.30,6),(.45,24,'out'),(1.05,14),(1.65,4),(1.78,-14,'in3'),(N,-14,'lin'),(1.85,34,'expo'),(1.88,38,'out'),(2.05,30),(2.32,-6,'io3'),(2.60,0)])
-    sx=T([(0,0),(.12,-10),(.45,25,'out3'),(.80,45),(1.15,65),(1.45,78),(1.65,82),(1.78,74,'in3'),(N,74,'lin'),
-          (1.86,18,'expo'),(1.90,14,'out'),(2.05,20),(2.35,8,'io3'),(2.60,0)])
-    sz=T([(0,0),(.12,20),(.45,125,'out3'),(.80,96),(1.15,56),(1.45,6),(1.65,-16),(1.78,-34,'in3'),(N,-34,'lin'),
-          (1.86,100,'expo'),(1.90,106,'out'),(2.05,92),(2.35,30,'io3'),(2.60,0)])
-    sy=T([(0,0),(1.78,0),(N,0,'lin'),(1.86,-14,'expo'),(2.05,-10),(2.35,0,'io3'),(2.60,0)])
-    ex=T([(0,0),(.12,30),(.45,18,'out3'),(.80,36),(1.15,56),(1.45,80),(1.65,96),(1.78,120,'in3'),(N,120,'lin'),
-          (1.85,6,'expo'),(1.88,2,'out'),(2.05,10),(2.35,24,'io3'),(2.60,0)])
-    wx=T([(0,0),(.45,-18,'out3'),(1.05,6),(1.65,20),(1.78,30,'in3'),(N,30,'lin'),(1.86,-26,'expo'),(2.05,-20),(2.40,0,'io3'),(2.60,0)])
-    fn=T([(0,0),(.45,-18,'out3'),(.70,-12),(1.10,6),(1.65,18),(1.78,24,'in3'),(N,24,'lin'),(1.85,-16,'expo'),(2.05,-12),(2.45,0),(2.60,0)])
-    pull=T([(0,0),(.45,0,'lin'),(.55,.3),(1.65,1,'in'),(1.78,1.25),(N,1.25,'lin'),(1.81,0,'lin'),(2.60,0)])
-    tap=T([(0,0),(.20,.3),(.45,1,'out'),(1.65,1.15),(1.78,.8,'in3'),(N,.8,'lin'),(1.85,2.2,'expo'),(2.05,1.6),(2.40,0,'io3'),(2.60,0)])
+    """Bury both fists, channel the pull through the planted arms, then break outward."""
+    from scipy.interpolate import PchipInterpolator
+    from scipy.optimize import least_squares
+    c=Clip('vortex',VX['end'],'once')
+    hit,pull,crunch,nova=(VX[k] for k in ('anchor','pull','crunch','nova'))
+    def poses(rows):
+        a=np.array(rows,float)
+        return PchipInterpolator(a[:,0],a[:,1:])
+    # Hip height, hip pitch, chest pitch, head pitch.
+    trunk=poses([
+        (0,0,0,0,0),(.10,-1,0,1,-3),(.16,.8,4,6,-9),
+        (.23,-.2,2,3,-6),(hit,-6,-9,-21,14),(.375,-8,-11,-29,23),
+        (pull,-7.4,-10,-26,29),(.80,-6,-9,-21,33),
+        (1.08,-7.1,-10,-25,21),(1.34,-6.2,-9,-22,32),
+        (1.53,-7.6,-11,-28,22),(crunch,-9,-14,-33,12),
+        (1.725,-9.2,-14,-34,10),(nova,-7,-10,-25,31),
+        (1.9,.8,5,14,14),(1.975,1.55,7,20,9),
+        (2.1,.6,5,13,3),(2.36,-3.6,-4,-10,8),
+        (2.42,-3.8,-4,-11,10),(2.60,0,0,0,0)])
+    # Solve one mirrored chain in chest space. The middle knuckle stays fixed
+    # while the elbows fold and the spine compresses during the pull.
+    hips,chest,shoulder,elbow,knuckle=(np.array(G[name]['origin']) for name in
+        ('Hips','Chest','Right shoulder','Right elbow','Right finger 2'))
+    anchor=np.array([34,8,-25])  # Claw tips dig about two units into the ground.
+    def planted(y,hp,cx):
+        H=fk.mat([hp,0,0]);C=fk.mat([cx,0,0])
+        target=C.T@(H.T@(anchor-hips-[0,y,0])-(chest-hips))-(shoulder-chest)
+        def error(q):
+            x,z,e=q
+            return fk.mat([x,0,z])@(elbow-shoulder+fk.mat([e,0,0])@(knuckle-elbow))-target
+        fit=least_squares(error,[15,10,35],bounds=([-60,-30,0],[110,80,120]))
+        assert fit.cost<.001,fit.cost
+        return fit.x
+    # Shoulder pitch/flare, elbow flexion, wrist. Cock the fists beside the ribs.
+    arms=poses([
+        (0,0,0,0,0),(.10,2,18,43,-7),(.16,24,29,76,-14),
+        (.215,25,26,64,-11),(.275,21,14,29,-3),
+        (hit,*planted(*trunk(hit)[:3]),0),
+        (nova,*planted(*trunk(nova)[:3]),0),
+        (1.85,35,31,44,-10),(1.925,29,71,25,-17),
+        (2.0,12,95,9,-22),(2.10,5,88,10,-16),
+        (2.25,-9,54,17,-8),(2.40,-12,14,21,3),
+        (2.52,2,3,7,1),(2.60,0,0,0,0)])
+    def foot(a,b,d,e):
+        return (T([(0,0),(a,0),(b,3),(d,3),(e,0)]),
+                T([(0,0),(a,0),((a+b)/2,2.6),(b,0),(d,0),((d+e)/2,2.2),(e,0)]))
+    left=foot(.02,VX['l_plant'],2.18,2.36)
+    right=foot(.14,hit,2.33,2.53)
+    curl=T([(0,0),(.225,21),(nova,21),(1.96,-18),(2.12,-14),(2.52,0)])
+    charge=T([(0,0),(hit,0),(pull,.22),(1.32,.67),(crunch,1),(nova,1),(1.94,0)])
+    bloom=T([(0,0),(nova,0),(1.90,1),(2.08,.76),(2.44,0)])
     for f,t in c.frames():
-        v=pull(t);tr=lambda a,hz,ph=0:a*v*sin(2*pi*hz*t+ph)
-        bl=lambda a,hz=12,ph=0:shiver(t,N,.27,a,hz,ph)
-        stomp=shiver(t,.30,.25,1,10);step=shiver(t,.18,.15,.4,10)
-        y=hy(t)+.7*stomp+step+tr(.22,10)+bl(.8,9)
-        body(c,f,y,0,pitch=hp(t)+tr(.6,8,1)+bl(2,10))
-        legs_spread(c,f,y,R=(rsp(t),rlf(t)),L=(lsp(t),llf(t)))
-        c.k('Chest',f,[cx(t)+tr(2,13)+2.5*stomp+bl(4,12),tr(1.2,9,2),tr(1.6,11,1)+bl(2.5,11,1)])
-        c.k('Head',f,[hx(t)+tr(3,14,2)+4*stomp+bl(6,13,2),tr(2,10),tr(2.5,12,1)+bl(3,10)])
-        c.k('Exposed rib cage',f,[0,0,-.6*tap(t)+tr(.35,15)+bl(.6,12)],'position')
-        c.k('Exposed rib cage',f,[1+.03*tap(t)+tr(.012,15,1)]*3,'scale')
+        y,hp,cx,hx=trunk(t)
+        sx,sz,ex,wx=arms(t)
+        if hit<=t<=nova:
+            sx,sz,ex=planted(y,hp,cx)
+        body(c,f,y,pitch=hp)
+        legs_spread(c,f,y,R=tuple(k(t) for k in right),L=tuple(k(t) for k in left))
+        v=charge(t);b=bloom(t)
+        pulse=v*sin(2*pi*(1.3*t+1.4*t*t))
+        power=v+.12*pulse+1.25*b
+        shock=shiver(t,hit,.24,6,8)+shiver(t,nova,.32,9,8)+shiver(t,2.36,.2,3,8)
+        c.k('Chest',f,[cx,0,0])
+        c.k('Head',f,[hx+1.6*pulse-.5*shock,0,0])
+        c.k('Exposed rib cage',f,[0,0,-.6*power],'position')
+        c.k('Exposed rib cage',f,[1+.035*power]*3,'scale')
         for side,s in SIDES:
-            c.k(side+'shoulder',f,[sx(t)+tr(3,13,s)+bl(5,12,s),s*sy(t)+tr(2,11,s+1),s*(sz(t)+tr(3,12,s+2)+bl(5,11,s))])
-            c.k(side+'shoulder',f,[0,.8*tap(t)-1.2*v*(t>1.4)*min(1,(t-1.4)/.25)+tr(.15,16,s),0],'position')
-            c.k(side+'elbow',f,[ex(t)+tr(4,14,s)+bl(6,13,s+1),0,0])
-            c.k(side+'wrist',f,[wx(t)+tr(4,15,s+2)+bl(5,12),0,0])
-            fingers(c,f,t,side,lambda u:fn(u)+5*pull(u)*sin(2*pi*16*u+s),.02)
-            c.k(side+'crown',f,[-9*tap(t)+tr(5,11,s)+6*stomp+bl(10,9,s),0,s*(-7*tap(t)+tr(4,13)+bl(7,9))])
-            c.k(side+'spines',f,[-8*tap(t)+tr(5,12,s)+bl(9,10,s+1),0,s*(-10*tap(t)+tr(4,14)+bl(8,10,1))])
-            drool_once(c,f,t,side,1.82 if s>0 else 1.84)
-        c.k('Spinal growth',f,[9*tap(t)+tr(5,13)-bl(9,9),0,tr(2,11)])
-        c.k('Central crystal',f,[tr(4,14)+bl(7,10),0,tr(3,12)+bl(4,11,1)])
-        c.k('Central crystal',f,[1+.12*tap(t)+.05*v*sin(2*pi*9*t)]*3,'scale')
+            c.k(side+'shoulder',f,[sx,0,s*sz])
+            c.k(side+'elbow',f,[ex,0,0])
+            c.k(side+'wrist',f,[wx,0,0])
+            fingers(c,f,t,side,curl)
+            c.k(side+'crown',f,[-14*power+shock,0,s*(-9*power+3*pulse)])
+            c.k(side+'spines',f,[-11*power+shock,0,s*(-14*power+4*pulse)])
+            drool_once(c,f,t,side,1.84)
+        c.k('Spinal growth',f,[13*power-shock,0,0])
+        c.k('Central crystal',f,[4*pulse+shock,0,0])
+        c.k('Central crystal',f,[1+.22*power+.045*pulse]*3,'scale')
     secondary(c,.55,drool_gain=1.2)
     return c
 
 # ---------------- throw_barrage: 6 back-spike plucks/throws R-L-R-L-R-L, 3.20 s ----------------
 # (pluck, release, hand side, intensity); release = end of the whip, fingers open 0.02 s later
-BAR=[(.28,.55,1,1.0),(.55,.95,-1,1.0),(.95,1.35,1,1.06),(1.35,1.75,-1,1.10),(1.75,2.15,1,1.15),(2.15,2.60,-1,1.35)]
+# heavy barrage: (pluck, release, side, intensity). 0.50 s between throws, 0.65 s wind-up on the finisher.
+BAR=[(.36,.78,1,1.0),(.78,1.28,-1,1.0),(1.28,1.78,1,1.06),(1.78,2.28,-1,1.10),(2.28,2.78,1,1.15),(2.78,3.43,-1,1.35)]
 @clip
 def throw_barrage():
-    L=3.20;c=Clip('throw_barrage',L,'once')
+    L=4.25;c=Clip('throw_barrage',L,'once');RF=BAR[-1][1]
     arm={1:dict(sx=[(0,0)],sz=[(0,0)],ex=[(0,0)],wx=[(0,0)],fn=[(0,0)]),-1:dict(sx=[(0,0)],sz=[(0,0)],ex=[(0,0)],wx=[(0,0)],fn=[(0,0)])}
     def put(side,t,vals,e='io3'):
         for k,v in zip(('sx','sz','ex','wx'),vals):arm[side][k].append((t,v,e))
-    put(-1,.30,(36,8,24,0),'io')                      # left guard until its first reach
-    arm[-1]['fn'].append((.30,0))
+    put(-1,.40,(36,8,24,0),'io')                      # left guard until its first reach
+    arm[-1]['fn'].append((.40,0))
     for p,r,s,k in BAR:
         fin=k>1.3;A=arm[s]
-        put(s,p-.04,(196,14,66,26));A['fn'].append((p-.04,-16,'out'))
-        put(s,p,(204,18,72,34),'out');A['fn'].append((p,18,'out'))
-        put(s,p+.07,(194,16,64,30),'out')
-        put(s,r-.10,((214,30,80,36) if fin else (205,24,74,32)),'io3')
+        put(s,p-.14,(160,8,48,18),'io')                         # arm hauls itself up over the shoulder
+        A['fn'].append((p-.08,-16,'io'))
+        put(s,p,(204,18,72,34),'out');A['fn'].append((p+.02,18,'out'))
+        put(s,p+.06,(207,20,75,36),'lin')                        # strain: the spike resists
+        put(s,p+.12,(192,15,62,28),'out')                        # tears loose
+        if fin:put(s,r-.25,(212,26,78,34),'io3');put(s,r-.10,(222,32,84,38),'io3')
+        else:put(s,r-.12,(212,26,78,34),'io3')                  # arm drags behind the unwinding torso
         A['fn'].append((r,18,'lin'))
-        put(s,r,(THR+40*k,4,-4,-24),'inexpo');A['fn'].append((r+.03,-18,'expo'))
-        put(s,r+.08,(THR*min(k,1.15),-26*k,6,10),'out');A['fn'].append((r+.10,-12))
-    put(1,2.45,(30,0,14,0),'io3');put(1,2.60,(44,6,40,10),'inexpo');put(1,2.75,(40,4,34,8),'out');put(1,L,(0,0,0,0),'io3')
-    put(-1,2.90,(34,-8,12,0),'io3');put(-1,L,(0,0,0,0),'io3')
-    for s in (1,-1):arm[s]['fn']+=[(2.95,0),(L,0)]
+        put(s,r,(THR+30*k,6,-2,-20),'in3');A['fn'].append((r+.04,-18,'out'))
+        put(s,r+(.16 if fin else .12),(THR*(1.05 if fin else .95*min(k,1.15)),-(34 if fin else 24*k),8,12),'out')
+        A['fn'].append((r+.16,-12))
+    put(1,RF-.15,(30,0,14,0),'io3');put(1,RF,(44,6,40,10),'in3');put(1,RF+.17,(52,6,46,10),"out");put(1,L,(0,0,0,0),'io3')
+    put(-1,RF+.42,(34,-8,12,0),'io3');put(-1,L,(0,0,0,0),'io3')
+    for s in (1,-1):arm[s]['fn']+=[(RF+.50,0),(L,0)]
     F={s:{k:T(v) for k,v in arm[s].items()} for s in arm}
-    # torso: alternate twist, snapping on every release
-    cy=[(0,0),(.28,-24),(.45,-32)];cxk=[(0,0),(.24,-2),(.45,6)];hyk=[(0,0),(.14,-2),(.24,-4.2,'in3'),(.30,-4.6,'out'),(.45,-3.8)]
-    hpk=[(0,0),(.45,3)];fwk=[(0,0),(.45,-.8)]
+    # torso: one heavy pendulum swing per throw; hips lead, chest follows, arm drags last
+    cy=[(0,0),(.20,-10)];cxk=[(0,0),(.18,-2),(.40,4)]
+    hyk=[(0,0),(.18,-2),(.34,-4.4,'in3'),(.42,-4.8,'out'),(.55,-4.2)];hpk=[(0,0),(.55,3)];fwk=[(0,0),(.55,-.8)]
     for i,(p,r,s,k) in enumerate(BAR):
         fin=k>1.3
-        if fin:cy.append((r-.10,-s*40));cxk.append((r-.10,12));hyk.append((r-.10,-5));hpk.append((r-.10,5));fwk.append((r-.10,-1.5))
-        elif i:cy.append((r-.10,-s*30*k));cxk.append((r-.10,6));hyk.append((r-.10,-4));hpk.append((r-.10,3));fwk.append((r-.10,-.8))
-        cy+=[(r,s*(46 if fin else 34*k),'inexpo'),(r+.06,s*(50 if fin else 38*k),'out')]
-        cxk+=[(r,-(28 if fin else 18*k),'inexpo'),(r+.05,-(31 if fin else 20*k),'out')]
-        hyk+=[(r+.04,-(7.5 if fin else 5.5*k),'inexpo'),(r+.18,-4.0)]
-        hpk+=[(r,-(9 if fin else 6*k),'inexpo')];fwk+=[(r,2.2 if fin else 1.5,'inexpo')]
-        if not fin:cy.append((r+.20,s*30*k));cxk.append((r+.20,-6))
-    cy+=[(2.85,-26),(L,0,'io3')];cxk+=[(2.80,-12),(2.92,-3),(3.04,-8),(L,0)]
-    hyk+=[(2.80,-4.5),(2.95,-2.5),(L,0)];hpk+=[(2.85,-4),(L,0,'io3')];fwk+=[(2.85,1),(L,0,'io3')]
+        if fin:
+            cy+=[(r-.30,-s*46),(r-.14,-s*48),(r+.14,s*54,'io')]
+            cxk+=[(r-.30,8),(r-.12,13),(r+.04,-27,"in3"),(r+.17,-30,"out")]
+            hyk+=[(r-.12,-5.5),(r+.06,-7.5,"in3"),(r+.26,-5.5)]
+            hpk+=[(r-.12,5),(r+.04,-9,'in3'),(r+.26,-6)];fwk+=[(r-.12,-1.5),(r+.04,2.2,'in3'),(r+.26,1.2)]
+        else:
+            cy+=[(r-.24,-s*30*k),(r+.12,s*38*k,'io')]
+            cxk+=[(r-.12,5),(r+.04,-16*k,'in3'),(r+.16,-19*k,'out')]
+            hyk+=[(r-.12,-4.2),(r+.06,-6.5*k,'in3'),(r+.26,-4.6)]
+            hpk+=[(r-.12,3),(r+.04,-6*k,'in3'),(r+.26,-2)];fwk+=[(r-.12,-.8),(r+.04,1.5,'in3'),(r+.26,.6)]
+    cy+=[(RF+.42,-26),(L,0,'io3')];cxk+=[(RF+.32,-12),(RF+.45,-3),(RF+.59,-7),(L,0)]
+    hyk+=[(RF+.37,-4.5),(RF+.57,-2.5),(L,0)];hpk+=[(RF+.42,-4),(L,0,'io3')];fwk+=[(RF+.42,1),(L,0,'io3')]
     cyaw,cx,hy,hp,fw=T(cy),T(cxk),T(hyk),T(hpk),T(fwk)
-    roar=T([(0,0),(2.58,0,'lin'),(2.64,1,'expo'),(2.85,1,'lin'),(3.05,0)])
-    lsp=T([(0,0),(.02,0,'lin'),(.14,2.6),(2.98,2.6,'lin'),(3.12,0),(L,0)])
-    llf=T([(0,0),(.02,0,'lin'),(.08,2.5,'out'),(.14,0,'in3'),(2.98,0,'lin'),(3.05,2,'out'),(3.12,0,'in'),(L,0)])
-    rsp=T([(0,0),(.10,0,'lin'),(.24,2.6),(2.86,2.6,'lin'),(3.00,0),(L,0)])
-    rlf=T([(0,0),(.10,0,'lin'),(.17,3.5,'out'),(.24,0,'in3'),(2.86,0,'lin'),(2.93,2,'out'),(3.00,0,'in'),(L,0)])
+    roar=T([(0,0),(RF-.02,0,'lin'),(RF+.07,1,'io'),(RF+.37,1,'lin'),(RF+.62,0)])
+    lsp=T([(0,0),(.02,0,'lin'),(.18,2.6),(RF+.55,2.6,'lin'),(RF+.72,0),(L,0)])
+    llf=T([(0,0),(.02,0,'lin'),(.10,2.5,'out'),(.18,0,'in3'),(RF+.55,0,'lin'),(RF+.63,2,'out'),(RF+.72,0,'in'),(L,0)])
+    rsp=T([(0,0),(.16,0,'lin'),(.34,2.6),(RF+.42,2.6,'lin'),(RF+.59,0),(L,0)])
+    rlf=T([(0,0),(.16,0,'lin'),(.25,3.5,'out'),(.34,0,'in3'),(RF+.42,0,'lin'),(RF+.50,2,'out'),(RF+.59,0,'in'),(L,0)])
     for f,t in c.frames():
-        rel=sum(shiver(t,r,.2,1.3 if k>1.3 else k,12,i) for i,(p,r,s,k) in enumerate(BAR))
-        plk={s:sum(shiver(t,p,.22,1,10) for p,r,ss,k in BAR if ss==s) for s in (1,-1)}
-        stomp=shiver(t,.24,.22,1,10)
-        hyw=.55*cyaw(t-.02)
-        y=hy(t)+.5*stomp+.3*rel
+        rel=sum(shiver(t,r+.04,.30,1.3 if k>1.3 else k,7,i) for i,(p,r,s,k) in enumerate(BAR))
+        plk={s:sum(shiver(t,p+.12,.25,1,8) for p,r,ss,k in BAR if ss==s) for s in (1,-1)}
+        stomp=shiver(t,.34,.28,1,7)
+        hyw=.55*cyaw(t+.04*min(1,t/.2,(L-t)/.2))                                    # hips lead the chest
+        y=hy(t)+.6*stomp+.4*rel
         body(c,f,y,fw(t),pitch=hp(t),yaw=hyw)
         legs_spread(c,f,y,R=(rsp(t),rlf(t)),L=(lsp(t),llf(t)),fwd=fw(t))
         v=roar(t);rt=lambda a,hz,ph=0:a*v*sin(2*pi*hz*t+ph)
-        c.k('Chest',f,[cx(t)+2*rel+2*stomp+rt(1.5,12),cyaw(t)-hyw+1.5*rel,.12*cyaw(t)+rt(1.5,11,1)])
-        c.k('Head',f,[-.7*(cx(t)+hp(t))+3*rel+18*v+rt(3,13,2),-.85*cyaw(t-.03),rt(3,14,1)])
-        c.k('Exposed rib cage',f,[0,0,.5*rel+rt(.3,12)],'position')
+        c.k('Chest',f,[cx(t)+2*rel+2*stomp+rt(1.2,10),cyaw(t)-hyw+1.2*rel,.12*cyaw(t)+rt(1.2,9,1)])
+        g=min(1,(L-t)/.25);c.k('Head',f,[-.7*(cx(t-.04*g)+hp(t))+2*rel+18*v+rt(2.5,11,2),-.8*cyaw(t-.07*g),rt(2.5,12,1)])
+        c.k('Exposed rib cage',f,[0,0,.5*rel+rt(.3,10)],'position')
         for side,s in SIDES:
             A=F[s]
             c.k(side+'shoulder',f,[A['sx'](t)+3*plk[s],0,s*A['sz'](t)])
             c.k(side+'shoulder',f,[0,1.2*max(0,(A['sx'](t)-120)/90),0],'position')
-            c.k(side+'elbow',f,[A['ex'](t)+4*rel,0,0])
-            c.k(side+'wrist',f,[A['wx'](t),0,0])
-            fingers(c,f,t,side,A['fn'],.015)
+            c.k(side+'elbow',f,[A['ex'](t)+3*rel,0,0])
+            c.k(side+'wrist',f,[A['wx'](t-.02*g),0,0])
+            fingers(c,f,t,side,A['fn'],.02)
             c.k(side+'spines',f,[-9*plk[s]-2*plk[-s],0,s*(-12*plk[s]-3*plk[-s])])
             c.k(side+'crown',f,[-5*plk[s]+3*rel,0,s*(-4*plk[s]+2*rel)])
-            drool_once(c,f,t,side,2.62 if s<0 else 2.64)
+            drool_once(c,f,t,side,RF+.06 if s<0 else RF+.08)
         pl=plk[1]+plk[-1]
         c.k('Spinal growth',f,[8*pl+2*rel,0,4*(plk[1]-plk[-1])])
         c.k('Central crystal',f,[-6*pl,0,3*(plk[-1]-plk[1])])
         c.k('Central crystal',f,[1+.06*pl]*3,'scale')
-    secondary(c,.55,drool_gain=1.1)
+    secondary(c,.7,drool_gain=1.1)
     return c
 
 def tol(ch):return {'rotation':.05,'position':.01,'scale':.002}[ch]
@@ -864,7 +1009,7 @@ frozen={x['name']:json.dumps(x,sort_keys=True) for x in m['animations'] if x['na
 for name in only:
     c=CLIPS[name]();a=build(c);check(c,a)
     m['animations']=[x for x in m['animations'] if x['name']!=name]+[a]
-    t0=2.1 if name=='spawn' else 0
+    t0=4.4 if name=='spawn' else 0
     low=fk.lowest(m,a,step=1/40,t0=t0)[:3]
     nk=sum(len(an['keyframes']) for an in a['animators'].values())
     print(f'{name:16s} {c.L:5.2f}s keys {nk:5d}  lowest',[(k,round(v[0],2),round(v[1],3)) for k,v in low])

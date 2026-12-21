@@ -1,0 +1,111 @@
+{
+  "format_version": "1.14.0",
+  "sound_definitions": {
+    "infected.mutant.stomp": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/stomp_1",
+        "sounds/mutant/stomp_2",
+        "sounds/mutant/stomp_3",
+        "sounds/mutant/stomp_4",
+        "sounds/mutant/stomp_5"
+      ]
+    },
+    "infected.mutant.step": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/step_1",
+        "sounds/mutant/step_2",
+        "sounds/mutant/step_3",
+        "sounds/mutant/step_4"
+      ]
+    },
+    "infected.mutant.landing": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/landing_1",
+        "sounds/mutant/landing_2",
+        "sounds/mutant/landing_3"
+      ]
+    },
+    "infected.mutant.effort": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/effort_1",
+        "sounds/mutant/effort_2",
+        "sounds/mutant/effort_3",
+        "sounds/mutant/effort_4",
+        "sounds/mutant/effort_5"
+      ]
+    },
+    "infected.mutant.hurl": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/hurl_1",
+        "sounds/mutant/hurl_2",
+        "sounds/mutant/hurl_3"
+      ]
+    },
+    "infected.mutant.snarl": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/snarl_1",
+        "sounds/mutant/snarl_2"
+      ]
+    },
+    "infected.mutant.breath": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/breath_1",
+        "sounds/mutant/breath_2",
+        "sounds/mutant/breath_3"
+      ]
+    },
+    "infected.mutant.inhale": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/inhale_1",
+        "sounds/mutant/inhale_2"
+      ]
+    },
+    "infected.mutant.sweep": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/sweep_1",
+        "sounds/mutant/sweep_2",
+        "sounds/mutant/sweep_3"
+      ]
+    },
+    "infected.mutant.rift": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/rift_1",
+        "sounds/mutant/rift_2"
+      ]
+    },
+    "infected.mutant.suction": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/suction_1"
+      ]
+    },
+    "infected.mutant.tinkle": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/tinkle_1",
+        "sounds/mutant/tinkle_2",
+        "sounds/mutant/tinkle_3",
+        "sounds/mutant/tinkle_4"
+      ]
+    },
+    "infected.mutant.fracture": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/fracture_1",
+        "sounds/mutant/fracture_2",
+        "sounds/mutant/fracture_3",
+        "sounds/mutant/fracture_4"
+      ]
+    }
+  }
+}

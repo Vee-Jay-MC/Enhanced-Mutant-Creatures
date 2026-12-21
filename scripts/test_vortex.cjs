@@ -84,6 +84,7 @@ const state = {
 
 let entities = [];
 const boss = Object.assign(makeEntity("boss", 0, 0, 0, "infected:mutant_zombie"), {
+    getRotation: () => ({ y: 0 }),
     isValid: () => true,
     getProperty: (k) => state[k],
     triggerEvent(name) {
@@ -132,6 +133,7 @@ assert.equal(state["infected:vortexing"], true);
 
 // Pull ticks happen 9..33; no nova damage before tick 36
 advance(35);
+assert.equal(particles.filter(([t, n]) => t === 6 && n === "infected:slam_fist_impact").length, 2);
 assert.equal(coreEast.damage.length, 0);
 assert(kiter.pushes.length >= 10, "kiter should be pulled multiple times during 1.2s channel");
 assert(farMob.impulses.length >= 10, "60-block Iron Golem should be pulled via applyImpulse inside 78-block radius");
@@ -181,8 +183,11 @@ for (const ex of [otherBoss, creative, tooFar, tooHigh]) {
     assert.equal(ex.impulses.length, 0, ex.id);
 }
 
-assert(particles.some(([t, n]) => t === 36 && n === "infected:crystal_nova_ring"));
+assert(particles.filter(([t, n]) => t === 36 && n === "infected:crystal_nova_ring").length >= 2);
+assert(particles.some(([t, n]) => t === 36 && n === "infected:overdrive_cataclysm"));
 assert(particles.some(([t, n]) => t === 36 && n === "infected:enrage_burst"));
+assert(particles.some(([t, n]) => t === 36 && n === "minecraft:knockback_roar_particle"));
+assert(particles.some(([t, n]) => t === 36 && n === "infected:slam_dirt_debris"));
 assert(sounds.some(([t, n]) => t === 36 && n === "random.explode"));
 
 // Expanding secondary ground shard rings at ticks 38 & 40, finish at tick 52
