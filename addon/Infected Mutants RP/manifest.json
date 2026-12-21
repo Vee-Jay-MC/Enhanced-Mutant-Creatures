@@ -1,0 +1,39 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Infected Mutants RP",
+    "description": "Resource pack for Infected Mutants \u2014 adds the Mutant Zombie model, crystal projectiles, animations, sounds, and Infected Crystal Shard textures.",
+    "uuid": "ab8a9894-2bd7-443c-bd60-0f357408deb5",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      40
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "9a678ca6-9a02-475e-87d4-14ca66c64fa3",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "73778e40-cf26-4125-913a-95868d0f61b3",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}

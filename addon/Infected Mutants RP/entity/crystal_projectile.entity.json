@@ -1,0 +1,30 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "infected:crystal_projectile",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/crystal_projectile"
+      },
+      "geometry": {
+        "default": "geometry.crystal_projectile"
+      },
+      "animations": {
+        "fly": "animation.crystal_projectile.fly",
+        "stuck": "animation.crystal_projectile.stuck",
+        "state_controller": "controller.animation.crystal_projectile.state"
+      },
+      "scripts": {
+        "animate": [
+          "state_controller"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.crystal_projectile"
+      ]
+    }
+  }
+}

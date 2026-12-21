@@ -1,0 +1,22 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.crystal_projectile": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ],
+      "overlay_color": {
+        "r": "0.32",
+        "g": "0.06",
+        "b": "0.52",
+        "a": "q.property('infected:stuck') ? (0.03 + 0.03 * math.sin(q.life_time * 180.0)) : (0.07 + 0.05 * math.sin(q.life_time * 540.0))"
+      }
+    }
+  }
+}

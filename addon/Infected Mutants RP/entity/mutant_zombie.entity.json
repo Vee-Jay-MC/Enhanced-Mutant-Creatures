@@ -1,0 +1,77 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "infected:mutant_zombie",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/mutant_zombie"
+      },
+      "geometry": {
+        "default": "geometry.mutant_zombie"
+      },
+      "animations": {
+        "idle": "animation.mutant_zombie.idle",
+        "walk": "animation.mutant_zombie.walk",
+        "run": "animation.mutant_zombie.run",
+        "attack": "animation.mutant_zombie.attack",
+        "attack_cleave": "animation.mutant_zombie.attack_cleave",
+        "attack_uppercut": "animation.mutant_zombie.attack_uppercut",
+        "throw": "animation.mutant_zombie.throw",
+        "teleport": "animation.mutant_zombie.teleport",
+        "roar": "animation.mutant_zombie.roar",
+        "hurt": "animation.mutant_zombie.hurt",
+        "look_at_target": "animation.mutant_zombie.look_at_target",
+        "spawn": "animation.mutant_zombie.spawn",
+        "death": "animation.mutant_zombie.death",
+        "vortex": "animation.mutant_zombie.vortex",
+        "throw_barrage": "animation.mutant_zombie.throw_barrage",
+        "enrage_aura": "animation.mutant_zombie.enrage_aura",
+        "move_controller": "controller.animation.mutant_zombie.move",
+        "hurt_controller": "controller.animation.mutant_zombie.hurt"
+      },
+      "particle_effects": {
+        "enrage_smoke": "infected:enrage_aura_smoke",
+        "enrage_sparks": "infected:enrage_aura_sparks"
+      },
+      "scripts": {
+        "scale": "1.05",
+        "animate": [
+          {
+            "look_at_target": "!q.property('infected:dying') && !q.property('infected:emerging') && !q.property('infected:roaring') && !q.property('infected:teleporting') && !q.property('infected:slamming') && !q.property('infected:vortexing') && !q.property('infected:barraging')"
+          },
+          {
+            "enrage_aura": "q.property('infected:enraged') && !q.property('infected:dying') && !q.property('infected:teleporting')"
+          },
+          "move_controller",
+          "hurt_controller"
+        ]
+      },
+      "sound_effects": {
+        "attack_windup": "mob.zoglin.angry",
+        "heavy_step": "mob.ravager.step",
+        "cleave_slash": "mob.ravager.bite",
+        "uppercut_smash": "mob.irongolem.throw",
+        "crystal_throw": "mob.irongolem.throw",
+        "crystal_flare": "block.amethyst_block.chime",
+        "teleport_charge": "mob.endermen.portal",
+        "teleport_implode": "mob.endermen.portal",
+        "teleport_arrive": "mob.endermen.portal",
+        "roar": "mob.ravager.roar",
+        "emerge": "mob.warden.emerge",
+        "emerge_break": "dig.gravel",
+        "death": "mob.ravager.death",
+        "death_fall": "mace.heavy_smash_ground"
+      },
+      "render_controllers": [
+        "controller.render.mutant_zombie"
+      ],
+      "spawn_egg": {
+        "base_color": "#3d5a2e",
+        "overlay_color": "#a435d8"
+      }
+    }
+  }
+}

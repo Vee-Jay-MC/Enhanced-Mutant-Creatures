@@ -1,0 +1,429 @@
+{
+  "format_version": "1.10.0",
+  "animation_controllers": {
+    "controller.animation.mutant_zombie.move": {
+      "initial_state": "default",
+      "states": {
+        "default": {
+          "animations": [
+            "idle"
+          ],
+          "blend_transition": 0.25,
+          "transitions": [
+            {
+              "emerge": "q.property('infected:emerging')"
+            },
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "attacking_cleave": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 1)"
+            },
+            {
+              "attacking_uppercut": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 2)"
+            },
+            {
+              "run": "q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "q.modified_move_speed > 0.08"
+            }
+          ]
+        },
+        "walk": {
+          "animations": [
+            "walk"
+          ],
+          "blend_transition": 0.2,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "attacking_cleave": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 1)"
+            },
+            {
+              "attacking_uppercut": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 2)"
+            },
+            {
+              "run": "q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "default": "!(q.modified_move_speed > 0.08)"
+            }
+          ]
+        },
+        "run": {
+          "animations": [
+            "run"
+          ],
+          "blend_transition": 0.18,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "attacking_cleave": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 1)"
+            },
+            {
+              "attacking_uppercut": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 2)"
+            },
+            {
+              "walk": "q.modified_move_speed > 0.08 && !(q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "default": "!(q.modified_move_speed > 0.08)"
+            }
+          ]
+        },
+        "emerge": {
+          "animations": [
+            "spawn"
+          ],
+          "blend_transition": 0.2,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "default": "!q.property('infected:emerging') && q.all_animations_finished"
+            }
+          ]
+        },
+        "roaring": {
+          "animations": [
+            "roar"
+          ],
+          "blend_transition": 0.15,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "attacking_cleave": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 1)"
+            },
+            {
+              "attacking_uppercut": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 2)"
+            },
+            {
+              "run": "!q.property('infected:roaring') && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "!q.property('infected:roaring') && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "!q.property('infected:roaring') && q.all_animations_finished"
+            }
+          ]
+        },
+        "vortexing": {
+          "animations": [
+            "vortex"
+          ],
+          "blend_transition": 0.12,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "run": "!q.property('infected:vortexing') && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "!q.property('infected:vortexing') && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "!q.property('infected:vortexing') && q.all_animations_finished"
+            }
+          ]
+        },
+        "barraging": {
+          "animations": [
+            "throw_barrage"
+          ],
+          "blend_transition": 0.08,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "run": "!q.property('infected:barraging') && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "!q.property('infected:barraging') && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "!q.property('infected:barraging') && q.all_animations_finished"
+            }
+          ]
+        },
+        "teleporting": {
+          "animations": [
+            "teleport"
+          ],
+          "blend_transition": 0.08,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "run": "!q.property('infected:teleporting') && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "!q.property('infected:teleporting') && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "!q.property('infected:teleporting') && q.all_animations_finished"
+            }
+          ]
+        },
+        "throwing": {
+          "animations": [
+            "throw"
+          ],
+          "blend_transition": 0.12,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "run": "!q.property('infected:throwing') && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "!q.property('infected:throwing') && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "!q.property('infected:throwing') && q.all_animations_finished"
+            }
+          ]
+        },
+        "attacking_slam": {
+          "animations": [
+            "attack"
+          ],
+          "blend_transition": 0.1,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "default": "!q.property('infected:slamming')"
+            }
+          ]
+        },
+        "attacking_cleave": {
+          "animations": [
+            "attack_cleave"
+          ],
+          "blend_transition": 0.1,
+          "transitions": [
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "run": "!q.is_delayed_attacking && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "!q.is_delayed_attacking && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "!q.is_delayed_attacking && q.all_animations_finished"
+            }
+          ]
+        },
+        "attacking_uppercut": {
+          "animations": [
+            "attack_uppercut"
+          ],
+          "blend_transition": 0.1,
+          "transitions": [
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "run": "!q.is_delayed_attacking && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "!q.is_delayed_attacking && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "!q.is_delayed_attacking && q.all_animations_finished"
+            }
+          ]
+        },
+        "dying": {
+          "animations": [
+            "death"
+          ],
+          "blend_transition": 0.12
+        }
+      }
+    },
+    "controller.animation.mutant_zombie.hurt": {
+      "initial_state": "default",
+      "states": {
+        "default": {
+          "transitions": [
+            {
+              "flinch": "q.hurt_time > 0 && !q.property('infected:dying') && !q.property('infected:emerging') && !q.property('infected:teleporting') && !q.property('infected:roaring') && !q.property('infected:vortexing') && !q.property('infected:barraging')"
+            }
+          ]
+        },
+        "flinch": {
+          "animations": [
+            "hurt"
+          ],
+          "blend_transition": 0.04,
+          "transitions": [
+            {
+              "default": "q.property('infected:dying') || q.property('infected:teleporting') || q.property('infected:roaring') || q.property('infected:vortexing') || q.property('infected:barraging') || (q.all_animations_finished && q.hurt_time == 0)"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

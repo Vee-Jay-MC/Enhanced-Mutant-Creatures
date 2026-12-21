@@ -1,0 +1,30 @@
+{
+  "format_version": "1.10.0",
+  "animation_controllers": {
+    "controller.animation.crystal_projectile.state": {
+      "initial_state": "flying",
+      "states": {
+        "flying": {
+          "animations": [
+            "fly"
+          ],
+          "transitions": [
+            {
+              "stuck": "q.property('infected:stuck')"
+            }
+          ]
+        },
+        "stuck": {
+          "animations": [
+            "stuck"
+          ],
+          "transitions": [
+            {
+              "flying": "!q.property('infected:stuck')"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

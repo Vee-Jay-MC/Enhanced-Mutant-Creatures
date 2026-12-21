@@ -1,0 +1,1404 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "infected:mutant_zombie",
+      "spawn_category": "monster",
+      "is_spawnable": true,
+      "is_summonable": true,
+      "properties": {
+        "infected:emerging": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:chasing": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:enraged": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:roaring": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:throwing": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:teleporting": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:slamming": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:vortexing": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:barraging": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:attack_variant": {
+          "type": "int",
+          "default": 1,
+          "range": [
+            1,
+            2
+          ],
+          "client_sync": true
+        },
+        "infected:dying": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:roar_ready": {
+          "type": "bool",
+          "default": true,
+          "client_sync": false
+        },
+        "infected:in_melee_range": {
+          "type": "bool",
+          "default": false,
+          "client_sync": false
+        },
+        "infected:persistent_locked": {
+          "type": "bool",
+          "default": false,
+          "client_sync": false
+        }
+      }
+    },
+    "component_groups": {
+      "infected:despawnable": {
+        "minecraft:despawn": {
+          "despawn_from_distance": {}
+        }
+      },
+      "infected:boss_persistent": {
+        "minecraft:persistent": {}
+      },
+      "infected:emerging": {
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        },
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "cause": "all",
+              "deals_damage": "no"
+            }
+          ]
+        },
+        "minecraft:timer": {
+          "time": 3.2,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:emerged"
+          }
+        }
+      },
+      "infected:alive": {
+        "minecraft:pushable": {
+          "is_pushable": true,
+          "is_pushable_by_piston": true
+        },
+        "minecraft:break_blocks": {
+          "breakable_blocks": [
+            "oak_leaves",
+            "spruce_leaves",
+            "birch_leaves",
+            "jungle_leaves",
+            "acacia_leaves",
+            "dark_oak_leaves",
+            "mangrove_leaves",
+            "cherry_leaves",
+            "azalea_leaves",
+            "azalea_leaves_flowered",
+            "bamboo",
+            "vine",
+            "wheat",
+            "carrots",
+            "potatoes",
+            "beetroot",
+            "melon_block",
+            "pumpkin",
+            "carved_pumpkin",
+            "sweet_berry_bush",
+            "short_grass",
+            "tall_grass",
+            "fern",
+            "large_fern",
+            "deadbush",
+            "snow_layer",
+            "web",
+            "waterlily"
+          ]
+        },
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "on_damage": {
+                "filters": {
+                  "test": "has_damage",
+                  "value": "fatal"
+                },
+                "event": "infected:start_dying"
+              },
+              "deals_damage": "no"
+            },
+            {
+              "cause": "fire",
+              "damage_multiplier": 1.5,
+              "deals_damage": "yes"
+            },
+            {
+              "cause": "fire_tick",
+              "damage_multiplier": 1.5,
+              "deals_damage": "yes"
+            },
+            {
+              "cause": "lava",
+              "damage_multiplier": 1.5,
+              "deals_damage": "yes"
+            }
+          ]
+        },
+        "minecraft:behavior.hurt_by_target": {
+          "priority": 1,
+          "entity_types": [
+            {
+              "filters": {
+                "test": "is_family",
+                "subject": "other",
+                "operator": "!=",
+                "value": "mutant_zombie"
+              },
+              "max_dist": 64
+            }
+          ]
+        },
+        "minecraft:behavior.break_door": {
+          "priority": 4
+        },
+        "minecraft:behavior.nearest_attackable_target": {
+          "priority": 3,
+          "must_see": true,
+          "must_see_forget_duration": 5.0,
+          "reselect_targets": true,
+          "within_radius": 24,
+          "entity_types": [
+            {
+              "filters": {
+                "all_of": [
+                  {
+                    "any_of": [
+                      {
+                        "test": "is_family",
+                        "subject": "other",
+                        "value": "player"
+                      },
+                      {
+                        "test": "is_family",
+                        "subject": "other",
+                        "value": "mob"
+                      }
+                    ]
+                  },
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "operator": "!=",
+                    "value": "mutant_zombie"
+                  },
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "operator": "!=",
+                    "value": "inanimate"
+                  }
+                ]
+              },
+              "max_dist": 24
+            }
+          ]
+        },
+        "minecraft:behavior.random_stroll": {
+          "priority": 6,
+          "speed_multiplier": 0.85
+        },
+        "minecraft:behavior.look_at_player": {
+          "priority": 7,
+          "look_distance": 14,
+          "probability": 0.04
+        },
+        "minecraft:behavior.random_look_around": {
+          "priority": 8
+        },
+        "minecraft:target_nearby_sensor": {
+          "inside_range": 12.1,
+          "outside_range": 12.5,
+          "must_see": true,
+          "on_inside_range": {
+            "event": "infected:enter_slam_range",
+            "target": "self"
+          },
+          "on_outside_range": {
+            "event": "infected:exit_slam_range",
+            "target": "self"
+          }
+        },
+        "minecraft:environment_sensor": {
+          "triggers": [
+            {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "has_target",
+                    "value": true
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:chasing",
+                    "value": false
+                  }
+                ]
+              },
+              "event": "infected:chase_on"
+            },
+            {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "has_target",
+                    "value": false
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:chasing",
+                    "value": true
+                  }
+                ]
+              },
+              "event": "infected:chase_off"
+            },
+            {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "actor_health",
+                    "subject": "self",
+                    "operator": "<=",
+                    "value": 320
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:enraged",
+                    "value": false
+                  }
+                ]
+              },
+              "event": "infected:enrage"
+            },
+            {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "has_target",
+                    "value": true
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:roaring",
+                    "value": false
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:throwing",
+                    "value": false
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:teleporting",
+                    "value": false
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:vortexing",
+                    "value": false
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:barraging",
+                    "value": false
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:slamming",
+                    "value": false
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:roar_ready",
+                    "value": true
+                  }
+                ]
+              },
+              "event": "infected:start_roar"
+            }
+          ]
+        }
+      },
+      "infected:dying": {
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        },
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "cause": "all",
+              "deals_damage": "no"
+            }
+          ]
+        },
+        "minecraft:timer": {
+          "time": 2.9,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:die"
+          }
+        }
+      },
+      "infected:cleanup": {
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        },
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "cause": "all",
+              "deals_damage": "no"
+            }
+          ]
+        },
+        "minecraft:timer": {
+          "time": 0.15,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:despawn"
+          }
+        }
+      },
+      "infected:dead": {
+        "minecraft:instant_despawn": {}
+      },
+      "infected:phase_normal": {
+        "minecraft:movement": {
+          "value": 0.22
+        },
+        "minecraft:attack": {
+          "damage": 13,
+          "effect_name": "poison",
+          "effect_duration": 6.0
+        },
+        "minecraft:behavior.delayed_attack": {
+          "priority": 3,
+          "attack_duration": 1.35,
+          "hit_delay_pct": 0.444,
+          "speed_multiplier": 1.25,
+          "track_target": true,
+          "reach_multiplier": 1.8,
+          "on_attack": {
+            "event": "infected:on_melee_hit",
+            "target": "self"
+          }
+        }
+      },
+      "infected:phase_enraged": {
+        "minecraft:movement": {
+          "value": 0.28
+        },
+        "minecraft:attack": {
+          "damage": 17,
+          "effect_name": "wither",
+          "effect_duration": 5.0
+        },
+        "minecraft:behavior.delayed_attack": {
+          "priority": 3,
+          "attack_duration": 1.35,
+          "hit_delay_pct": 0.444,
+          "speed_multiplier": 1.38,
+          "track_target": true,
+          "reach_multiplier": 1.9,
+          "on_attack": {
+            "event": "infected:on_melee_hit",
+            "target": "self"
+          }
+        }
+      },
+      "infected:roar_active": {
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:timer": {
+          "time": 2.7,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:finish_roar"
+          }
+        }
+      },
+      "infected:throw_active": {
+        "minecraft:movement": {
+          "value": 0.0
+        }
+      },
+      "infected:teleport_active": {
+        "minecraft:movement": {
+          "value": 0.0
+        }
+      },
+      "infected:roar_cooldown": {
+        "minecraft:timer": {
+          "time": 25.0,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:roar_ready_up"
+          }
+        }
+      },
+      "infected:slam_active": {
+        "minecraft:movement": {
+          "value": 0.0
+        }
+      },
+      "infected:vortex_active": {
+        "minecraft:movement": {
+          "value": 0.0
+        }
+      },
+      "infected:barrage_active": {
+        "minecraft:movement": {
+          "value": 0.0
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "mutant_zombie",
+          "zombie",
+          "undead",
+          "monster",
+          "mob"
+        ]
+      },
+      "minecraft:health": {
+        "value": 640,
+        "max": 640
+      },
+      "minecraft:collision_box": {
+        "width": 2.1,
+        "height": 3.9
+      },
+      "minecraft:boss": {
+        "hud_range": 24,
+        "name": "Mutant Zombie",
+        "should_darken_sky": false
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {
+        "can_path_over_water": true,
+        "avoid_damage_blocks": true,
+        "can_walk": true,
+        "can_break_doors": true
+      },
+      "minecraft:annotation.break_door": {},
+      "minecraft:jump.static": {},
+      "minecraft:physics": {},
+      "minecraft:knockback_resistance": {
+        "value": 0.85
+      },
+      "minecraft:follow_range": {
+        "value": 32,
+        "max": 48
+      },
+      "minecraft:breathable": {
+        "total_supply": 15,
+        "suffocate_time": 0,
+        "breathes_water": true
+      },
+      "minecraft:nameable": {},
+      "minecraft:loot": {
+        "table": "loot_tables/entities/mutant_zombie.json"
+      },
+      "minecraft:experience_reward": {
+        "on_death": "query.last_hit_by_player ? 45 : 0"
+      },
+      "minecraft:conditional_bandwidth_optimization": {},
+      "minecraft:behavior.float": {
+        "priority": 0
+      }
+    },
+    "events": {
+      "minecraft:entity_spawned": {
+        "add": {
+          "component_groups": [
+            "infected:emerging",
+            "infected:despawnable"
+          ]
+        },
+        "set_property": {
+          "infected:emerging": true,
+          "infected:chasing": false,
+          "infected:enraged": false,
+          "infected:roaring": false,
+          "infected:throwing": false,
+          "infected:teleporting": false,
+          "infected:slamming": false,
+          "infected:vortexing": false,
+          "infected:barraging": false,
+          "infected:dying": false,
+          "infected:roar_ready": true,
+          "infected:in_melee_range": false,
+          "infected:persistent_locked": false
+        },
+        "queue_command": {
+          "command": [
+            "particle minecraft:knockback_roar_particle ~ ~0.2 ~",
+            "camerashake add @a[r=10] 0.18 0.8 positional"
+          ]
+        }
+      },
+      "infected:emerged": {
+        "remove": {
+          "component_groups": [
+            "infected:emerging"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:alive",
+            "infected:phase_normal"
+          ]
+        },
+        "set_property": {
+          "infected:emerging": false
+        }
+      },
+      "infected:lock_persistence": {
+        "remove": {
+          "component_groups": [
+            "infected:despawnable"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:boss_persistent"
+          ]
+        },
+        "set_property": {
+          "infected:persistent_locked": true
+        }
+      },
+      "infected:chase_on": {
+        "sequence": [
+          {
+            "set_property": {
+              "infected:chasing": true
+            }
+          },
+          {
+            "randomize": [
+              {
+                "weight": 1,
+                "set_property": {
+                  "infected:attack_variant": 1
+                }
+              },
+              {
+                "weight": 1,
+                "set_property": {
+                  "infected:attack_variant": 2
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "infected:chase_off": {
+        "set_property": {
+          "infected:chasing": false,
+          "infected:in_melee_range": false
+        }
+      },
+      "infected:start_roar": {
+        "remove": {
+          "component_groups": [
+            "infected:phase_normal",
+            "infected:phase_enraged",
+            "infected:throw_active",
+            "infected:teleport_active",
+            "infected:roar_cooldown",
+            "infected:slam_active",
+            "infected:vortex_active",
+            "infected:barrage_active"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:roar_active"
+          ]
+        },
+        "set_property": {
+          "infected:slamming": false,
+          "infected:vortexing": false,
+          "infected:barraging": false,
+          "infected:roaring": true,
+          "infected:throwing": false,
+          "infected:teleporting": false,
+          "infected:roar_ready": false
+        },
+        "queue_command": {
+          "command": [
+            "effect @e[family=mutant_zombie,r=18,rm=1] strength 10 0 true",
+            "effect @e[family=mutant_zombie,r=18,rm=1] speed 10 0 true",
+            "effect @a[r=12] weakness 6 0",
+            "effect @e[family=mob,family=!mutant_zombie,family=!inanimate,r=12,rm=1] weakness 6 0",
+            "particle minecraft:mob_portal ~ ~3.0 ~",
+            "camerashake add @a[r=14] 0.25 1.9 positional"
+          ]
+        }
+      },
+      "infected:finish_roar": {
+        "sequence": [
+          {
+            "remove": {
+              "component_groups": [
+                "infected:roar_active"
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:roar_cooldown"
+              ]
+            },
+            "set_property": {
+              "infected:roaring": false
+            }
+          },
+          {
+            "filters": {
+              "test": "bool_property",
+              "domain": "infected:enraged",
+              "value": false
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_normal"
+              ]
+            }
+          },
+          {
+            "filters": {
+              "test": "bool_property",
+              "domain": "infected:enraged",
+              "value": true
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_enraged"
+              ]
+            }
+          }
+        ]
+      },
+      "infected:roar_ready_up": {
+        "remove": {
+          "component_groups": [
+            "infected:roar_cooldown"
+          ]
+        },
+        "set_property": {
+          "infected:roar_ready": true
+        }
+      },
+      "infected:start_throw": {
+        "remove": {
+          "component_groups": [
+            "infected:phase_normal",
+            "infected:phase_enraged",
+            "infected:teleport_active",
+            "infected:slam_active"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:throw_active"
+          ]
+        },
+        "set_property": {
+          "infected:slamming": false,
+          "infected:throwing": true,
+          "infected:teleporting": false
+        }
+      },
+      "infected:finish_throw": {
+        "sequence": [
+          {
+            "remove": {
+              "component_groups": [
+                "infected:throw_active"
+              ]
+            },
+            "set_property": {
+              "infected:throwing": false
+            }
+          },
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "bool_property",
+                  "domain": "infected:roaring",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:teleporting",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:dying",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:enraged",
+                  "value": false
+                }
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_normal"
+              ]
+            }
+          },
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "bool_property",
+                  "domain": "infected:roaring",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:teleporting",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:dying",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:enraged",
+                  "value": true
+                }
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_enraged"
+              ]
+            }
+          }
+        ]
+      },
+      "infected:start_teleport": {
+        "remove": {
+          "component_groups": [
+            "infected:phase_normal",
+            "infected:phase_enraged",
+            "infected:throw_active",
+            "infected:slam_active"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:teleport_active"
+          ]
+        },
+        "set_property": {
+          "infected:slamming": false,
+          "infected:teleporting": true,
+          "infected:throwing": false
+        }
+      },
+      "infected:finish_teleport": {
+        "sequence": [
+          {
+            "remove": {
+              "component_groups": [
+                "infected:teleport_active"
+              ]
+            },
+            "set_property": {
+              "infected:teleporting": false
+            }
+          },
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "bool_property",
+                  "domain": "infected:roaring",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:throwing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:barraging",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:dying",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:enraged",
+                  "value": false
+                }
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_normal"
+              ]
+            }
+          },
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "bool_property",
+                  "domain": "infected:roaring",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:throwing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:barraging",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:dying",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:enraged",
+                  "value": true
+                }
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_enraged"
+              ]
+            }
+          }
+        ]
+      },
+      "infected:enter_slam_range": {
+        "set_property": {
+          "infected:in_melee_range": true
+        }
+      },
+      "infected:exit_slam_range": {
+        "set_property": {
+          "infected:in_melee_range": false
+        }
+      },
+      "infected:start_slam": {
+        "remove": {
+          "component_groups": [
+            "infected:phase_normal",
+            "infected:phase_enraged",
+            "infected:vortex_active"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:slam_active"
+          ]
+        },
+        "set_property": {
+          "infected:slamming": true,
+          "infected:vortexing": false
+        }
+      },
+      "infected:finish_slam": {
+        "sequence": [
+          {
+            "remove": {
+              "component_groups": [
+                "infected:slam_active"
+              ]
+            },
+            "set_property": {
+              "infected:slamming": false
+            }
+          },
+          {
+            "filters": {
+              "test": "bool_property",
+              "domain": "infected:enraged",
+              "value": false
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_normal"
+              ]
+            }
+          },
+          {
+            "filters": {
+              "test": "bool_property",
+              "domain": "infected:enraged",
+              "value": true
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_enraged"
+              ]
+            }
+          }
+        ]
+      },
+      "infected:start_vortex": {
+        "remove": {
+          "component_groups": [
+            "infected:phase_normal",
+            "infected:phase_enraged",
+            "infected:throw_active",
+            "infected:teleport_active",
+            "infected:slam_active",
+            "infected:barrage_active"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:vortex_active"
+          ]
+        },
+        "set_property": {
+          "infected:vortexing": true,
+          "infected:barraging": false,
+          "infected:slamming": false,
+          "infected:throwing": false,
+          "infected:teleporting": false
+        }
+      },
+      "infected:finish_vortex": {
+        "sequence": [
+          {
+            "remove": {
+              "component_groups": [
+                "infected:vortex_active"
+              ]
+            },
+            "set_property": {
+              "infected:vortexing": false
+            }
+          },
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "bool_property",
+                  "domain": "infected:roaring",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:throwing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:teleporting",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:slamming",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:barraging",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:dying",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:enraged",
+                  "value": false
+                }
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_normal"
+              ]
+            }
+          },
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "bool_property",
+                  "domain": "infected:roaring",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:throwing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:teleporting",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:slamming",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:barraging",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:dying",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:enraged",
+                  "value": true
+                }
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_enraged"
+              ]
+            }
+          }
+        ]
+      },
+      "infected:start_barrage": {
+        "remove": {
+          "component_groups": [
+            "infected:phase_normal",
+            "infected:phase_enraged",
+            "infected:throw_active",
+            "infected:teleport_active",
+            "infected:slam_active",
+            "infected:vortex_active"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:barrage_active"
+          ]
+        },
+        "set_property": {
+          "infected:barraging": true,
+          "infected:vortexing": false,
+          "infected:slamming": false,
+          "infected:throwing": false,
+          "infected:teleporting": false
+        }
+      },
+      "infected:finish_barrage": {
+        "sequence": [
+          {
+            "remove": {
+              "component_groups": [
+                "infected:barrage_active"
+              ]
+            },
+            "set_property": {
+              "infected:barraging": false
+            }
+          },
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "bool_property",
+                  "domain": "infected:roaring",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:throwing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:teleporting",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:slamming",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:vortexing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:dying",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:enraged",
+                  "value": false
+                }
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_normal"
+              ]
+            }
+          },
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "bool_property",
+                  "domain": "infected:roaring",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:throwing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:teleporting",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:slamming",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:vortexing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:dying",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:enraged",
+                  "value": true
+                }
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_enraged"
+              ]
+            }
+          }
+        ]
+      },
+      "infected:on_melee_hit": {
+        "queue_command": {
+          "command": [
+            "particle minecraft:knockback_roar_particle ~ ~0.4 ~",
+            "camerashake add @a[r=8] 0.15 0.35 positional"
+          ]
+        }
+      },
+      "infected:enrage": {
+        "remove": {
+          "component_groups": [
+            "infected:phase_normal",
+            "infected:phase_enraged",
+            "infected:throw_active",
+            "infected:teleport_active",
+            "infected:slam_active",
+            "infected:roar_active",
+            "infected:roar_cooldown",
+            "infected:despawnable"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:roar_active",
+            "infected:boss_persistent"
+          ]
+        },
+        "set_property": {
+          "infected:slamming": false,
+          "infected:enraged": true,
+          "infected:roaring": true,
+          "infected:throwing": false,
+          "infected:teleporting": false,
+          "infected:roar_ready": false,
+          "infected:persistent_locked": true
+        },
+        "queue_command": {
+          "command": [
+            "playsound mob.warden.roar @a ~ ~ ~ 1.2 0.8",
+            "particle infected:enrage_burst ~ ~2.0 ~",
+            "particle minecraft:dragon_death_explosion_emitter ~ ~2.2 ~",
+            "effect @e[family=mutant_zombie,r=20,rm=1] strength 15 1 true",
+            "effect @e[family=mutant_zombie,r=20,rm=1] speed 15 0 true",
+            "effect @a[r=14] weakness 8 0",
+            "effect @e[family=mob,family=!mutant_zombie,family=!inanimate,r=14,rm=1] weakness 8 0",
+            "camerashake add @a[r=16] 0.4 2.1 positional"
+          ]
+        }
+      },
+      "infected:start_dying": {
+        "remove": {
+          "component_groups": [
+            "infected:alive",
+            "infected:emerging",
+            "infected:phase_normal",
+            "infected:phase_enraged",
+            "infected:roar_active",
+            "infected:roar_cooldown",
+            "infected:throw_active",
+            "infected:teleport_active",
+            "infected:slam_active",
+            "infected:vortex_active",
+            "infected:barrage_active",
+            "infected:despawnable",
+            "infected:boss_persistent"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:dying"
+          ]
+        },
+        "set_property": {
+          "infected:slamming": false,
+          "infected:vortexing": false,
+          "infected:barraging": false,
+          "infected:dying": true,
+          "infected:chasing": false,
+          "infected:roaring": false,
+          "infected:throwing": false,
+          "infected:teleporting": false,
+          "infected:emerging": false
+        }
+      },
+      "infected:die": {
+        "remove": {
+          "component_groups": [
+            "infected:dying"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:cleanup"
+          ]
+        },
+        "queue_command": {
+          "command": [
+            "loot spawn ~ ~0.5 ~ loot \"entities/mutant_zombie\"",
+            "particle minecraft:large_explosion ~ ~1.5 ~",
+            "summon xp_orb ~ ~0.5 ~",
+            "summon xp_orb ~ ~0.5 ~",
+            "summon xp_orb ~ ~0.5 ~",
+            "summon xp_orb ~ ~0.5 ~",
+            "summon xp_orb ~ ~0.5 ~",
+            "summon xp_orb ~ ~0.5 ~",
+            "summon xp_orb ~ ~0.5 ~",
+            "summon xp_orb ~ ~0.5 ~"
+          ]
+        }
+      },
+      "infected:despawn": {
+        "remove": {
+          "component_groups": [
+            "infected:cleanup"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:dead"
+          ]
+        }
+      }
+    }
+  }
+}

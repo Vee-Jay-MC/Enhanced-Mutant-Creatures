@@ -1,0 +1,54 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Infected Mutants BP",
+    "description": "Behavior pack for Infected Mutants \u2014 adds the boss-tier Mutant Zombie brute, crystal throw, feeding frenzy, enrage & slam mechanics, spawns, and loot.",
+    "uuid": "73778e40-cf26-4125-913a-95868d0f61b3",
+    "version": [
+      1,
+      0,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      40
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "8e58d64e-8fa1-4872-bed6-f9103cb7fe62",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "81f35864-d48e-421c-93a4-96bcdcfe174f",
+      "entry": "scripts/main.js",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "ab8a9894-2bd7-443c-bd60-0f357408deb5",
+      "version": [
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "1.15.0"
+    }
+  ]
+}

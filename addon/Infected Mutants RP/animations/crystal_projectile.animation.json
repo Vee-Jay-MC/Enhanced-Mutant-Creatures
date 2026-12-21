@@ -1,0 +1,43 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.crystal_projectile.fly": {
+      "loop": true,
+      "bones": {
+        "yaw_pivot": {
+          "rotation": [
+            0,
+            "q.property('infected:fly_yaw') - q.body_y_rotation",
+            0
+          ]
+        },
+        "spear": {
+          "rotation": [
+            "math.atan2(-q.vertical_speed, math.max(q.ground_speed, 0.05))",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.crystal_projectile.stuck": {
+      "loop": true,
+      "bones": {
+        "yaw_pivot": {
+          "rotation": [
+            0,
+            "q.property('infected:fly_yaw') - q.body_y_rotation",
+            0
+          ]
+        },
+        "spear": {
+          "rotation": [
+            "q.property('infected:embed_pitch') + (q.anim_time < 0.25 ? math.sin(q.anim_time * 3600.0) * (1.0 - q.anim_time / 0.25) * 5.0 : 0.0)",
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}
