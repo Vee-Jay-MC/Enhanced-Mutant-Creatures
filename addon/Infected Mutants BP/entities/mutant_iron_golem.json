@@ -169,8 +169,8 @@
         ]
       },
       "minecraft:health": {
-        "value": 1200,
-        "max": 1200
+        "value": 1800,
+        "max": 1800
       },
       "minecraft:collision_box": {
         "width": 2.4,

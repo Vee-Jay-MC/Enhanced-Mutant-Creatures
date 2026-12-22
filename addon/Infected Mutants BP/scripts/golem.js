@@ -19,7 +19,7 @@ export const SAW = { saw_slash_horizontal:[17,2.2,5,.35], saw_slash_reverse:[15,
     saw_thrust:[18,2,0,.05], spin:6, spinReach:6.1, spinPush:3, grind:4 };
 export const SHOT = { shell:{speed:2.1,gravity:.035,core:22,edge:8,radius:3.2,push:1}, burst:{speed:2.3,gravity:.03,core:14,edge:5,radius:2.6,push:.7},
     charged:{speed:3.4,gravity:.015,core:46,edge:14,radius:4.6,push:1.7,big:true}, mortar:{flight:30,gravity:.1,core:20,edge:7,radius:3.3,push:.9,scatter:2.6} };
-export const GUN = { power:4, speed:2.8, range:34, turn:[12,15,20], gap:[60,46,34], heat:[12,15,18], idle:60, spread:.55 };
+export const GUN = { power:4, speed:4.2, range:34, turn:[12,15,20], gap:[60,46,34], heat:[12,15,18], idle:60, spread:.55 };
 export const RAMPAGE = { power:28, speed:[.56,.64,.72], ticks:56, steer:1.3, hit:2.7, cooldown:240 };
 export const CRUSHER = { power:28, reach:9, speed:.85, flight:24, cooldown:260, landing:3.2 };
 export const GRAB = { reach:1.9, maxHp:150, grip:6, crush:12, toss:14, slam:26, breakFree:28, cooldown:220 };
@@ -702,6 +702,11 @@ function blow(clip) {
         else cry(s,"sweep",.6,1.2);
     }};
 }
+// A slower thrust lets targets settle against the inner edge of the blade.
+function grinding(b,tip,radius) {
+    const inner=add(tip,scale(heading(b),-1));
+    return near(b,b.dimension,tip,5).filter(e=>Math.min(bodyGap(e,tip),bodyGap(e,inner))<radius);
+}
 function cut(clip) {
     const [t]=CUES[clip];
     return {[t]:s=>{
@@ -838,14 +843,14 @@ const ON={
     }},
     saw_grind_loop:{each:(s,t)=>{
         if (t%4) return;
-        const b=s.boss, at=bodyPoint(b,POINTS.grind), v=near(b,b.dimension,at,5).filter(e=>bodyGap(e,at)<2.4);
+        const b=s.boss, at=bodyPoint(b,POINTS.grind), v=grinding(b,at,2.4);
         for (const e of v) { harm(b,e,SAW.grind); try { e.addEffect("slowness",8,{amplifier:3,showParticles:false}); } catch {} }
         fx(b.dimension,"golem_sparks",at);
         if (!v.length && t>8) { s.queue=["saw_recover"]; start(s,"saw_grind_end"); }
     }},
     saw_grind_end:{start:s=>{ // the blade tears free and hurls whatever was on it
         const b=s.boss, at=bodyPoint(b,POINTS.grind), f=heading(b);
-        for (const e of near(b,b.dimension,at,5)) if (bodyGap(e,at)<2.6) { launch(e,f.x,f.z,8,.45); fx(b.dimension,"golem_sparks",centre(e)); contact(s); }
+        for (const e of grinding(b,at,2.6)) { launch(e,f.x,f.z,8,.45); fx(b.dimension,"golem_sparks",centre(e)); contact(s); }
         cry(s,"golem_saw",.75,1.8);
     }},
     cannon_raise:{start:s=>cry(s,"golem_servo",1.1,1.2), 9:s=>quake(s)}, // the knee hits the ground
@@ -873,8 +878,8 @@ const ON={
     rampage_impact:{[CUES.rampage_impact[0]]:s=>quake(s)}, // brake at a ledge or on a miss
     rampage_kick:{
         start:s=>cry(s,"golem_servo",1.4,1.5),
-        5:s=>{
-            const b=s.boss, f=heading(b), boot=bodyPoint(b,POINTS.boot[15]);
+        [CUES.rampage_kick[0]]:s=>{
+            const b=s.boss, f=heading(b), boot=bodyPoint(b,POINTS.boot[3*CUES.rampage_kick[0]]);
             for (const e of near(b,b.dimension,boot,4)) {
                 const d=diff(e.location,b.location);
                 if (d.x*f.x+d.z*f.z<=0 || bodyGap(e,boot)>1.75 || !sees(b,e)) continue;

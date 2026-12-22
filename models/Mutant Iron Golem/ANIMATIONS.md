@@ -1,6 +1,6 @@
 # Mutant Iron Golem motion library
 
-Open the model in Blockbench's Animate tab. Clip names use the prefix `animation.mutant_iron_golem.`. The 144 clips replace the old combined mechanisms preview. They are source animations. The pack does not yet drive them.
+Open the model in Blockbench's Animate tab. Clip names use the prefix `animation.mutant_iron_golem.`. The 144 clips replace the old combined mechanisms preview. Times below are source times. The pack applies playback rates from scripts/export_golem.py and generates matching gameplay cues.
 
 ## Body
 
@@ -28,6 +28,10 @@ Layer mechanisms over the body. Use one clip at a time per shared bone and chann
 - Saw_start accelerates from rest into saw_active. Saw_stop decelerates from active to rest. Saw_idle runs slower. Switch at lap boundaries to keep link positions continuous. Avoid crossfading link transforms at unrelated phases.
 - Cannon_recoil and cannon_reload share the barrel. Turret_scan and turret_track share yaw and pitch. Tracking is an authored forward aim pose. Replace the fixed target angles with live aim values during integration. Trigger turret_recoil and ammo_feed together per shot.
 - Hand_open and hand_close hold their final poses. The resting hand is closed.
+
+The shoulder gun recoils at TurretBase so live yaw and pitch remain independent. The barrel slides back 3.3 model units. Rounds travel 4.2 blocks per tick.
+
+The exported rampage_kick holds the knee through 0.25 seconds, strikes at tick 7 and returns to guard at tick 17. The boot trail and hit point follow the exported right foot.
 
 ## Basic melee
 

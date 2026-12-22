@@ -66,7 +66,7 @@ module.exports=function create(dir,{seed=1}={}) {
         b=>sim.scaled.push(b.id),id=>sim.duels.get(id) ?? null,b=>sim.duelDeaths.push(b.id),
         math,{warn:m=>sim.warnings.push(m)});
     sim.golem=(at={x:.5,y:0,z:.5})=>{
-        const b=sim.spawn("infected:mutant_iron_golem",at,{hp:1200,tall:4.9,radius:1.2,families:["mutant_iron_golem","mob"]});
+        const b=sim.spawn("infected:mutant_iron_golem",at,{hp:1800,tall:4.9,radius:1.2,families:["mutant_iron_golem","mob"]});
         Object.assign(b.props,{"infected:emerging":true,"infected:dying":false,"infected:enraged":false,"infected:critical":false,"infected:reset":false});
         return b;
     };

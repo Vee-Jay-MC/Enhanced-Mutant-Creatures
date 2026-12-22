@@ -5,7 +5,7 @@ export const CATALYST_ID = "infected:mutant_catalyst";
 const BOSS_ID = "infected:mutant_zombie";
 const ARCHER = "infected:mutant_skeleton_archer";
 const GOLEM = "infected:mutant_iron_golem";
-const BASE_HP = { [BOSS_ID]: 640, [ARCHER]: 480, [GOLEM]: 1200 };
+const BASE_HP = { [BOSS_ID]: 640, [ARCHER]: 480, [GOLEM]: 1800 };
 const BOSS_NAMES = { [BOSS_ID]: "Mutant Zombie", [ARCHER]: "Mutant Skeleton", [GOLEM]: "Mutant Iron Golem" };
 const DIMENSIONS = ["overworld", "nether", "the_end"];
 

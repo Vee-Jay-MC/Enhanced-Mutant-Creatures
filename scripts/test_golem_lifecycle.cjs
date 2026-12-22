@@ -17,11 +17,11 @@ const full=api.ticks.spawn;
 // Phases at 65% and 30% of the *scaled* health, each transition once; damage never skips the shutdown.
 for (const scale of [1,.5]) {
   sim=create(dir); api=sim.api; sim.arena.hpMultiplier=scale;
-  const b=sim.golem(), v=sim.spawn("minecraft:player",{x:.5,y:0,z:9},{hp:1e6}), s=sim.ready(b,v), order=[]; b.health.currentValue=1200*scale;
+  const b=sim.golem(), v=sim.spawn("minecraft:player",{x:.5,y:0,z:9},{hp:1e6}), s=sim.ready(b,v), order=[]; b.health.currentValue=1800*scale;
   const note=()=>{ if (/^(enrage|critical_transition)/.test(s.action) && order.at(-1)!==s.action) order.push(s.action); };
   sim.steps(200,note); assert.deepEqual(order,[]); assert.equal(s.phase,0);
-  b.health.currentValue=1200*scale*.64; sim.steps(500,note); assert.deepEqual(order,["enrage_start","enrage_powerup","enrage_end"]); assert.equal(s.phase,1);
-  b.health.currentValue=1200*scale*.29; sim.steps(600,note); assert.deepEqual(order.slice(3),["critical_transition"]); assert.equal(s.phase,2);
+  b.health.currentValue=1800*scale*.64; sim.steps(500,note); assert.deepEqual(order,["enrage_start","enrage_powerup","enrage_end"]); assert.equal(s.phase,1);
+  b.health.currentValue=1800*scale*.29; sim.steps(600,note); assert.deepEqual(order.slice(3),["critical_transition"]); assert.equal(s.phase,2);
   s.action="overload_vent"; b.health.currentValue=5; sim.hurt(b,4,v); assert.equal(b.health.currentValue,1,"weak-point bonus never kills outright");
 }
 // Shutdown: six clips over 5.35 s, layers silent, duel credited once, then held until removal.

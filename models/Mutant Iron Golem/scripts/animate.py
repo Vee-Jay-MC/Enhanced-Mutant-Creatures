@@ -237,7 +237,10 @@ def animate(groups, uid, chain_point, half, heights, only=None):
         'TurretPitch':(3*(cos(4*pi*u)-1),0,0)},True)
     add('turret_track',.4,lambda u:{'TurretYaw':(0,16*u*(2-u),0),
         'TurretPitch':(-9*u*(2-u),0,0)},hold=True)
-    actuator('turret_recoil','@TurretBarrel',(0,0,1.52),[(0,0),(.05,1),(.15,0)])
+    def recoil(u):
+        a=np.interp(u,[0,1/3,1],[0,1,0])
+        return {'@TurretBarrel':(0,0,3.3*a),'TurretBase':(5*a,0,0),'@TurretBase':(0,-.45*a,1.65*a)}
+    add('turret_recoil',.15,recoil,False,40)
     actuator('ammo_feed','@AmmoFeed',(.53,.13,0),[(0,0),(.05,.25),(.1,1),(.2,0)])
     def hand(u):
         p = {}

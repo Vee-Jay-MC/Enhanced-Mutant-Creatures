@@ -98,12 +98,12 @@ for (const barrier of ["open","wall","pit"]) {
 for (const dodge of [false,true]) {
   const {v,s}=setup(12,{type:"minecraft:warden"});
   api.MOVES.rampage(s); sim.until(()=>s.action==="rampage_kick");
-  sim.steps(4); assert.equal(sim.damage.length,0,"no collision damage");
+  sim.steps(6); assert.equal(sim.damage.length,0,"no collision damage");
   if (dodge) v.location.x+=6;
   sim.tick();
   assert.equal(sim.damage.length,dodge?0:1);
   assert.equal(api.launches.has(v.id),!dodge);
-  sim.steps(8); assert.equal(s.action,"rampage_recover");
+  sim.steps(10); assert.equal(s.action,"rampage_recover");
   if (!dodge) assert(v.location.z>17 && v.location.y>2);
 }
 { const {b,s}=setup(25); sim.pit=(x,z)=>z>=8; api.MOVES.rampage(s); trace(s,()=>s.action==="rampage_recover"); sim.steps(20); assert(b.location.z<8 && b.location.y===0); }

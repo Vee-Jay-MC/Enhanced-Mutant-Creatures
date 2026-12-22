@@ -251,7 +251,7 @@ def combat(add,body,legs,rest,matrix,hand,shutters,gait,heights):
             t=u*length
             a=kick(t,SHOTS[name],.15)
             b=kick(t-.025,SHOTS[name],.125)
-            return {'@TurretBarrel':(0,0,1.52*a),'@AmmoFeed':(.53*b,.13*b,0)}
+            return {'TurretBase':(6*a-1.6*b,0,0),'@TurretBase':(0,-.45*b,1.65*a),'@TurretBarrel':(0,0,3.3*a),'@AmmoFeed':(.53*b,.13*b,0)}
         add(name,length,shots,name=='turret_burst',40)
     turret('reload',[(0,lock),(.25,(8,8,1,0)),(.43,(8,8,1,1)),(.61,(8,8,0,-.2)),(.9,lock)])
     turret('overheat',[(0,lock),(.23,(12,-18,.9,0)),(.62,(10,-17,.5,0)),(.88,(15,-5,0,0)),(1.2,lock)])
@@ -331,11 +331,12 @@ def combat(add,body,legs,rest,matrix,hand,shutters,gait,heights):
 
     # Seismic Crusher. Entity physics supplies vertical travel.
     coil=winding|dict(yaw=0,drop=10,r=36,l=32,flare=15)
-    air=dict(drop=3,lean=-3,yaw=6,nod=-12,l=120,r=76,flare=17,el=-20,lift=7,back=5,tilt=9)
-    descent=dict(drop=1,lean=14,nod=-9,l=106,r=56,flare=11,el=-26)
+    launch_coil=winding|dict(yaw=0,drop=13,lean=29,r=24,l=23,flare=20,nod=-16)
+    air=dict(drop=4,lean=-15,yaw=14,nod=-18,l=151,r=114,flare=23,el=-23,lift=15,back=-9,tilt=-18,lh=6,lz=-10,lp=-32)
+    descent=dict(drop=1,lean=19,nod=-13,l=112,r=82,flare=14,el=-26)
     crush=dict(drop=10,lean=25,yaw=-13,r=47,l=55,el=-24,mount=53,flare=14,nod=-16,z=5)
-    clip('crusher_crouch',.8,ready,coil,[(.26,dict(lean=-4,l=25,r=32,flare=12)),(.62,coil|dict(drop=9))])
-    clip('crusher_launch',.35,coil,air,[(.16,dict(drop=1,lean=-6,l=69,r=53,flare=18))])
+    clip('crusher_crouch',.8,ready,launch_coil,[(.26,dict(lean=-4,l=25,r=32,flare=12)),(.54,launch_coil|dict(drop=8,lean=19)),(.73,launch_coil)])
+    clip('crusher_launch',.35,launch_coil,air,[(.10,dict(drop=0,lean=-9,l=63,r=47,flare=22)),(.21,air|dict(lift=6,back=6,lh=3,lean=-20))])
     def airborne(p,t,u):
         a=sin(2*pi*u)
         offset(p,'UpperArm_L',4*a)
@@ -343,9 +344,9 @@ def combat(add,body,legs,rest,matrix,hand,shutters,gait,heights):
         offset(p,'Head',2*a)
         offset(p,'Spine',-2*a,3*a)
     cycle('crusher_airborne',.9,air,airborne)
-    clip('crusher_descend',.35,air,descent,[(.22,descent|dict(l=125,lift=3))])
-    clip('crusher_impact',.65,descent,crush,[(.15,crush|dict(drop=11,lean=27)),(.29,crush),
-        (.47,crush|dict(drop=8,lean=23))])
+    clip('crusher_descend',.35,air,descent,[(.14,air|dict(lean=-7,l=161,lift=12)),(.28,descent|dict(l=143,r=101,lift=3))])
+    clip('crusher_impact',.65,descent,crush,[(.15,crush|dict(drop=14,lean=33,nod=-8,flare=18)),(.24,crush|dict(drop=13,lean=31,nod=-5)),
+        (.47,crush|dict(drop=8,lean=21))])
     clip('crusher_recover',1.1,crush,ready,[(.32,crush|dict(nod=2)),(.72,dict(drop=3,lean=3,l=32,r=31,flare=9))])
 
     # Grab. Positive grip opens the fingers. Release clips leave an empty palm.
@@ -395,9 +396,10 @@ def combat(add,body,legs,rest,matrix,hand,shutters,gait,heights):
     def artillery(p,t,u):
         firing('barrage_fire_loop',.42,.8)(p,t,u)
         k=kick(t,(.48,.68,1.28,1.48),.12)
-        p['@TurretBarrel']=(0,0,1.52*k)
+        p['@TurretBarrel']=(0,0,3.3*k)
         p['@AmmoFeed']=(.53*k,.13*k,0)
-        offset(p,'TurretPitch',3*k)
+        offset(p,'TurretBase',5*k)
+        p['@TurretBase']=(0,-.45*k,1.65*k)
     clip('barrage_deploy',.9,ready,deploy,[(.24,dict(drop=5,lean=16,yaw=8,r=40,l=30,flare=12,lz=6,z=2,grip=.5),'out'),(.6,deploy|dict(drop=13.2,elev=-20),'in')])
     clip('barrage_aim',.65,deploy,battery,[(.48,battery|dict(elev=32))])
     cycle('barrage_fire_loop',1.6,battery,artillery)

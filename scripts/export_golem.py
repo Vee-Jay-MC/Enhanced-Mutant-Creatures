@@ -49,13 +49,15 @@ STRIDE = {"walk": 1.75 / 1.6, "run": 2.5 / .9, "combat_walk": 1.5 / 1.3, "walk_b
 # Playback rate of attack, recovery and reaction clips. Ticks, cues and palm tracks follow it.
 # Loops, gaits, flight, weak windows, spawn and shutdown keep the authored speed.
 RATE = {c: r for r, names in {
-    1.9: "punch_heavy uppercut ground_slam saw_slash_vertical",  # the heavy ones need room to wind up
-    2.05: "punch_left backhand cannon_bash shoulder_bash stomp_left stomp_right melee_recover "
-         "saw_slash_horizontal saw_slash_reverse saw_thrust saw_spin saw_recover saw_grind_start saw_grind_end",
+    1.4: "punch_heavy uppercut",  # the heavy ones need room to wind up
+    1.55: "punch_left backhand cannon_bash shoulder_bash stomp_left stomp_right melee_recover",
+    1.5: "saw_slash_vertical",
+    1.65: "saw_slash_horizontal saw_slash_reverse saw_thrust saw_spin saw_recover saw_grind_start saw_grind_end",
     1.8: "saw_rev cannon_raise cannon_fire cannon_burst cannon_reload_body cannon_lower cannon_charge_start cannon_charged_fire "
-         "barrage_deploy barrage_aim barrage_finish barrage_recover rampage_windup rampage_impact rampage_recover crusher_crouch "
-         "crusher_impact crusher_recover grab_reach grab_miss grab_recover overload_start overload_recover",
-    1.6: "grab_lift grab_crush grab_throw grab_slam aggro turn_left turn_right turn_180 run_start run_stop stagger_light "
+         "barrage_deploy barrage_aim barrage_finish barrage_recover rampage_windup rampage_impact rampage_recover "
+         "grab_reach grab_miss grab_recover overload_start overload_recover",
+    1.25: "crusher_crouch crusher_impact crusher_recover",
+    1.6: "ground_slam grab_lift grab_crush grab_throw grab_slam aggro turn_left turn_right turn_180 run_start run_stop stagger_light "
           "stagger_heavy knockback attack_interrupt enrage_start enrage_powerup enrage_end critical_transition "
           "critical_malfunction emergency_vent",
 }.items() for c in names.split()}
@@ -210,7 +212,7 @@ def tables(rig, cues):
         "trail": {k: [at(spec, k, i*RATE[k]/60) for i in range(3*tick(rig.clips[PREFIX+k]["animation_length"], k)+1)]
                   for k, spec in {**{k: v for k, v in STRIKES.items() if k in RATE and v in (PALM, BLADE, MUZZLE)},
                                   "saw_spin": BLADE, "saw_cyclone": BLADE}.items()},
-        "boot": [at(("Foot_R", (8.4, 0, -2)), "rampage_kick", i/60) for i in range(40)],
+        "boot": [at(("Foot_R", (8.4, 0, -2)), "rampage_kick", i/60) for i in range(round(rig.clips[PREFIX + "rampage_kick"]["animation_length"]*60)+1)],
         "ray": [at(FURNACE, "furnace_death_ray", i/20) for i in range(41)],
         "magnet": [at(PALM, "magnetic_execution", i/20) for i in range(28)],
         "execution": at(MUZZLE, "magnetic_execution", 1.35),
@@ -394,22 +396,24 @@ def specials(rig):
             ("Thigh_R", "rotation"): [thigh, 0, -5],
             ("Shin_R", "rotation"): [shin, 0, 0],
             ("Foot_R", "rotation"): [ankle, 0, 0],
-            ("Spine", "rotation"): [lean, twist, -6],
-            ("Head", "rotation"): [-lean*.7, -twist, 0],
+            ("Spine", "rotation"): [-lean, twist, -9],
+            ("Head", "rotation"): [lean*.7, -twist, 0],
             ("UpperArm_L", "rotation"): [-guard, 0, -22],
             ("UpperArm_R", "rotation"): [guard*.6, 0, 24]})
     boot = sequence([kick(0, -32, 62, -25, 12, 8, 20),
-                     kick(.15, -105, 115, -10, -5, 16, 45),
-                     kick(.25, -81, 4, -6, -23, -13, 67),
-                     kick(.30, -85, 6, 0, -20, -11, 61),
-                     kick(.45, -75, 84, -13, -6, 4, 36),
-                     kick(.65, -9, 18, -9, 4, 3, 8)])
+                     kick(.18, -119, 127, -26, 10, 25, 51),
+                     kick(.25, -122, 122, -32, 4, 22, 57),
+                     kick(.35, -81, 4, -8, -28, -21, 78),
+                     kick(.45, -89, 5, -5, -25, -18, 71),
+                     kick(.60, -94, 98, -19, -9, 6, 43),
+                     kick(.85, -9, 18, -9, 4, 3, 8)])
     return {"magnetic_execution": magnet, "furnace_death_ray": ray, "rampage_kick": boot}
 
 
 def build():
     """Everything derived from the model, without touching the disk."""
     model, cues = load_model(), source_cues()
+    cues["rampage_kick"] = (.35,)
     geo = export_geometry(model, NAME, str, (13, 11, 3))
     clips = export_clips(model)
     assert len(clips) == 144

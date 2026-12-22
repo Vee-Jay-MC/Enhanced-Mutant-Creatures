@@ -223,7 +223,7 @@ def validate_golem():
     assert listed[-10:-6] == ["saw_cyclone", "magnetic_execution", "furnace_death_ray", "rampage_kick"] and all(n.startswith("cannon_") for n in listed[-6:]) and not ctl[root]["states"]["saw_cyclone"].get("blend_transition")
     turns = shipped[prefix+"saw_cyclone"]["bones"]["Root"]["rotation"]
     assert list(turns.values())[-1][1] == 720
-    assert server["components"]["minecraft:health"]["max"] == server["components"]["minecraft:health"]["value"] == 1200
+    assert server["components"]["minecraft:health"]["max"] == server["components"]["minecraft:health"]["value"] == 1800
     assert len(props) <= 32, "Bedrock allows 32 properties per entity"
 
     # Overlays never key a channel the visible body or a higher layer is already using.
