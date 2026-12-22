@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "infected:mutant_skeleton_arrow",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/mutant_skeleton_arrow"
+      },
+      "geometry": {
+        "default": "geometry.mutant_skeleton_arrow"
+      },
+      "render_controllers": [
+        "controller.render.mutant_skeleton_arrow"
+      ],
+      "animations": {
+        "flight": "animation.mutant_skeleton_arrow.flight"
+      },
+      "scripts": {
+        "animate": [
+          "flight"
+        ]
+      }
+    }
+  }
+}

@@ -3,6 +3,10 @@ import { world, system, EntityDamageCause, GameMode, EquipmentSlot } from "@mine
 export const DUEL_WAND_ID = "infected:duel_wand";
 export const CATALYST_ID = "infected:mutant_catalyst";
 const BOSS_ID = "infected:mutant_zombie";
+const ARCHER = "infected:mutant_skeleton_archer";
+const GOLEM = "infected:mutant_iron_golem";
+const BASE_HP = { [BOSS_ID]: 640, [ARCHER]: 480, [GOLEM]: 1200 };
+const BOSS_NAMES = { [BOSS_ID]: "Mutant Zombie", [ARCHER]: "Mutant Skeleton", [GOLEM]: "Mutant Iron Golem" };
 const DIMENSIONS = ["overworld", "nether", "the_end"];
 
 export const arenaState = {
@@ -51,7 +55,7 @@ function getAllLoadedBosses() {
     for (const dimName of DIMENSIONS) {
         try {
             const dim = world.getDimension(dimName);
-            const list = dim.getEntities({ type: BOSS_ID });
+            const list = [...dim.getEntities({ type: BOSS_ID }), ...dim.getEntities({ type: ARCHER }), ...dim.getEntities({ type: GOLEM })];
             for (const b of list) {
                 if (b && (!b.isValid || b.isValid())) out.push(b);
             }
@@ -76,7 +80,8 @@ export function applyBossScaling(boss) {
     if (!boss || (typeof boss.isValid === "function" && !boss.isValid())) return;
     if (boss.getProperty?.("infected:dying")) return;
 
-    try {
+    const baseHp = BASE_HP[boss.typeId] ?? 640;
+    if (boss.typeId !== ARCHER && boss.typeId !== GOLEM) try {
         if (arenaState.griefingEnabled && boss.getProperty?.("infected:griefing") === false) {
             boss.triggerEvent("infected:enable_griefing");
         } else if (!arenaState.griefingEnabled && boss.getProperty?.("infected:griefing") !== false) {
@@ -87,7 +92,7 @@ export function applyBossScaling(boss) {
     try {
         const mult = arenaState.hpMultiplier;
         if (mult > 1.0) {
-            const extraHp = Math.round(640 * (mult - 1.0));
+            const extraHp = Math.round(baseHp * (mult - 1.0));
             const amp = Math.min(255, Math.max(0, Math.round(extraHp / 4) - 1));
             boss.addEffect("health_boost", 20000000, { amplifier: amp, showParticles: false });
         } else {
@@ -95,8 +100,8 @@ export function applyBossScaling(boss) {
         }
         const health = boss.getComponent?.("minecraft:health");
         if (health) {
-            const maxHp = Number(health.effectiveMax ?? health.defaultValue ?? 640);
-            const targetHp = mult < 1.0 ? Math.max(20, Math.round(640 * mult)) : maxHp;
+            const maxHp = Number(health.effectiveMax ?? health.defaultValue ?? baseHp);
+            const targetHp = mult < 1.0 ? Math.max(20, Math.round(baseHp * mult)) : maxHp;
             health.setCurrentValue(Math.min(maxHp, targetHp));
         }
     } catch {}
@@ -314,16 +319,22 @@ export function handleScriptEvent(ev, helpers = {}) {
                 }
             } catch {}
         }
-        notifyAllPlayers(`§d[Infected Arena] §eForced Phase 2 Enrage on ${count} Mutant Zombie(s).`);
+        notifyAllPlayers(`§d[Infected Arena] §eForced Phase 2 Enrage on ${count} boss(es).`);
         return true;
     }
 
     if (id === "infected:overdrive") {
         let count = 0;
         for (const b of bosses) {
-            if (helpers.triggerOverdrive?.(b)) count++;
+            if (b.typeId === GOLEM) { // its third phase is the critical core
+                try {
+                    if (b.getProperty("infected:dying") || b.getProperty("infected:emerging") || b.getProperty("infected:critical")) continue;
+                    b.triggerEvent("infected:enter_critical");
+                    count++;
+                } catch {}
+            } else if (b.typeId !== ARCHER && helpers.triggerOverdrive?.(b)) count++;
         }
-        notifyAllPlayers(`§d[Infected Arena] §5Forced Phase 3 Overdrive on ${count} Mutant Zombie(s).`);
+        notifyAllPlayers(`§d[Infected Arena] §5Forced Phase 3 Overdrive on ${count} boss(es).`);
         return true;
     }
 
@@ -331,12 +342,12 @@ export function handleScriptEvent(ev, helpers = {}) {
         for (const b of bosses) {
             try {
                 if (b.getProperty("infected:dying")) continue;
-                helpers.resetBossState?.(b);
+                if (b.typeId !== ARCHER && b.typeId !== GOLEM) helpers.resetBossState?.(b);
                 b.triggerEvent("infected:reset_boss");
                 applyBossScaling(b);
             } catch {}
         }
-        notifyAllPlayers(`§d[Infected Arena] §aReset & full-healed ${bosses.length} Mutant Zombie(s) for rematch.`);
+        notifyAllPlayers(`§d[Infected Arena] §aReset & full-healed ${bosses.length} boss(es) for rematch.`);
         return true;
     }
 
@@ -393,12 +404,18 @@ export function updateSpectatorHud(bosses, helpers = {}) {
             const h = nearest.getComponent?.("minecraft:health");
             const cur = Math.max(0, Math.round(h?.currentValue ?? 0));
             const max = Math.max(1, Math.round(h?.effectiveMax ?? 640));
-            const phase = nearest.getProperty?.("infected:overdrive")
+            const skeleton = nearest.typeId === ARCHER;
+            const golem = nearest.typeId === GOLEM;
+            const phase = golem && nearest.getProperty?.("infected:critical")
+                ? "§cP3 CRITICAL"
+                : golem && nearest.getProperty?.("infected:enraged")
+                ? "§6P2 OVERDRIVE"
+                : !skeleton && !golem && nearest.getProperty?.("infected:overdrive")
                 ? "§5P3 OVERDRIVE"
                 : nearest.getProperty?.("infected:enraged")
                   ? "§eP2 ENRAGED"
                   : "§aP1";
-            const move = helpers.getActiveMoveLabel?.(nearest.id) ?? "Combat";
+            const move = skeleton ? helpers.archerLabel(nearest.id) : golem ? helpers.golemLabel(nearest.id) : helpers.getActiveMoveLabel?.(nearest.id) ?? "Combat";
 
             let rivalText = "";
             const partnerId = getDuelPartner(nearest.id);
@@ -415,7 +432,7 @@ export function updateSpectatorHud(bosses, helpers = {}) {
             }
 
             player.onScreenDisplay?.setActionBar(
-                `§5Mutant Zombie §7[${phase}§7] §c${cur}/${max} HP §8| §d${move}${rivalText}`
+                `§5${BOSS_NAMES[nearest.typeId] ?? "Mutant Zombie"} §7[${phase}§7] §c${cur}/${max} HP §8| §d${move}${rivalText}`
             );
         } catch {}
     }

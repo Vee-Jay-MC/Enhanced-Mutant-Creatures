@@ -106,6 +106,113 @@
         "sounds/mutant/fracture_3",
         "sounds/mutant/fracture_4"
       ]
+    },
+    "infected.mutant.cackle": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/cackle_1",
+        "sounds/mutant/cackle_2",
+        "sounds/mutant/cackle_3"
+      ]
+    },
+    "infected.mutant.chuckle": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/chuckle_1",
+        "sounds/mutant/chuckle_2",
+        "sounds/mutant/chuckle_3"
+      ]
+    },
+    "infected.mutant.rattle": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/rattle_1",
+        "sounds/mutant/rattle_2",
+        "sounds/mutant/rattle_3"
+      ]
+    },
+    "infected.mutant.golem_step": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_step_1",
+        "sounds/mutant/golem_step_2",
+        "sounds/mutant/golem_step_3",
+        "sounds/mutant/golem_step_4"
+      ]
+    },
+    "infected.mutant.golem_servo": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_servo_1",
+        "sounds/mutant/golem_servo_2",
+        "sounds/mutant/golem_servo_3"
+      ]
+    },
+    "infected.mutant.golem_clang": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_clang_1",
+        "sounds/mutant/golem_clang_2",
+        "sounds/mutant/golem_clang_3",
+        "sounds/mutant/golem_clang_4"
+      ]
+    },
+    "infected.mutant.golem_cannon": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_cannon_1",
+        "sounds/mutant/golem_cannon_2",
+        "sounds/mutant/golem_cannon_3"
+      ]
+    },
+    "infected.mutant.golem_turret": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_turret_1",
+        "sounds/mutant/golem_turret_2",
+        "sounds/mutant/golem_turret_3",
+        "sounds/mutant/golem_turret_4"
+      ]
+    },
+    "infected.mutant.golem_saw": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_saw_1",
+        "sounds/mutant/golem_saw_2"
+      ]
+    },
+    "infected.mutant.golem_steam": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_steam_1",
+        "sounds/mutant/golem_steam_2",
+        "sounds/mutant/golem_steam_3"
+      ]
+    },
+    "infected.mutant.golem_alarm": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_alarm_1"
+      ]
+    },
+    "infected.mutant.golem_charge": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_charge_1"
+      ]
+    },
+    "infected.mutant.golem_roar": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_roar_1",
+        "sounds/mutant/golem_roar_2"
+      ]
+    },
+    "infected.mutant.golem_shutdown": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/golem_shutdown_1"
+      ]
     }
   }
 }

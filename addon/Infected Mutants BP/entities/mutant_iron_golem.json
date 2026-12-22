@@ -1,0 +1,421 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "infected:mutant_iron_golem",
+      "is_spawnable": true,
+      "is_summonable": true,
+      "is_experimental": false,
+      "properties": {
+        "infected:emerging": {
+          "type": "bool",
+          "default": true,
+          "client_sync": true
+        },
+        "infected:dying": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:enraged": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:critical": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:reset": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:pose": {
+          "type": "int",
+          "range": [
+            0,
+            111
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:turret_yaw": {
+          "type": "float",
+          "range": [
+            -180.0,
+            180.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "infected:turret_pitch": {
+          "type": "float",
+          "range": [
+            -90.0,
+            90.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "infected:hurt": {
+          "type": "int",
+          "range": [
+            0,
+            8
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:turret": {
+          "type": "int",
+          "range": [
+            0,
+            8
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:shot": {
+          "type": "int",
+          "range": [
+            0,
+            3
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:barrel": {
+          "type": "int",
+          "range": [
+            0,
+            2
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:saw": {
+          "type": "int",
+          "range": [
+            0,
+            4
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:furnace": {
+          "type": "int",
+          "range": [
+            0,
+            3
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:exhaust": {
+          "type": "int",
+          "range": [
+            0,
+            2
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:engine": {
+          "type": "int",
+          "range": [
+            0,
+            2
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:arms": {
+          "type": "int",
+          "range": [
+            0,
+            2
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:hand": {
+          "type": "int",
+          "range": [
+            0,
+            2
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:aim_pitch": {
+          "type": "float",
+          "range": [
+            -60.0,
+            60.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "mutant_iron_golem",
+          "monster",
+          "mob"
+        ]
+      },
+      "minecraft:health": {
+        "value": 1200,
+        "max": 1200
+      },
+      "minecraft:collision_box": {
+        "width": 2.4,
+        "height": 4.9
+      },
+      "minecraft:boss": {
+        "hud_range": 48,
+        "name": "Mutant Iron Golem",
+        "should_darken_sky": false
+      },
+      "minecraft:physics": {},
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:knockback_resistance": {
+        "value": 1.0
+      },
+      "minecraft:nameable": {},
+      "minecraft:persistent": {},
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {
+        "can_walk": true
+      },
+      "minecraft:behavior.float": {
+        "priority": 0
+      },
+      "minecraft:behavior.nearest_attackable_target": {
+        "priority": 3,
+        "must_see": false,
+        "must_see_forget_duration": 15.0,
+        "reselect_targets": true,
+        "within_radius": 48,
+        "entity_types": [
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "any_of": [
+                    {
+                      "test": "is_family",
+                      "subject": "other",
+                      "value": "player"
+                    },
+                    {
+                      "test": "is_family",
+                      "subject": "other",
+                      "value": "mob"
+                    }
+                  ]
+                },
+                {
+                  "test": "is_family",
+                  "subject": "other",
+                  "operator": "!=",
+                  "value": "mutant_iron_golem"
+                },
+                {
+                  "test": "is_family",
+                  "subject": "other",
+                  "operator": "!=",
+                  "value": "inanimate"
+                }
+              ]
+            },
+            "max_dist": 48
+          }
+        ]
+      },
+      "minecraft:variable_max_auto_step": {
+        "base_value": 1.0625,
+        "jump_prevented_value": 0.5625
+      },
+      "minecraft:breathable": {
+        "total_supply": 15,
+        "suffocate_time": 0,
+        "breathes_water": true
+      },
+      "minecraft:fire_immune": {},
+      "minecraft:follow_range": {
+        "value": 48,
+        "max": 64
+      },
+      "minecraft:conditional_bandwidth_optimization": {}
+    },
+    "component_groups": {
+      "infected:alive": {
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "on_damage": {
+                "filters": {
+                  "test": "is_family",
+                  "subject": "other",
+                  "value": "mutant_iron_golem"
+                }
+              },
+              "deals_damage": "no"
+            },
+            {
+              "on_damage": {
+                "filters": {
+                  "test": "has_damage",
+                  "value": "fatal"
+                },
+                "event": "infected:start_dying"
+              },
+              "deals_damage": "no"
+            },
+            {
+              "cause": "fall",
+              "deals_damage": "no"
+            }
+          ]
+        }
+      },
+      "infected:dying": {
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        },
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "cause": "all",
+              "deals_damage": "no"
+            }
+          ]
+        },
+        "minecraft:timer": {
+          "time": 5.9,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:die"
+          }
+        }
+      },
+      "infected:cleanup": {
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        },
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "cause": "all",
+              "deals_damage": "no"
+            }
+          ]
+        },
+        "minecraft:timer": {
+          "time": 0.15,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:despawn"
+          }
+        }
+      },
+      "infected:dead": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "events": {
+      "minecraft:entity_spawned": {
+        "add": {
+          "component_groups": [
+            "infected:alive"
+          ]
+        }
+      },
+      "infected:enrage": {
+        "set_property": {
+          "infected:enraged": true
+        }
+      },
+      "infected:reset_boss": {
+        "set_property": {
+          "infected:reset": true,
+          "infected:enraged": false,
+          "infected:critical": false
+        }
+      },
+      "infected:start_dying": {
+        "remove": {
+          "component_groups": [
+            "infected:alive"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:dying"
+          ]
+        },
+        "set_property": {
+          "infected:dying": true,
+          "infected:pose": 95,
+          "infected:hurt": 0,
+          "infected:turret": 0,
+          "infected:shot": 0,
+          "infected:barrel": 0,
+          "infected:saw": 0,
+          "infected:furnace": 0,
+          "infected:exhaust": 0,
+          "infected:engine": 0,
+          "infected:arms": 0,
+          "infected:hand": 0
+        }
+      },
+      "infected:die": {
+        "remove": {
+          "component_groups": [
+            "infected:dying"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:cleanup"
+          ]
+        },
+        "queue_command": {
+          "command": [
+            "loot spawn ~ ~0.5 ~ loot \"entities/mutant_iron_golem\"",
+            "summon xp_orb ~ ~0.5 ~"
+          ]
+        }
+      },
+      "infected:despawn": {
+        "add": {
+          "component_groups": [
+            "infected:dead"
+          ]
+        }
+      },
+      "infected:enter_critical": {
+        "set_property": {
+          "infected:enraged": true,
+          "infected:critical": true
+        }
+      }
+    }
+  }
+}

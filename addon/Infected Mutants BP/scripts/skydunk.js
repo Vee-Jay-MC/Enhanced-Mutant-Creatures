@@ -54,6 +54,13 @@ function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.28, im
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
+    // The Mutant Iron Golem is too heavy to launch: it only rocks, and keeps its own momentum.
+    if (entity.typeId === "infected:mutant_iron_golem") {
+        try {
+            entity.applyImpulse({ x: nx * horiz * impulseHorizScale * 0.08, y: 0, z: nz * horiz * impulseHorizScale * 0.08 });
+        } catch {}
+        return;
+    }
     if (entity.typeId !== "minecraft:player" && typeof entity.applyImpulse === "function") {
         try {
             if (typeof entity.clearVelocity === "function") entity.clearVelocity();
@@ -295,6 +302,7 @@ export function updateSkyDunk(boss, tick, target, helpers = {}) {
     if (active.has(id)) return true;
 
     if (!boss.getProperty("infected:chasing")) return false;
+    if (target?.typeId === "infected:mutant_iron_golem") return false; // too heavy to dunk out of its own leap
     if (
         ["roaring", "throwing", "teleporting", "emerging", "dying", "slamming", "vortexing", "barraging", "roar_ready"].some(
             (s) => boss.getProperty("infected:" + s)

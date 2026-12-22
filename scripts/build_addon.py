@@ -49,6 +49,14 @@ def validate_packs() -> int:
             read_json(f)
             json_count += 1
 
+    # Bedrock rejects the whole property list when a float default is encoded as an integer.
+    for f in (BP_DIR / "entities").glob("*.json"):
+        props = read_json(f)["minecraft:entity"]["description"].get("properties", {})
+        for key, spec in props.items():
+            if spec["type"] == "float":
+                assert type(spec["default"]) is float, f"{f.name}: {key} requires a float default"
+                assert all(type(n) is float for n in spec["range"]), f"{f.name}: {key} requires float bounds"
+
     # 1. Manifest UUIDs & dependencies
     rp_manifest = read_json(RP_DIR / "manifest.json")
     bp_manifest = read_json(BP_DIR / "manifest.json")
@@ -147,7 +155,206 @@ def validate_packs() -> int:
         anim_len = anims[entity_desc["animations"][clip_alias]]["animation_length"]
         assert timer_val == anim_len, f"{group} timer {timer_val} != {clip_alias} length {anim_len}"
 
+    validate_skeleton()
+    validate_golem()
     return json_count
+
+
+def validate_golem():
+    """The golem's shipped art must equal a fresh export, and its script must be able to play all of it."""
+    import math
+    import numpy as np
+    import export_golem as X
+
+    name, prefix = X.NAME, X.PREFIX
+    model, geo, clips, names, poses, cues = X.build()
+    source = ROOT / "models/Mutant Iron Golem"
+    assert (RP_DIR / f"textures/entity/{name}.png").read_bytes() == (source / f"textures/{name}.png").read_bytes()
+    assert read_json(RP_DIR / f"models/entity/{name}.geo.json") == json.loads(json.dumps(geo))
+    shipped = read_json(RP_DIR / f"animations/{name}.animation.json")["animations"]
+    assert shipped == json.loads(json.dumps(clips)), "Golem clips differ from the model: run export_golem.py"
+    bones = {b["name"]: b for b in geo["minecraft:geometry"][0]["bones"]}
+    assert len(bones) == 74 and sum(len(b.get("cubes", [])) for b in bones.values()) == 721 and len(names) == 148 and len(model["animations"]) == 144
+
+    # Every source key survives the axis conversion, including multi-turn rotations and root height.
+    for a in model["animations"]:
+        clip = shipped[a["name"]]
+        assert abs(clip["animation_length"] - a["length"]) < 1e-4
+        rate = X.RATE.get(a["name"].removeprefix(prefix))
+        assert not rate or clip["anim_time_update"].endswith(f"* {rate}"), a["name"]
+        assert (clip.get("loop") is True) == (a["loop"] == "loop") and not (a["loop"] == "hold" and clip.get("loop") != "hold_on_last_frame")
+        for an in a["animators"].values():
+            for k in an["keyframes"]:
+                keys = clip["bones"][an["name"]][k["channel"]]
+                got = keys[str(X.num(k["time"]))] if isinstance(keys, dict) else keys
+                sign = {"rotation": (-1, -1, 1), "position": (-1, 1, 1), "scale": (1, 1, 1)}[k["channel"]]
+                want = [float(k["data_points"][0][c]) * s for c, s in zip("xyz", sign)]
+                assert all(abs(g - w) < 1e-3 for g, w in zip(got, want)), (a["name"], an["name"], k["time"])
+
+    client = read_json(RP_DIR / f"entity/{name}.entity.json")["minecraft:client_entity"]["description"]
+    server = read_json(BP_DIR / f"entities/{name}.json")["minecraft:entity"]
+    props = server["description"]["properties"]
+    ctl = read_json(RP_DIR / f"animation_controllers/{name}.animation_controllers.json")["animation_controllers"]
+    module = (BP_DIR / "scripts/golem_clips.js").read_text(encoding="utf-8")
+    const = lambda k: json.loads(re.search(rf"export const {k} = (.*?);\n(?://|export|$)", module, re.S)[1])
+    listed = const("POSES")
+    assert sorted(listed) == sorted(poses)
+    assert module == X.clip_module(clips, names, listed, cues), "golem_clips.js is stale: run export_golem.py"
+    ticks, table = const("ticks"), const("CUES")
+    for clip, times in cues.items():
+        assert table[clip] == [X.tick(t, clip) for t in times] and all(0 <= t < ticks[clip] for t in table[clip])
+
+    # Controllers: complete state machines in index order; together they play all source and generated clips.
+    root = "controller.animation." + name
+    assert client["scripts"]["animate"] == ["actions"] + [l + "_layer" for l in X.LAYERS] + [X.AIM]
+    played = set()
+    for prop, states, key in [("pose", listed, root)] + [(l, s, f"{root}.{l}") for l, s in X.LAYERS.items()]:
+        assert list(ctl[key]["states"]) == states and ctl[key]["initial_state"] == states[0]
+        assert props["infected:" + prop]["range"] == [0, len(states) - 1] and props["infected:" + prop]["client_sync"]
+        for st_name, st in ctl[key]["states"].items():
+            assert st.get("animations") != [], (key, st_name)
+            for alias in st.get("animations", []):
+                assert client["animations"][alias] in shipped
+                played.add(alias)
+            assert st["transitions"] == [{b: f"q.property('infected:{prop}') == {j}"} for j, b in enumerate(states) if b != st_name]
+    assert played == set(names) | {X.LIVE}, set(names) ^ played
+    assert props["infected:aim_pitch"]["type"] == "float" and "infected:upper" not in props
+    assert not ctl[root]["states"]["saw_spin"].get("blend_transition"), "blending saw_spin would unwind a full turn"
+    assert listed[-10:-6] == ["saw_cyclone", "magnetic_execution", "furnace_death_ray", "rampage_kick"] and all(n.startswith("cannon_") for n in listed[-6:]) and not ctl[root]["states"]["saw_cyclone"].get("blend_transition")
+    turns = shipped[prefix+"saw_cyclone"]["bones"]["Root"]["rotation"]
+    assert list(turns.values())[-1][1] == 720
+    assert server["components"]["minecraft:health"]["max"] == server["components"]["minecraft:health"]["value"] == 1200
+    assert len(props) <= 32, "Bedrock allows 32 properties per entity"
+
+    # Overlays never key a channel the visible body or a higher layer is already using.
+    silent = const("CONFLICTS")
+    for body in listed:
+        for layer in ("furnace", "barrel", "shot", "exhaust", "arms", "hand", "saw", "engine"):
+            for clip in X.LAYERS[layer][1:]:
+                if X.channels(clips, body) & X.channels(clips, clip):
+                    assert clip in silent.get(body, []), (body, clip)
+    order = list(X.LAYERS)
+    for i, a in enumerate(order):
+        for b in order[i + 1:]:
+            for x in X.LAYERS[a][1:]:
+                for y in X.LAYERS[b][1:]:
+                    if X.channels(clips, x) & X.channels(clips, y):
+                        assert y in silent.get(x, []), (x, y)
+
+    # The saw motor swaps clips at these offsets, so links must sit exactly on link positions.
+    rig = X.Rig(geo, {k: v for k, v in clips.items() if k not in (prefix + X.LIVE, prefix + X.AIM)})
+    centers = lambda off: [rig.point(f"Link_{i:02}", np.array(bones[f"Link_{i:02}"]["pivot"]) * (-1, 1, 1), off) for i in range(24)]
+    rest = centers(rig.offsets([]))
+    for clip, t, shift in (("saw_idle", .4, 3), ("saw_start", 1.6, 0), ("saw_active", .8, 0), ("saw_stop", 1.6, 0)):
+        moved = centers(rig.offsets([(clip, t)]))
+        assert max(np.linalg.norm(moved[i] - rest[(i + shift) % 24]) for i in range(24)) < .01, clip
+    # Root height correction keeps the wreck on the floor.
+    assert "position" in shipped[prefix + "death_hold"]["bones"]["Root"]
+
+    death = [ticks[c] for c in listed if c.startswith("death_") and c != "death_hold"]
+    assert sum(death) == 107 and server["component_groups"]["infected:dying"]["minecraft:timer"]["time"] >= 5.35 + .25
+    event = server["events"]["infected:start_dying"]["set_property"]
+    assert event["infected:pose"] == listed.index("death_start") and all(event["infected:" + l] == 0 for l in X.LAYERS)
+    assert props["infected:pose"]["default"] == listed.index("spawn")
+    assert (BP_DIR / f"loot_tables/entities/{name}.json").exists() and (BP_DIR / f"spawn_rules/{name}.json").exists()
+
+    script = (BP_DIR / "scripts/golem.js").read_text(encoding="utf-8")
+    bank = read_json(RP_DIR / "sounds/sound_definitions.json")["sound_definitions"]
+    for event_name in set(re.findall(r'cry\(s,"(\w+)"', script)):
+        assert bank["infected.mutant." + event_name]["sounds"], event_name
+    particles = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
+    for effect in set(re.findall(r'"(?:infected:)?((?:golem_(?:%s)|slam_dirt_)\w*)"' % "ray|arc|steam|smoke|sparks|embers|muzzle|flash|shock|mark|tracer|laser", script)):
+        assert "infected:" + effect in particles or "infected.mutant." + effect in bank, effect
+    for part in (name + "_shell", name + "_round"):
+        c = read_json(RP_DIR / f"entity/{part}.entity.json")["minecraft:client_entity"]["description"]
+        assert c["identifier"] == read_json(BP_DIR / f"entities/{part}.json")["minecraft:entity"]["description"]["identifier"]
+        assert (RP_DIR / f"textures/entity/{part}.png").exists() and (RP_DIR / f"models/entity/{part}.geo.json").exists()
+    lang = (RP_DIR / "texts/en_US.lang").read_text(encoding="utf-8")
+    assert f"item.spawn_egg.entity.infected:{name}.name=" in lang and f"entity.infected:{name}.name=" in lang
+
+
+def validate_skeleton():
+    for name, count, cubes, texture in (
+        ("mutant_skeleton_archer", 73, 574, "archer_crossbow.png"),
+        ("mutant_skeleton_arrow", 5, 30, "mutant_skeleton_arrow.png"),
+        ("mutant_skeleton_harpoon", 1, 40, "mutant_skeleton_harpoon.png"),
+        ("mutant_skeleton_chain", 65, 64 * 8, "mutant_skeleton_chain.png"),
+    ):
+        source = ROOT / "models" / name.replace("_", " ").title()
+        client = read_json(RP_DIR / f"entity/{name}.entity.json")["minecraft:client_entity"]["description"]
+        server = read_json(BP_DIR / f"entities/{name}.json")["minecraft:entity"]
+        assert server["description"]["identifier"] == client["identifier"] == "infected:" + name
+        geo = read_json(RP_DIR / f"models/entity/{name}.geo.json")["minecraft:geometry"][0]
+        assert geo["description"]["identifier"] == client["geometry"]["default"]
+        bones = {b["name"] for b in geo["bones"]}
+        assert len(bones) == count and sum(len(b.get("cubes", [])) for b in geo["bones"]) == cubes
+        assert (RP_DIR / (client["textures"]["default"] + ".png")).read_bytes() == (source / "textures" / texture).read_bytes()
+        path = RP_DIR / f"animations/{name}.animation.json"
+        clips = read_json(path)["animations"]
+        lower = {}
+        if name.endswith("archer"):
+            lower_path = RP_DIR / "animations/mutant_skeleton_archer_lower.animation.json"
+            lower = read_json(lower_path)["animations"]
+            assert lower_path.read_bytes() == (source / "exports/moving_lower.animation.json").read_bytes()
+        controllers = {client["animations"].get(k) for k in ("actions", "upper", "voice")}
+        assert set(clips) | set(lower) == set(client["animations"].values()) - controllers
+        for clip in lower.values():
+            assert set(clip["bones"]) <= bones, set(clip["bones"]) - bones
+        for clip in clips.values():
+            assert set(clip["bones"]) <= bones, set(clip["bones"]) - bones
+        if not name.endswith("archer"):
+            if name.endswith("chain"):
+                links = server["description"]["properties"]["infected:links"]
+                assert links["type"] == "int" and links["client_sync"] and links["range"] == [0, 64]
+                vis = read_json(RP_DIR / f"render_controllers/{name}.render_controllers.json")["render_controllers"][client["render_controllers"][0]]["part_visibility"]
+                assert vis == [{f"link_{i}": f"q.property('infected:links') > {i}"} for i in range(64)]
+            for axis in ("yaw", "pitch"):
+                prop = server["description"]["properties"]["infected:" + axis]
+                assert prop["type"] == "float" and prop["client_sync"]
+            continue
+        # Shipped clips must match the source export exactly; the source may be ahead
+        # (new clips still being authored) until the next export_skeleton.py run.
+        upstream = read_json(source / "exports" / path.name)["animations"]
+        assert len(clips) >= 59 and all(upstream.get(k) == v for k, v in clips.items())
+        controller = read_json(RP_DIR / f"animation_controllers/{name}.animation_controllers.json")
+        states = controller["animation_controllers"][client["animations"]["actions"]]["states"]
+        upper_states = controller["animation_controllers"][client["animations"]["upper"]]["states"]
+        # An empty animations list makes Bedrock discard the whole controller file (no animation at all).
+        for cname, ctl in controller["animation_controllers"].items():
+            for sname, st in ctl["states"].items():
+                assert st.get("animations", None) != [], f"{cname}.{sname} has an empty animations list"
+        assert client["scripts"]["animate"] == ["actions", "upper", "voice"]
+        voice = controller["animation_controllers"][client["animations"]["voice"]]["states"]
+        assert voice["cackle"]["animations"] == ["jaw_movement"]
+        assert set(clips[client["animations"]["jaw_movement"]]["bones"]) == {"Mandible"}
+        assert server["description"]["properties"]["infected:voice"]["range"] == [0, 1]
+        table_src = (BP_DIR / "scripts/archer_clips.js").read_text()
+        ticks = json.loads(table_src.split("export const ticks = ", 1)[1].split(";", 1)[0])
+        upper = json.loads(table_src.split("export const UPPER = ", 1)[1].split(";", 1)[0])
+        assert list(upper_states) == upper and upper[0] == "none"
+        assert server["description"]["properties"]["infected:upper"]["range"] == [0, len(upper) - 1]
+        for i, u in enumerate(upper):
+            assert upper_states[u].get("animations") == ([u] if i else None)
+            assert upper_states[u]["transitions"] == [{v: f"q.property('infected:upper') == {j}"} for j, v in enumerate(upper) if v != u]
+            if i:
+                bones_keyed = {b.lower() for b in clips[client["animations"][u]]["bones"]}
+                assert not bones_keyed & {"root", "pelvis"}, (u, bones_keyed & {"root", "pelvis"})
+        assert list(states) == list(ticks)
+        assert server["description"]["properties"]["infected:pose"]["range"] == [0,len(ticks)-1]
+        for clip, duration in {"deadeye_aim":40,"deadeye_fire":13,"deadeye_escape":22,"deadeye_point":18}.items():
+            assert ticks[clip] == duration, clip
+        assert server["description"]["properties"]["infected:pose"]["default"] == list(ticks).index("spawn")
+        assert server["events"]["infected:start_dying"]["set_property"]["infected:pose"] == list(ticks).index("death")
+        for action, state in states.items():
+            assert ticks[action] == round(20 * clips[client["animations"][action]]["animation_length"])
+            first = state["animations"][0]
+            if isinstance(first, dict):  # gait: full loop vs masked loop under the upper layer
+                assert state["animations"][:2] == [{action: "q.property('infected:upper') == 0"},
+                                                   {action + "_lower": "q.property('infected:upper') > 0"}]
+                assert action + "_lower" in client["animations"]
+            else:
+                assert first == action
+            assert state["transitions"] == [{a: f"q.property('infected:pose') == {i}"} for i, a in enumerate(ticks) if a != action]
 
 
 def check_js_and_tests(bp_root: pathlib.Path, label: str) -> None:

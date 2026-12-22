@@ -1,0 +1,210 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.mutant_skeleton_chain": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ],
+      "part_visibility": [
+        {
+          "link_0": "q.property('infected:links') > 0"
+        },
+        {
+          "link_1": "q.property('infected:links') > 1"
+        },
+        {
+          "link_2": "q.property('infected:links') > 2"
+        },
+        {
+          "link_3": "q.property('infected:links') > 3"
+        },
+        {
+          "link_4": "q.property('infected:links') > 4"
+        },
+        {
+          "link_5": "q.property('infected:links') > 5"
+        },
+        {
+          "link_6": "q.property('infected:links') > 6"
+        },
+        {
+          "link_7": "q.property('infected:links') > 7"
+        },
+        {
+          "link_8": "q.property('infected:links') > 8"
+        },
+        {
+          "link_9": "q.property('infected:links') > 9"
+        },
+        {
+          "link_10": "q.property('infected:links') > 10"
+        },
+        {
+          "link_11": "q.property('infected:links') > 11"
+        },
+        {
+          "link_12": "q.property('infected:links') > 12"
+        },
+        {
+          "link_13": "q.property('infected:links') > 13"
+        },
+        {
+          "link_14": "q.property('infected:links') > 14"
+        },
+        {
+          "link_15": "q.property('infected:links') > 15"
+        },
+        {
+          "link_16": "q.property('infected:links') > 16"
+        },
+        {
+          "link_17": "q.property('infected:links') > 17"
+        },
+        {
+          "link_18": "q.property('infected:links') > 18"
+        },
+        {
+          "link_19": "q.property('infected:links') > 19"
+        },
+        {
+          "link_20": "q.property('infected:links') > 20"
+        },
+        {
+          "link_21": "q.property('infected:links') > 21"
+        },
+        {
+          "link_22": "q.property('infected:links') > 22"
+        },
+        {
+          "link_23": "q.property('infected:links') > 23"
+        },
+        {
+          "link_24": "q.property('infected:links') > 24"
+        },
+        {
+          "link_25": "q.property('infected:links') > 25"
+        },
+        {
+          "link_26": "q.property('infected:links') > 26"
+        },
+        {
+          "link_27": "q.property('infected:links') > 27"
+        },
+        {
+          "link_28": "q.property('infected:links') > 28"
+        },
+        {
+          "link_29": "q.property('infected:links') > 29"
+        },
+        {
+          "link_30": "q.property('infected:links') > 30"
+        },
+        {
+          "link_31": "q.property('infected:links') > 31"
+        },
+        {
+          "link_32": "q.property('infected:links') > 32"
+        },
+        {
+          "link_33": "q.property('infected:links') > 33"
+        },
+        {
+          "link_34": "q.property('infected:links') > 34"
+        },
+        {
+          "link_35": "q.property('infected:links') > 35"
+        },
+        {
+          "link_36": "q.property('infected:links') > 36"
+        },
+        {
+          "link_37": "q.property('infected:links') > 37"
+        },
+        {
+          "link_38": "q.property('infected:links') > 38"
+        },
+        {
+          "link_39": "q.property('infected:links') > 39"
+        },
+        {
+          "link_40": "q.property('infected:links') > 40"
+        },
+        {
+          "link_41": "q.property('infected:links') > 41"
+        },
+        {
+          "link_42": "q.property('infected:links') > 42"
+        },
+        {
+          "link_43": "q.property('infected:links') > 43"
+        },
+        {
+          "link_44": "q.property('infected:links') > 44"
+        },
+        {
+          "link_45": "q.property('infected:links') > 45"
+        },
+        {
+          "link_46": "q.property('infected:links') > 46"
+        },
+        {
+          "link_47": "q.property('infected:links') > 47"
+        },
+        {
+          "link_48": "q.property('infected:links') > 48"
+        },
+        {
+          "link_49": "q.property('infected:links') > 49"
+        },
+        {
+          "link_50": "q.property('infected:links') > 50"
+        },
+        {
+          "link_51": "q.property('infected:links') > 51"
+        },
+        {
+          "link_52": "q.property('infected:links') > 52"
+        },
+        {
+          "link_53": "q.property('infected:links') > 53"
+        },
+        {
+          "link_54": "q.property('infected:links') > 54"
+        },
+        {
+          "link_55": "q.property('infected:links') > 55"
+        },
+        {
+          "link_56": "q.property('infected:links') > 56"
+        },
+        {
+          "link_57": "q.property('infected:links') > 57"
+        },
+        {
+          "link_58": "q.property('infected:links') > 58"
+        },
+        {
+          "link_59": "q.property('infected:links') > 59"
+        },
+        {
+          "link_60": "q.property('infected:links') > 60"
+        },
+        {
+          "link_61": "q.property('infected:links') > 61"
+        },
+        {
+          "link_62": "q.property('infected:links') > 62"
+        },
+        {
+          "link_63": "q.property('infected:links') > 63"
+        }
+      ]
+    }
+  }
+}

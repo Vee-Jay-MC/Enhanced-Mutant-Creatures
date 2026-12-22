@@ -1,3 +1,5 @@
+import { archers, archerLabel } from "./archer.js";
+import { golems, golemLabel } from "./golem.js";
 import { world, system, EntityDamageCause, GameMode } from "@minecraft/server";
 import { updateSlam, interruptSlam, isSlamDamage, isSlamActive, scheduleRoarSlams } from "./slam.js";
 import { updateVortex, cancelVortex, isVortexDamage, isVortexActive } from "./vortex.js";
@@ -81,6 +83,13 @@ function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.28, im
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
+    // The Mutant Iron Golem is too heavy to launch: it only rocks, and keeps its own momentum.
+    if (entity.typeId === "infected:mutant_iron_golem") {
+        try {
+            entity.applyImpulse({ x: nx * horiz * impulseHorizScale * 0.08, y: 0, z: nz * horiz * impulseHorizScale * 0.08 });
+        } catch {}
+        return;
+    }
     // Players cannot use applyImpulse() in Bedrock; use applyKnockback().
     // Non-player mobs (including 100% knockback-resistant Iron Golems, Wardens, Ravagers)
     // use clearVelocity() + applyImpulse() so boss hits always launch them cleanly.
@@ -870,7 +879,7 @@ system.runInterval(() => {
         }
     }
 
-    updateSpectatorHud(liveBosses, { getActiveMoveLabel });
+    if (arenaState.hudEnabled) updateSpectatorHud(liveBosses.concat(archers(), golems()), { getActiveMoveLabel, archerLabel, golemLabel });
 }, 10);
 
 // 2. Obsidian spike projectile impact splash + embed in ground for 60s
@@ -990,6 +999,7 @@ function launchMelee(target, dx, dz, uppercut, enraged) {
     } else {
         safeKnockback(target, nx, nz, enraged ? 10.5 : 9.0, enraged ? 0.82 : 0.72, 0.30, 1.0);
     }
+    if (target.typeId === "infected:mutant_iron_golem") return;
     const token = {};
     meleeLaunches.set(id, token);
     let step = 0;

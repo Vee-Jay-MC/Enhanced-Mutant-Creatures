@@ -73,7 +73,7 @@ def write_file(path: Path, data) -> None:
 # ---------------------------------------------------------------------------
 # 1. Geometry & Animations (exported cleanly from read-only .bbmodel)
 # ---------------------------------------------------------------------------
-def export_geometry(model: dict) -> dict:
+def export_geometry(model: dict, identifier=ID, normalize=bone_name, bounds=(10, 9, 3.0)) -> dict:
     elements = {e["uuid"]: e for e in model["elements"]}
     groups = {g["uuid"]: g for g in model["groups"]}
     bones = []
@@ -115,7 +115,7 @@ def export_geometry(model: dict) -> dict:
         g = groups[node["uuid"]]
         o = g["origin"]
         b: dict = {
-            "name": bone_name(g["name"]),
+            "name": normalize(g["name"]),
             "pivot": [num(-o[0]), num(o[1]), num(o[2])],
         }
         if parent:
@@ -142,12 +142,12 @@ def export_geometry(model: dict) -> dict:
         "minecraft:geometry": [
             {
                 "description": {
-                    "identifier": f"geometry.{ID}",
+                    "identifier": f"geometry.{identifier}",
                     "texture_width": model["resolution"]["width"],
                     "texture_height": model["resolution"]["height"],
-                    "visible_bounds_width": 10,
-                    "visible_bounds_height": 9,
-                    "visible_bounds_offset": [0, 3.0, 0],
+                    "visible_bounds_width": bounds[0],
+                    "visible_bounds_height": bounds[1],
+                    "visible_bounds_offset": [0, bounds[2], 0],
                 },
                 "bones": bones,
             }

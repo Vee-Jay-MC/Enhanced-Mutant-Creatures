@@ -1,0 +1,286 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "infected:mutant_skeleton_archer",
+      "is_spawnable": true,
+      "is_summonable": true,
+      "is_experimental": false,
+      "properties": {
+        "infected:emerging": {
+          "type": "bool",
+          "default": true,
+          "client_sync": true
+        },
+        "infected:dying": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:enraged": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:reset": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:pose": {
+          "type": "int",
+          "range": [
+            0,
+            49
+          ],
+          "default": 36,
+          "client_sync": true
+        },
+        "infected:upper": {
+          "type": "int",
+          "range": [
+            0,
+            4
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:voice": {
+          "type": "int",
+          "range": [
+            0,
+            1
+          ],
+          "default": 0,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "mutant_skeleton_archer",
+          "skeleton",
+          "undead",
+          "monster",
+          "mob"
+        ]
+      },
+      "minecraft:health": {
+        "value": 480,
+        "max": 480
+      },
+      "minecraft:collision_box": {
+        "width": 1.35,
+        "height": 3.5
+      },
+      "minecraft:boss": {
+        "hud_range": 48,
+        "name": "Mutant Skeleton",
+        "should_darken_sky": false
+      },
+      "minecraft:physics": {},
+      "minecraft:pushable": {
+        "is_pushable": true
+      },
+      "minecraft:knockback_resistance": {
+        "value": 0.45
+      },
+      "minecraft:nameable": {},
+      "minecraft:persistent": {},
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {
+        "can_walk": true
+      },
+      "minecraft:behavior.float": {
+        "priority": 0
+      },
+      "minecraft:behavior.nearest_attackable_target": {
+        "priority": 3,
+        "must_see": false,
+        "must_see_forget_duration": 15.0,
+        "reselect_targets": true,
+        "within_radius": 48,
+        "entity_types": [
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "any_of": [
+                    {
+                      "test": "is_family",
+                      "subject": "other",
+                      "value": "player"
+                    },
+                    {
+                      "test": "is_family",
+                      "subject": "other",
+                      "value": "mob"
+                    }
+                  ]
+                },
+                {
+                  "test": "is_family",
+                  "subject": "other",
+                  "operator": "!=",
+                  "value": "mutant_skeleton_archer"
+                },
+                {
+                  "test": "is_family",
+                  "subject": "other",
+                  "operator": "!=",
+                  "value": "inanimate"
+                }
+              ]
+            },
+            "max_dist": 48
+          }
+        ]
+      }
+    },
+    "component_groups": {
+      "infected:alive": {
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "on_damage": {
+                "filters": {
+                  "test": "is_family",
+                  "subject": "other",
+                  "value": "mutant_skeleton_archer"
+                }
+              },
+              "deals_damage": "no"
+            },
+            {
+              "on_damage": {
+                "filters": {
+                  "test": "has_damage",
+                  "value": "fatal"
+                },
+                "event": "infected:start_dying"
+              },
+              "deals_damage": "no"
+            },
+            {
+              "cause": "fall",
+              "deals_damage": "no"
+            }
+          ]
+        }
+      },
+      "infected:dying": {
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        },
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "cause": "all",
+              "deals_damage": "no"
+            }
+          ]
+        },
+        "minecraft:timer": {
+          "time": 2.5,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:die"
+          }
+        }
+      },
+      "infected:cleanup": {
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        },
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "cause": "all",
+              "deals_damage": "no"
+            }
+          ]
+        },
+        "minecraft:timer": {
+          "time": 0.15,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:despawn"
+          }
+        }
+      },
+      "infected:dead": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "events": {
+      "minecraft:entity_spawned": {
+        "add": {
+          "component_groups": [
+            "infected:alive"
+          ]
+        }
+      },
+      "infected:enrage": {
+        "set_property": {
+          "infected:enraged": true
+        }
+      },
+      "infected:reset_boss": {
+        "set_property": {
+          "infected:reset": true,
+          "infected:enraged": false
+        }
+      },
+      "infected:start_dying": {
+        "remove": {
+          "component_groups": [
+            "infected:alive"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:dying"
+          ]
+        },
+        "set_property": {
+          "infected:dying": true,
+          "infected:pose": 10
+        }
+      },
+      "infected:die": {
+        "remove": {
+          "component_groups": [
+            "infected:dying"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:cleanup"
+          ]
+        },
+        "queue_command": {
+          "command": [
+            "loot spawn ~ ~0.5 ~ loot \"entities/mutant_skeleton_archer\"",
+            "summon xp_orb ~ ~0.5 ~"
+          ]
+        }
+      },
+      "infected:despawn": {
+        "add": {
+          "component_groups": [
+            "infected:dead"
+          ]
+        }
+      }
+    }
+  }
+}

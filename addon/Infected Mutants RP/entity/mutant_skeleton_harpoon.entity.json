@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "infected:mutant_skeleton_harpoon",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/mutant_skeleton_harpoon"
+      },
+      "geometry": {
+        "default": "geometry.mutant_skeleton_harpoon"
+      },
+      "render_controllers": [
+        "controller.render.mutant_skeleton_harpoon"
+      ],
+      "animations": {
+        "flight": "animation.mutant_skeleton_harpoon.flight"
+      },
+      "scripts": {
+        "animate": [
+          "flight"
+        ]
+      }
+    }
+  }
+}

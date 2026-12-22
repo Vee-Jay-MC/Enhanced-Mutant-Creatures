@@ -1,0 +1,17 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.mutant_iron_golem_round.flight": {
+      "loop": true,
+      "bones": {
+        "root": {
+          "rotation": [
+            "q.property('infected:pitch')",
+            "q.property('infected:yaw') - q.body_y_rotation",
+            0
+          ]
+        }
+      }
+    }
+  }
+}

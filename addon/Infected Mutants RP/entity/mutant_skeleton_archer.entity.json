@@ -1,0 +1,104 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "infected:mutant_skeleton_archer",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/mutant_skeleton_archer"
+      },
+      "geometry": {
+        "default": "geometry.mutant_skeleton_archer"
+      },
+      "render_controllers": [
+        "controller.render.mutant_skeleton_archer"
+      ],
+      "animations": {
+        "walk": "animation.mutant_skeleton_archer.walk",
+        "run": "animation.mutant_skeleton_archer.run",
+        "walk_backward": "animation.mutant_skeleton_archer.walk_backward",
+        "strafe_right": "animation.mutant_skeleton_archer.strafe_right",
+        "turn_right": "animation.mutant_skeleton_archer.turn_right",
+        "strafe_left": "animation.mutant_skeleton_archer.strafe_left",
+        "turn_left": "animation.mutant_skeleton_archer.turn_left",
+        "idle": "animation.mutant_skeleton_archer.idle",
+        "combat_idle": "animation.mutant_skeleton_archer.combat_idle",
+        "aim_hold": "animation.mutant_skeleton_archer.aim_hold",
+        "look_at_target": "animation.mutant_skeleton_archer.look_at_target",
+        "aggro": "animation.mutant_skeleton_archer.aggro",
+        "aim": "animation.mutant_skeleton_archer.aim",
+        "shoot": "animation.mutant_skeleton_archer.shoot",
+        "reload": "animation.mutant_skeleton_archer.reload",
+        "multi_shot": "animation.mutant_skeleton_archer.multi_shot",
+        "arrow_rain": "animation.mutant_skeleton_archer.arrow_rain",
+        "charged_shot": "animation.mutant_skeleton_archer.charged_shot",
+        "crossbow_string": "animation.mutant_skeleton_archer.crossbow_string",
+        "melee_punch": "animation.mutant_skeleton_archer.melee_punch",
+        "crossbow_bash": "animation.mutant_skeleton_archer.crossbow_bash",
+        "kick": "animation.mutant_skeleton_archer.kick",
+        "hurt": "animation.mutant_skeleton_archer.hurt",
+        "stagger": "animation.mutant_skeleton_archer.stagger",
+        "recover": "animation.mutant_skeleton_archer.recover",
+        "jump": "animation.mutant_skeleton_archer.jump",
+        "fall": "animation.mutant_skeleton_archer.fall",
+        "land": "animation.mutant_skeleton_archer.land",
+        "leap_backward": "animation.mutant_skeleton_archer.leap_backward",
+        "knockback": "animation.mutant_skeleton_archer.knockback",
+        "swim": "animation.mutant_skeleton_archer.swim",
+        "roar": "animation.mutant_skeleton_archer.roar",
+        "enrage": "animation.mutant_skeleton_archer.enrage",
+        "victory": "animation.mutant_skeleton_archer.victory",
+        "idle_look_around": "animation.mutant_skeleton_archer.idle_look_around",
+        "idle_adjust_crossbow": "animation.mutant_skeleton_archer.idle_adjust_crossbow",
+        "idle_bone_crack": "animation.mutant_skeleton_archer.idle_bone_crack",
+        "spawn": "animation.mutant_skeleton_archer.spawn",
+        "death": "animation.mutant_skeleton_archer.death",
+        "death_explode": "animation.mutant_skeleton_archer.death_explode",
+        "quiver_sway": "animation.mutant_skeleton_archer.quiver_sway",
+        "armor_sway": "animation.mutant_skeleton_archer.armor_sway",
+        "rib_movement": "animation.mutant_skeleton_archer.rib_movement",
+        "jaw_movement": "animation.mutant_skeleton_archer.jaw_movement",
+        "finger_movement": "animation.mutant_skeleton_archer.finger_movement",
+        "weapon_sway": "animation.mutant_skeleton_archer.weapon_sway",
+        "bolt_storm_start": "animation.mutant_skeleton_archer.bolt_storm_start",
+        "bolt_storm_loop": "animation.mutant_skeleton_archer.bolt_storm_loop",
+        "bolt_storm_end": "animation.mutant_skeleton_archer.bolt_storm_end",
+        "harpoon_shot": "animation.mutant_skeleton_archer.harpoon_shot",
+        "harpoon_reel": "animation.mutant_skeleton_archer.harpoon_reel",
+        "harpoon_yank": "animation.mutant_skeleton_archer.harpoon_yank",
+        "harpoon_zip": "animation.mutant_skeleton_archer.harpoon_zip",
+        "aim_upper": "animation.mutant_skeleton_archer.aim_upper",
+        "shoot_upper": "animation.mutant_skeleton_archer.shoot_upper",
+        "rapid_shot_upper": "animation.mutant_skeleton_archer.rapid_shot_upper",
+        "reload_upper": "animation.mutant_skeleton_archer.reload_upper",
+        "reload_fast": "animation.mutant_skeleton_archer.reload_fast",
+        "shoot_quick": "animation.mutant_skeleton_archer.shoot_quick",
+        "deadeye_aim": "animation.mutant_skeleton_archer.deadeye_aim",
+        "deadeye_fire": "animation.mutant_skeleton_archer.deadeye_fire",
+        "deadeye_escape": "animation.mutant_skeleton_archer.deadeye_escape",
+        "deadeye_point": "animation.mutant_skeleton_archer.deadeye_point",
+        "walk_lower": "animation.mutant_skeleton_archer.walk_lower",
+        "run_lower": "animation.mutant_skeleton_archer.run_lower",
+        "walk_backward_lower": "animation.mutant_skeleton_archer.walk_backward_lower",
+        "strafe_left_lower": "animation.mutant_skeleton_archer.strafe_left_lower",
+        "strafe_right_lower": "animation.mutant_skeleton_archer.strafe_right_lower",
+        "actions": "controller.animation.mutant_skeleton_archer",
+        "upper": "controller.animation.mutant_skeleton_archer.upper",
+        "voice": "controller.animation.mutant_skeleton_archer.voice"
+      },
+      "scripts": {
+        "animate": [
+          "actions",
+          "upper",
+          "voice"
+        ]
+      },
+      "spawn_egg": {
+        "base_color": "#D9CEAA",
+        "overlay_color": "#473550"
+      }
+    }
+  }
+}

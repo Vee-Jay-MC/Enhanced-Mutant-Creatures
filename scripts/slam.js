@@ -36,6 +36,13 @@ function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.32, im
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
+    // The Mutant Iron Golem is too heavy to launch: it only rocks, and keeps its own momentum.
+    if (entity.typeId === "infected:mutant_iron_golem") {
+        try {
+            entity.applyImpulse({ x: nx * horiz * impulseHorizScale * 0.08, y: 0, z: nz * horiz * impulseHorizScale * 0.08 });
+        } catch {}
+        return;
+    }
     // Non-player mobs (including 100% knockback-resistant Iron Golems, Wardens, Ravagers)
     // use clearVelocity() + applyImpulse() so Ground Slam always blasts them cleanly.
     if (entity.typeId !== "minecraft:player" && typeof entity.applyImpulse === "function") {
@@ -90,6 +97,7 @@ function launchHeavy(target, dx, dz, horiz, vert, travelBlocks) {
     const nx = dist > 0.01 ? dx / dist : 0;
     const nz = dist > 0.01 ? dz / dist : 1;
     safeKnockback(target, nx, nz, horiz, vert, 0.30, 1.0);
+    if (target.typeId === "infected:mutant_iron_golem") return;
     if (!travelBlocks || travelBlocks <= 0 || typeof target.tryTeleport !== "function") return;
 
     const start = target.location;

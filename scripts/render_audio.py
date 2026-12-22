@@ -1,4 +1,4 @@
-﻿"""Render original mono positional sounds. Optional authoring dependencies: numpy, scipy, soundfile."""
+"""Render original mono positional sounds. Optional authoring dependencies: numpy, scipy, soundfile."""
 from pathlib import Path
 import json
 import numpy as np
@@ -64,6 +64,30 @@ def render(name, length, count, level):
             x += .22*unit(band(source, 840, 1350)) + .1*air
             x *= (1-np.exp(-t/.016))*(.55*bell(.24,.22)+.5*bell(.48,.34))
             x += .08*air*bell(.78,.17)
+        elif name in ("cackle", "chuckle"):
+            # Dry, raspy, high laugh: accelerating "kah-kah-heh" syllables over a falling pitch,
+            # breathy onsets, and a bony jaw clack at each syllable.
+            n = rng.integers(7, 10) if name == "cackle" else rng.integers(3, 5)
+            gaps = np.cumsum(rng.uniform(.105, .15, n) * np.linspace(1.08, .86, n))
+            starts = np.concatenate([[.015], .015 + gaps[:-1]])
+            x = np.zeros(len(t))
+            for k, s0 in enumerate(starts):
+                dur = rng.uniform(.065, .09)
+                env = np.clip((t-s0)/.008, 0, 1) * np.exp(-np.maximum(t-s0-.012, 0)/dur*2.2) * (t >= s0)
+                f0 = tune*(255 - 85*k/max(1, n-1) + 18*rng.normal()) * (1.15 if name == "chuckle" else 1)
+                f = f0*(1 + .05*np.sin(tau*31*t)) + 2*noise(8, 40)
+                folds = np.tanh(2.2*np.sin(tau*np.cumsum(f)/rate))
+                voice = .55*unit(band(folds, 650, 1250)) + .35*unit(band(folds, 1700, 2700)) + .18*unit(band(folds, 180, 420))
+                breath = .5*noise(1400, 5200)*np.exp(-np.maximum(t-s0, 0)/.022)
+                x += env*(voice + breath*(1.2 if k % 3 == 0 else .7))
+                x += .55*noise(2200, 7800)*decay(s0, .0035)  # jaw clack
+            x *= np.minimum(1, (length - t)/.08)
+        elif name == "rattle":
+            # Loose bones settling: a fast irregular burst of dry clicks.
+            x = .12*noise(300, 1200)*decay(0, .12)
+            for pos in np.sort(rng.uniform(0, length*.7, 22)):
+                x += rng.uniform(.3, 1)*noise(1800, 7600)*decay(pos, .004)
+                x += rng.uniform(.1, .4)*noise(500, 1600)*decay(pos, .012)
         elif name in ("breath", "inhale"):
             x = (.38*noise(85, 240)+.25*noise(350, 850)+.08*noise(1400, 2900))
             x *= bell(.62 if name=="inhale" else .39, .26)*(1+.15*noise(5,22))
@@ -101,8 +125,12 @@ for args in [
     ("breath", 1.17, 3, .19), ("inhale", .39, 2, .28), ("sweep", .24, 3, .43),
     ("rift", .48, 2, .46), ("suction", 1.31, 1, .47),
     ("tinkle", .58, 4, .16), ("fracture", .31, 4, .47),
+    ("cackle", 1.25, 3, .7), ("chuckle", .6, 3, .55), ("rattle", .42, 3, .4),
 ]:
     render(*args)
+# Keep events other scripts own (render_golem_audio.py).
+for event, spec in json.loads((root / "sound_definitions.json").read_text(encoding="utf-8"))["sound_definitions"].items():
+    definitions.setdefault(event, spec)
 (root / "sound_definitions.json").write_text(json.dumps({
     "format_version": "1.14.0", "sound_definitions": definitions
 }, indent=2)+"\n", encoding="utf-8")

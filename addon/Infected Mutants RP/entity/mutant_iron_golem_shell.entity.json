@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "infected:mutant_iron_golem_shell",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/mutant_iron_golem_shell"
+      },
+      "geometry": {
+        "default": "geometry.mutant_iron_golem_shell"
+      },
+      "render_controllers": [
+        "controller.render.mutant_iron_golem_shell"
+      ],
+      "animations": {
+        "flight": "animation.mutant_iron_golem_shell.flight"
+      },
+      "scripts": {
+        "animate": [
+          "flight"
+        ]
+      }
+    }
+  }
+}

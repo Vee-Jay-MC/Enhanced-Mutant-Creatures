@@ -75,7 +75,7 @@
         "tinkle": "infected.mutant.tinkle"
       },
       "render_controllers": [
-        "controller.render.mutant_zombie"
+        "controller.render.infected.mutant_zombie"
       ],
       "spawn_egg": {
         "base_color": "#3d5a2e",
