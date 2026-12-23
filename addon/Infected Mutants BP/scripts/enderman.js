@@ -41,23 +41,29 @@ const SWEEPS=/^(spinning_lariat|four_arm_slam|ground_pummel|cross_slash|crusher_
 // What follows teleport_out. The chain visits a different enemy with each of its three blows.
 export const BLINKS=[["teleport_strike"],["teleport_uppercut"],["teleport_slam"],["teleport_chain","teleport_recover"],
     ["teleport_behind","cross_slash"],["teleport_behind","backhand_left","backhand_right"]];
-// Ticks between teleports, chance per decision from afar and up close, chance to dodge a hit and its cooldown.
+// The director: rounds of close combat and rounds from afar take turns, and each begins with a teleport to where it wants to be.
+// melee/ranged: attacks per round (least, most), time: ticks after which the turn passes anyway. stale: how much rarer an attack
+// gets each time it was shown, so a fight works its way through everything it can do. from: distance at which it opens from afar.
+export const SHOW={ melee:[4,5], ranged:[2,2], time:360, stale:3, from:14, strafe:.1 };
+// Ticks between teleports, chance to dodge a hit and its cooldown.
 // range: how far it hops between enemies. counter: how far away a shooter can be for it to blink over and strike back.
-export const WARP={ rest:80, far:.5, near:.12, dodge:.18, dodgeRest:140, range:28, counter:46 };
+export const WARP={ rest:40, dodge:.18, dodgeRest:140, range:28, counter:46 };
 // Blocks from the target that each clip appears at.
 const ARRIVE={ teleport_strike:3.6, teleport_uppercut:3, teleport_slam:3, teleport_chain:3.4, teleport_behind:4, teleport_in:8 };
+// Arriving with an attack in mind, it does not finish these clips: ticks until it is solid again and moves on.
+const QUICK={ teleport_behind:8, teleport_in:10 };
 // Grabs. maxHp: anything tougher is too big to hold. range: how close prey must be. A held victim is only worn down
 // to its last health point, so there is always somebody left to throw. burden: damage that makes it let go.
 export const GRAB={ chance:.3, snatch:.3, rest:160, range:6.5, maxHp:150, catch:1.6, burden:70, crush:8, punch:12, slam:[14,30], dirt:16, fling:16 };
 // The flying victim: blocks per tick, how far it can be thrown, damage to whoever it hits, to those around them and to itself.
 export const THROW={ speed:1.15, from:7, range:28, hit:30, splash:16, radius:2.6, self:20, travel:7, lift:.55, drop:24, rise:1.3 };
-// Torn-out blocks. from/range: distance it starts throwing at. shard: crushed block, a short shotgun blast.
+// Torn-out blocks. range: how far it throws. shard: crushed block, a short shotgun blast.
 // sore: damage taken while loading that makes it raise the blocks as a shield; shatter: damage that breaks the shield.
 // Dug holes close again after heal ticks. Nothing is dug while arena griefing is off.
-export const BLOCK={ chance:.3, close:.1, rest:190, from:6.5, range:28, single:30, volley:15, splash:8, radius:1.8, speed:1.5, gravity:.05,
+export const BLOCK={ range:28, single:30, volley:15, splash:8, radius:1.8, speed:1.5, gravity:.05,
     shard:22, cone:8, bash:12, sore:20, shatter:45, heal:400 };
-// Ender and void spells. rest: ticks between spells; far/near/crowd: chance per decision at range, up close and when mobbed.
-export const VOID={ rest:170, far:.5, near:.15, crowd:.4, from:6.5, range:26,
+// Ender and void spells. range: how far away a target can be.
+export const VOID={ range:26,
     blast:{ power:36, splash:14, radius:3, speed:1.25, turn:.05 }, bolt:{ power:9, splash:0, radius:0, speed:1.5, turn:.12 },
     beam:{ power:6, every:5, reach:28, width:.7, turn:2.4 },             // pierces everyone in line
     pull:{ reach:16, angle:42, step:.5, stop:3.2 }, push:{ power:14, radius:8, travel:12, lift:.6 },
@@ -76,7 +82,7 @@ export const GUARD={ chance:.35, from:22, rest:280, rounds:[2,4], shatter:45, po
 // from which a mob gets watched (its target always is). Per phase: notice: chance to see through an attack, late: reaction ticks,
 // worthy: damage of an attack it takes fully seriously and breaks off its own blow for. rest: ticks between two evasions, shotRest: of projectiles, safe: blocks it backs off from a blast. punish: chance to use an opening, least: shortest
 // one worth it, spell: one long enough for a spell, strike: ticks between two blinks into an opening.
-export const READ={ sight:46, big:80, late:[4,3,2], notice:[.45,.6,.75], rest:[90,70,50], shotRest:[45,38,30], safe:13, worthy:25, punish:[.6,.8,.95], least:10, spell:26, strike:120 };
+export const READ={ sight:46, big:80, late:[4,3,2], notice:[.45,.6,.75], rest:[90,70,50], shotRest:[45,38,30], safe:13, worthy:25, punish:[.6,.8,.95], least:10, strike:120 };
 // Choosing a blow: it weighs damage against time and how often each clip has landed lately. top: how many good options it
 // still picks from at random, sharp: how strongly it prefers the best, stale: weight of a recently used one, learn/forget: how fast it adapts.
 export const PICK={ top:14, sharp:1.5, stale:.35, recent:4, odds:.8, learn:.35, forget:.04, quick:12 };
@@ -84,18 +90,21 @@ export const PICK={ top:14, sharp:1.5, stale:.35, recent:4, odds:.8, learn:.35, 
 // toss sends it flying for real, at most every rest ticks, and with chance blink it teleports out of the fall to strike back.
 export const BRACE={ cap:.12, toss:.55, rest:420, blink:.6 };
 // It hits rival bosses harder the bigger they are: up to 1+bonus times against anything with "to" health or more.
-export const GIANT={ from:500, to:1800, bonus:.75 };
+export const GIANT={ from:500, to:1800, bonus:.65 };
+// It plays with a rival boss it is clearly beating: once its health fraction leads by this much, its blows deal power times
+// their damage, so that the fight lasts long enough to show everything. Players and small mobs never get this.
+export const TOY={ lead:.12, power:.6 };
 export const WATER={ power:5, spare:100, rest:100 };  // damage per second, never below spare health
 // Phases: health fractions at which it transforms, then per phase: damage, cooldown factor, ticks between attacks, chance
 // of a signature move and resistance to staggers. follow: chance in the last phase to blink straight into another attack.
-export const RAGE={ at:[.6,.3], damage:[1,1.2,1.4], rest:[.9,.7,.5], beat:[5,4,3], special:[.35,.5,.6], tough:[1,1.1,1.25], follow:.4, followRest:80,
+export const RAGE={ at:[.6,.3], damage:[1,1.2,1.4], rest:[.9,.7,.5], beat:[5,4,3], tough:[1,1.1,1.25], follow:.4, followRest:80,
     roar:{ power:16, radius:9, travel:9, lift:.5 }, awaken:{ power:30, radius:11, travel:11, lift:.7 } };
 const rest=(s,n)=>Math.round(n*RAGE.rest[s.phase]);
 // Between combo hits the victim is only knocked as far as the next lunge covers.
 const LINK={ travel:2.5, lift:.22 };
 const FLURRY={ creep:.14, turn:4 }; // blocks and degrees per tick while blows are already landing
-const RECOVER=.45;   // chance that a combo ends in the long opening for the player
-const SIGHT={ see:48, chase:64, lose:72 }; // blocks: notice anyone, follow whoever hurt it, give up
+const RECOVER=.3;    // chance that a combo ends in the long opening for the player
+const SIGHT={ see:48, chase:64, lose:96 }; // blocks: notice anyone, follow whoever hurt it, give up on whoever it is fighting
 const FOE={ player:60, fauna:120, grudge:-12, keep:-5, memory:200 };
 
 // --- pose sets -----------------------------------------------------------------------------
@@ -201,8 +210,9 @@ function appeal(s,e,duel) {
 function acquire(s) {
     const b=s.boss, duel=getDuelPartner(b.id);
     let best=null, low=Infinity;
-    for (const e of near(b,SIGHT.chase)) {
-        if (hdist(e.location,b.location)>SIGHT.see && e.id!==duel && !angry(s,e)) continue;
+    const list=near(b,SIGHT.chase), now=s.engaged && s.target && !lost(s)?s.target:null; // two giants can fling each other a long way
+    for (const e of now && !list.some(o=>o.id===now.id)?[...list,now]:list) {
+        if (e.id!==now?.id && hdist(e.location,b.location)>SIGHT.see && e.id!==duel && !angry(s,e)) continue;
         const score=appeal(s,e,duel);
         if (score<low && accessible(b.dimension,e.location)) { low=score; best=e; }
     }
@@ -256,6 +266,8 @@ function updateLaunches() {
 // Bedrock drops weaker hits for ~10 ticks after damage, so barrage jabs are pooled per victim
 // across that window. Every other blow lands at once and takes the pool along.
 const WINDOW=10;
+const vigour=e=>{ const h=e.getComponent("minecraft:health"); return h?h.currentValue/h.effectiveMax:0; };
+const mercy=(b,e)=>e.typeId!=="minecraft:player" && huge(e) && vigour(b)-vigour(e)>TOY.lead?TOY.power:1;
 function might(e) {
     const max=(e.getComponent("minecraft:health")?.effectiveMax ?? 0)/Math.max(1,arenaState.hpMultiplier);
     return e.typeId==="minecraft:player"?1:1+GIANT.bonus*clamp((max-GIANT.from)/(GIANT.to-GIANT.from),0,1);
@@ -264,7 +276,7 @@ function harm(b,e,power,light) {
     const pool=pools.get(e.id);
     if (pool && light) { pool.amount+=power; return; }
     pools.set(e.id,{b,e,amount:0,due:system.currentTick+WINDOW});
-    e.applyDamage((power+(pool?.amount ?? 0))*arenaState.damageMultiplier*RAGE.damage[states.get(b.id)?.phase ?? 0]*might(e),{damagingEntity:b,cause:EntityDamageCause.entityAttack});
+    e.applyDamage((power+(pool?.amount ?? 0))*arenaState.damageMultiplier*RAGE.damage[states.get(b.id)?.phase ?? 0]*might(e)*mercy(b,e),{damagingEntity:b,cause:EntityDamageCause.entityAttack});
 }
 function flushPools() {
     for (const [id,{b,e,amount,due}] of pools) {
@@ -490,15 +502,6 @@ function nextVictim(s) {
     const duel=getDuelPartner(s.boss.id), list=rivals(s,WARP.range).filter(e=>!s.visited.has(e.id));
     return list.sort((a,b)=>appeal(s,a,duel)-appeal(s,b,duel))[0] ?? s.target;
 }
-function blink(s) {
-    const n=rivals(s,WARP.range).length, pick=name=>BLINKS.filter(l=>l[0]===name);
-    const list=[...BLINKS,...(n>1?[...pick("teleport_chain"),...pick("teleport_chain")]:[]),...(n>=CROWD?[...pick("teleport_slam"),...pick("teleport_slam")]:[])];
-    const move=pickBlink(s,list.filter(l=>l!==s.blink),0);
-    if (!landing(s,s.target,move[0])) { s.warpReady=system.currentTick+20; return false; }
-    s.blink=move; s.combo=move;
-    run(s,"teleport_out",...move);
-    return true;
-}
 // Hit while on its feet between attacks: slip away, then answer the attacker or make some room.
 function dodge(s,foe) {
     const now=system.currentTick;
@@ -507,7 +510,7 @@ function dodge(s,foe) {
     s.dodgeReady=now+rest(s,WARP.dodgeRest);
     if (!getDuelPartner(s.boss.id)) s.target=foe;
     s.engaged=true;
-    run(s,"teleport_dodge",choose(["teleport_strike","teleport_uppercut","teleport_in"]));
+    if (!s.target || !reply(s,s.target,"teleport_dodge")) run(s,"teleport_dodge","teleport_in");
 }
 
 // --- grabs and living ammunition -----------------------------------------------------------
@@ -805,14 +808,6 @@ function updateRocks() {
 }
 const inView=(s,e)=>{ const eye=add(s.boss.location,{x:0,y:4.5,z:0}), to=diff(centre(e),eye), n=length(to); return wall(s.boss.dimension,eye,scale(to,1/n),n)>=n-.6; };
 const marks=s=>[s.target,...rivals(s,BLOCK.range).filter(e=>e.id!==s.target?.id)].filter(e=>e && hostile(e,s.boss) && inView(s,e));
-function haul(s,d) {
-    if (system.currentTick<s.blockReady || !s.boss.isOnGround || d<BLOCK.from || d>BLOCK.range || Math.random()>=BLOCK.chance || !inView(s,s.target)) return false;
-    s.blockReady=system.currentTick+rest(s,BLOCK.rest);
-    s.jam=0; s.closest=Infinity;
-    if (marks(s).length>1 || Math.random()<.45) run(s,"block_pickup_quad","block_hold_quad","volley");
-    else run(s,"block_pickup","block_hold","volley");
-    return true;
-}
 // Decided at the last moment, because fighters move.
 function volley(s) {
     const list=marks(s), foe=list[0], d=foe?hdist(foe.location,s.boss.location):0;
@@ -821,7 +816,7 @@ function volley(s) {
     s.target=foe; // the old one may be out of sight
     if (s.blocks===1) return d<BLOCK.cone-2?"block_crush":"block_throw";
     if (!s.braced && s.sore>=BLOCK.sore) { s.braced=true; s.sore=0; s.queue=["volley"]; return "block_shield"; }
-    return list.length>1 || d>14 && Math.random()<.5?"block_throw_barrage":"block_throw_all";
+    return s.toss ?? (list.length>1?"block_throw_barrage":"block_throw_all");
 }
 function blockBeat(s,t) {
     const a=s.action, rows=TOSSES[a];
@@ -1063,37 +1058,6 @@ function vortex(s,t,i) {
         shake(s,.5,.4);
     }
 }
-// Pick a spell that fits the moment. Returns false if none does.
-function cast(s,d) {
-    const now=system.currentTick, b=s.boss;
-    if (now<s.voidReady || !s.target) return false;
-    const foes=rivals(s,VOID.range), close=rivals(s,6.5).length, many=foes.length>1, seen=inView(s,s.target), duel=getDuelPartner(b.id), health=b.getComponent("minecraft:health");
-    const list=[], offer=(name,weight,...clips)=>{ if (weight>0 && name!==s.spell) list.push({name,weight,clips}); };
-    const well=["void_vortex_start",...Array(VOID.vortex.loops).fill("void_vortex_loop"),"void_vortex_end"];
-    if (d>VOID.from) {
-        if (d>VOID.range) return false;
-        if (seen) {
-            offer("blast",2,"ender_charge_start","ender_charge_loop","ender_charge_loop","ender_blast");
-            offer("barrage",many?3:2,"ender_charge_start","ender_charge_loop","ender_barrage");
-            offer("beam",many?3:2,"void_beam_start","void_beam_loop","void_beam_loop","void_beam_loop","void_beam_end");
-            if (d<(huge(s.target)?12:VOID.pull.reach-1)) offer("pull",2,"gravity_pull",choose(["four_arm_slam","spinning_lariat","ground_pummel"]));
-        }
-        if (many) offer("vortex",3,...well);
-    } else {
-        offer("vortex",foes.length>2?2:0,...well);
-        offer("push",close>1?3:0,"gravity_push");
-        offer("scream",close>1?3:1,"ender_scream");
-        offer("nova",close>2?3:health.currentValue<health.effectiveMax*.5?1:0,"void_explosion");
-    }
-    // Outnumbered, or against somebody big: call for help. Never in a duel.
-    if (!duel && !alive(s).length) offer("summon",foes.length>2 || huge(s.target)?2:0,"summon_minions");
-    let roll=Math.random()*list.reduce((n,o)=>n+o.weight,0);
-    const pick=list.find(o=>(roll-=o.weight)<0);
-    if (!pick) return false;
-    s.voidReady=now+rest(s,VOID.rest); s.spell=pick.name; s.spoil=0; s.jam=0; s.closest=Infinity;
-    run(s,...pick.clips);
-    return true;
-}
 
 // --- damage reactions ----------------------------------------------------------------------
 const CHANNEL=/^(ender_charge_|void_beam_(start|loop)|void_vortex_(start|loop)|summon_minions|void_explosion)/;
@@ -1325,19 +1289,13 @@ function opening(s,d) {
     return best;
 }
 function punish(s,d) {
-    if (s.demo || !s.engaged || s.grab || s.blocks || !s.target) return false;
+    if (s.demo || !s.engaged || s.grab || s.blocks || !s.target || s.mode==="ranged") return false; // from afar it just goes on
     const now=system.currentTick, b=s.boss, sign=opening(s,d), left=sign?.left ?? 0;
     if (!left || Math.abs(s.target.location.y-b.location.y)>4) return false;
     const off=Math.abs(wrap(yaw(diff(s.target.location,b.location))-b.getRotation().y));
-    if (off<70 && left>=READ.spell && now>=s.voidReady && inView(s,s.target) && cast(s,Math.max(d,VOID.from+.1))) { sign.j.used=sign.since===undefined; return true; } // time for something big
     if (d<=REACH.start && off<70) { sign.j.used=sign.since===undefined; attack(s,left); return true; } // a known helpless pose is used to the end
     if (left>=ticks.teleport_out+BLOWS.teleport_strike[0]+2 && now>=s.strikeReady && d<=WARP.counter) {
-        const move=pickBlink(s,BLINKS.filter(l=>l!==s.blink),left-ticks.teleport_out);
-        if (landing(s,s.target,move[0])) {
-            s.strikeReady=now+rest(s,READ.strike); s.blink=move; s.combo=move; s.locked=true; sign.j.used=true;
-            run(s,"teleport_out",...move);
-            return true;
-        }
+        if (engage(s,left-ticks.teleport_out)) { s.strikeReady=now+rest(s,READ.strike); s.locked=true; sign.j.used=true; return true; }
     }
     return false;
 }
@@ -1381,10 +1339,9 @@ function evade(s) {
             s.flee=spot;
             return true;
         }
-        const move=pickBlink(s,BLINKS.filter(l=>l!==s.blink),0);
-        if (!landing(s,e,move[0])) { if (now<s.guardReady) return false; guard(s,true); return true; }
-        s.target=e; s.locked=true;
-        run(s,"teleport_dodge",...move);
+        if (reply(s,e,"teleport_dodge")) { s.locked=true; return true; }
+        if (now<s.guardReady) return false;
+        guard(s,true);
         return true;
     }
     return false;
@@ -1394,7 +1351,7 @@ function worth(s,combo,left,crowd) {
     const health=s.target?.getComponent("minecraft:health")?.currentValue ?? 1e9;
     let value=0, time=0;
     combo.forEach((clip,k)=>{
-        if (!BLOWS[clip]) return void (time+=ticks[clip]);
+        if (!BLOWS[clip]) return void (time+=QUICK[clip] ?? ticks[clip]);
         const stats=statsOf(clip), many=Array.isArray(stats[0]), odds=s.odds.get(clip) ?? PICK.odds, loops=clip==="quad_barrage_loop"?3:1;
         for (let n=0;n<loops;n++) {
             BLOWS[clip].forEach((t,i)=>{
@@ -1406,19 +1363,6 @@ function worth(s,combo,left,crowd) {
     });
     if (crowd>1 && combo.some(c=>SWEEPS.test(c))) value*=1+.35*(crowd-1);
     return Math.min(value,health*1.3)/(time+12)*(s.recent.includes(combo)?PICK.stale:1);
-}
-// Same for what follows a teleport. Moves listed twice count twice.
-function pickBlink(s,list,left) {
-    const weights=list.map(move=>worth(s,move,left,1)**PICK.sharp);
-    let roll=Math.random()*weights.reduce((n,w)=>n+w,0);
-    return list.find((move,i)=>(roll-=weights[i])<0) ?? list[0];
-}
-function pickBlow(s,pool,left) {
-    const crowd=rivals(s,7).length, list=pool.map(combo=>({combo,w:worth(s,combo,left,crowd)**PICK.sharp})).sort((a,b)=>b.w-a.w).slice(0,left?3:PICK.top);
-    let roll=Math.random()*list.reduce((n,o)=>n+o.w,0);
-    const combo=(list.find(o=>(roll-=o.w)<0) ?? list[0]).combo;
-    s.recent=[combo,...s.recent].slice(0,PICK.recent);
-    return combo;
 }
 
 // --- actions -------------------------------------------------------------------------------
@@ -1442,20 +1386,139 @@ function start(s,pose,duration=ticks[pose]) {
     if (HIDDEN.has(pose)) cry(s,"ender_warp_out",pose==="teleport_dodge"?1.3:1,1.8);
 }
 function run(s,...list) { s.queue=list; start(s,s.queue.shift()); }
+// --- the director --------------------------------------------------------------------------
+// The tick at which an attack has really been seen: its first blow, or whatever it lets fly.
+const DISPLAY=/^(ender_(blast|barrage|scream)|void_(beam_start|vortex_start|explosion)|gravity_|summon_|block_(throw|crush)|grab_(crush|punch|slam|throw))/;
+const climax=clip=>/^quad_barrage_(loop|finish)$/.test(clip)?undefined:BLOWS[clip]?.[0] ?? (DISPLAY.test(clip)?(CASTS[clip] ?? TOSSES[clip])?.[0][0] ?? GRIPS[clip]?.[0]:undefined);
+const title=clip=>clip.replace(/_(left|right|start)$/,"");
+const count=(map,key)=>map.set(key,(map.get(key) ?? 0)+1);
+// 1 for a combo with something never shown in it, falling quickly with every use. One failed attempt is forgiven, further ones count as uses.
+function fresh(s,clips) {
+    const list=[...new Set(clips.filter(c=>climax(c)!==undefined).map(title))];
+    return Math.max(...list.map(k=>1/(1+SHOW.stale*Math.max(s.shown.get(k) ?? 0,(s.tried.get(k) ?? 0)-1))**2));
+}
+function roll(list) {
+    let at=Math.random()*list.reduce((n,o)=>n+o.w,0);
+    return list.find(o=>(at-=o.w)<0) ?? list[0];
+}
+// Remember a choice and count it against the round.
+function commit(s,clips) {
+    for (const k of new Set(clips.filter(c=>climax(c)!==undefined).map(title))) count(s.tried,k);
+    s.moves--; s.opened=true; s.jam=0; s.closest=Infinity; s.spoil=0;
+}
+// Weighs combos by worth and novelty. extra: other close attacks, their weight relative to the average combo.
+function pickBlow(s,pool,left,extra=[]) {
+    const crowd=rivals(s,7).length, raw=pool.map(combo=>({combo,w:worth(s,combo,left,crowd)**PICK.sharp})), mean=raw.reduce((n,o)=>n+o.w,0)/raw.length;
+    const list=[...raw,...extra.map(({combo,k})=>({combo,w:k*mean}))].map(o=>({...o,w:o.w*fresh(s,o.combo)})).sort((a,b)=>b.w-a.w).slice(0,left?3:PICK.top);
+    const {combo}=roll(list);
+    s.recent=[combo,...s.recent].slice(0,PICK.recent);
+    return combo;
+}
+// What it can do right after appearing next to somebody: the teleport strikes, or any combo it knows,
+// and by themselves the blows that otherwise only end a combo.
+const ENTRIES=[...["combo_finisher","uppercut_left","uppercut_right","teleport_fakeout"].map(c=>["teleport_behind",c]),...BLINKS.filter(l=>l[0]!=="teleport_behind"),...[...COMBOS,...SIGNATURES].filter(l=>!l[0].startsWith("teleport_")).map(l=>["teleport_behind",...l])];
+// A barrage goes on for a random while, and long chains always end in the big opening.
+function unfold(s,combo) {
+    const n=BARRAGE[0]+Math.floor(Math.random()*(BARRAGE[1]-BARRAGE[0]+1)), end=combo[combo.length-1], big=/^(combo_finisher|quad_barrage_finish)$/.test(end);
+    const long=combo.filter(c=>statsOf(c)).length>1 || SIGNATURES.some(l=>l[l.length-1]===end);
+    return [...combo.flatMap(c=>c==="quad_barrage_loop"?Array(n).fill(c):[c]),...(!end.startsWith("teleport_") && (big || long && Math.random()<RECOVER)?[SIGNATURES.some(l=>l[l.length-1]===end)?"combo_recover":"melee_recover"]:[])];
+}
+// Close attacks that are no combos, k: weight relative to the average combo.
+function tricks(s,close) {
+    const now=system.currentTick, last=s.combo?.find(c=>!c.startsWith("teleport_"));
+    return [...(now>=s.voidReady?[["gravity_push",close>1?3:1.5],["ender_scream",close>1?3:1.5],["void_explosion",close>2?3:s.phase?2:1]]:[]),
+        ...(now>=s.blockReady && s.boss.isOnGround?[["block_pickup",1.5,"block_crush"]]:[])].filter(o=>o[0]!==last).map(([clip,k,...then])=>({combo:[clip,...then],k}));
+}
+// Teleport in and strike. left: ticks its target stays open after it vanished, if it does.
+function engage(s,left=0,first="teleport_out") {
+    const move=pickBlow(s,ENTRIES.filter(l=>l!==s.combo && l!==s.signature),left,left?[]:tricks(s,rivals(s,WARP.range).length>1?2:1).map(o=>({...o,combo:["teleport_behind",...o.combo]})));
+    if (!landing(s,s.target,move[0])) { s.warpReady=Math.max(s.warpReady,system.currentTick+20); return false; }
+    if (!move[0].startsWith("teleport_behind")) s.blink=move; else if (SIGNATURES.some(l=>l[0]===move[1])) s.signature=move;
+    s.combo=move;
+    commit(s,move);
+    run(s,first,...unfold(s,move));
+    return true;
+}
+// Close combat with whoever is in front of it.
 function attack(s,left=0) {
-    if (!left && system.currentTick>=s.voidReady && Math.random()<(rivals(s,6.5).length>1?VOID.crowd:VOID.near) && cast(s,0)) return;
-    if (!left && Math.random()<GRAB.chance && snatch(s)) return;
-    if (!left && system.currentTick>=s.blockReady && Math.random()<BLOCK.close) { s.blockReady=system.currentTick+rest(s,BLOCK.rest); return run(s,"block_pickup","block_crush"); }
+    if (!left && Math.random()<GRAB.chance && snatch(s)) return void s.moves--;
     const crowd=rivals(s,7).length>=CROWD && Math.random()<SWEEP;
-    const special=!SIGNATURES.includes(s.combo) && (crowd || left>0 || Math.random()<RAGE.special[s.phase]);
-    const combo=pickBlow(s,(!special?COMBOS:crowd?SIGNATURES.filter(c=>c.every(m=>SWEEPS.test(m))):left?[...SIGNATURES,...COMBOS]:SIGNATURES).filter(c=>c!==s.combo && c!==s.signature),left);
-    s.combo=combo; s.jam=0; s.closest=Infinity;
-    if (!special || !SIGNATURES.includes(combo)) return run(s,...combo,...(combo.length>1 && Math.random()<RECOVER?["melee_recover"]:[]));
-    s.signature=combo;
-    const n=BARRAGE[0]+Math.floor(Math.random()*(BARRAGE[1]-BARRAGE[0]+1));
-    // Its longest chains always end in the big opening.
-    const spent=/^(combo_finisher|quad_barrage_finish)$/.test(combo[combo.length-1]) || Math.random()<RECOVER;
-    run(s,...combo.flatMap(c=>c==="quad_barrage_loop"?Array(n).fill(c):[c]),...(spent?["combo_recover"]:[]));
+    const pool=(crowd?SIGNATURES.filter(c=>c.every(m=>SWEEPS.test(m))):[...COMBOS,...SIGNATURES]).filter(c=>c!==s.combo && c!==s.signature);
+    const combo=pickBlow(s,pool,left,left?[]:tricks(s,rivals(s,6.5).length));
+    s.combo=combo;
+    if (SIGNATURES.includes(combo)) s.signature=combo;
+    commit(s,combo);
+    run(s,...(statsOf(combo[0])?unfold(s,combo):combo));
+}
+// Everything it does from afar. at: preferred distance, from/to: distances it works at.
+function offers(s) {
+    const now=system.currentTick, b=s.boss, big=huge(s.target), many=rivals(s,VOID.range).length>1, list=[];
+    const offer=(key,w,at,from,to,clips,toss=null)=>{ if (key!==s.spell) list.push({key,at,from,to,clips,toss,w:w*fresh(s,[key])}); };
+    if (now>=s.voidReady) {
+        offer("ender_blast",2,20,8,VOID.range,["ender_charge_start","ender_charge_loop","ender_charge_loop","ender_blast"]);
+        offer("ender_barrage",many?3:2,20,8,VOID.range,["ender_charge_start","ender_charge_loop","ender_barrage"]);
+        offer("void_beam_start",many?3:2,19,8,VOID.range,["void_beam_start","void_beam_loop","void_beam_loop","void_beam_loop","void_beam_end"]);
+        offer("gravity_pull",2,big?9:12,6.5,big?12:VOID.pull.reach-1,["gravity_pull",choose(["four_arm_slam","spinning_lariat","ground_pummel"])]);
+        offer("void_vortex_start",many?3:1.5,18,9,VOID.range,["void_vortex_start",...Array(VOID.vortex.loops).fill("void_vortex_loop"),"void_vortex_end"]);
+        if (!getDuelPartner(b.id) && !alive(s).length) offer("summon_minions",2,18,8,VOID.range,["summon_minions"]); // never in a duel
+    }
+    if (now>=s.blockReady && b.isOnGround) {
+        offer("block_throw",1.5,20,8,BLOCK.range,["block_pickup","block_hold","volley"]);
+        offer("block_throw_barrage",many?3:2,21,9,BLOCK.range,["block_pickup_quad","block_hold_quad","volley"],"block_throw_barrage");
+        offer("block_throw_all",2,19,8,BLOCK.range,["block_pickup_quad","block_hold_quad","volley"],"block_throw_all");
+    }
+    return list;
+}
+// Choose an attack from afar, teleport to where it works best, and let go. It stays put if it already stands well.
+function fire(s,first=null) {
+    const b=s.boss, e=s.target, list=offers(s);
+    if (!list.length) return false;
+    const move=roll(list), d=hdist(e.location,b.location), clear=!first && d<=move.to && inView(s,e) && Math.abs(e.location.y-b.location.y)<4;
+    let spot=null;
+    if (!clear || d<Math.min(SHOW.from,move.at-1)) {
+        if (first || system.currentTick>=s.warpReady) for (let at=move.at;at>=move.from && !spot;at-=3) spot=landing(s,e,"teleport_in",at);
+        if (!spot && !(clear && d>=move.from)) return false;
+    }
+    s.toss=move.toss; s.spell=move.key;
+    commit(s,[move.key]);
+    if (!spot) run(s,...move.clips);
+    else { run(s,first ?? "teleport_out","teleport_in",...move.clips); s.flee=spot; }
+    return true;
+}
+// Vanish from an attack and answer it the way this round is going.
+function reply(s,e,first) {
+    const before=s.target;
+    s.target=e;
+    if (s.mode==="ranged" && fire(s,first) || engage(s,0,first)) return true;
+    s.target=before;
+    return false;
+}
+function nextRound(s,d) {
+    s.mode=s.rounds++?s.mode==="melee"?"ranged":"melee":d>SHOW.from?"ranged":"melee";
+    const [lo,hi]=SHOW[s.mode];
+    s.moves=lo+Math.floor(Math.random()*(hi-lo+1)); s.until=system.currentTick+SHOW.time; s.opened=false;
+}
+function direct(s,d) {
+    const b=s.boss, a=s.action, now=system.currentTick, dy=s.target.location.y-b.location.y, free=a!=="run_start";
+    if (s.moves<=0 || now>=s.until) nextRound(s,d);
+    if (free && s.mode==="ranged") {
+        // Somebody small within reach and a rival out of it: ammunition.
+        if (d>THROW.from && Math.random()<GRAB.snatch && snatch(s,true)) return void s.moves--;
+        if (fire(s)) return;
+        if (now>=s.warpReady) nextRound(s,d); // no room for it here
+    }
+    if (free && s.mode==="melee" && now>=s.warpReady && (!s.opened || s.jam>25 || Math.abs(dy)>3 || d>REACH.run) && engage(s)) return;
+    // Stuck behind something it cannot step over: jump at it.
+    if (s.jam>45) {
+        s.jam=0; s.closest=Infinity;
+        const f=scale({...diff(s.target.location,b.location),y:0},1/(d||1));
+        if (b.isOnGround && wall(b.dimension,add(b.location,{x:0,y:1.6,z:0}),f,5)<5) { b.setRotation({x:0,y:yaw(f)}); return start(s,"jump"); }
+    }
+    if (d>REACH.run || a==="run_start" || a==="run" && d>REACH.start) return start(s,a==="run_start" || a==="run"?"run":"run_start",a==="run_start" || a==="run"?16:undefined);
+    if (d>REACH.start || Math.abs(dy)>4) return start(s,"combat_walk",12);
+    // Shift around now and then instead of swinging nonstop.
+    if (a==="combat_idle" && Math.random()<SHOW.strafe*(d<3?2:1)) return start(s,d<3?"walk_backward":choose(["strafe_left","strafe_right"]),24);
+    attack(s);
 }
 function calm(s) {
     const a=s.action;
@@ -1476,7 +1539,7 @@ function decide(s,d) {
         if (next==="teleport_slam" && !s.locked) s.target=thickest(s);
         s.locked=false;
         warp(s,next,s.target);
-        return start(s,next);
+        return start(s,next,s.queue.length && QUICK[next] || ticks[next]);
     }
     if (s.queue.length) {
         const step=s.queue.shift(), next=step==="finish"?finisher(s):step==="volley"?volley(s):step, there=s.target && d<=REACH.drop;
@@ -1493,27 +1556,11 @@ function decide(s,d) {
     if (!s.engaged) { s.engaged=true; return start(s,"aggro"); }
     if (s.phase===2 && system.currentTick>=s.followReady && (statsOf(a) && !a.startsWith("teleport_") || SPELL.test(a)) && Math.random()<RAGE.follow) {
         s.followReady=system.currentTick+RAGE.followRest;
-        if (blink(s)) return;
+        if (s.moves>0 && system.currentTick>=s.warpReady && (s.mode==="ranged"?fire(s):engage(s))) return;
     }
     if (punish(s,d)) return;
     if (statsOf(a) || CHANGE.test(a) || /^(grab|block)_/.test(a) || SPELL.test(a) || REACT.test(a)) return start(s,"combat_idle",RAGE.beat[s.phase]);
-    const dy=s.target.location.y-b.location.y;
-    if (d>VOID.from && b.isOnGround && system.currentTick>=s.voidReady && Math.random()<VOID.far && cast(s,d)) return;
-    if (system.currentTick>=s.warpReady && a!=="run_start" && (s.jam>25 || Math.abs(dy)>3 || Math.random()<(d>REACH.run?WARP.far:WARP.near)) && blink(s)) return;
-    // A rival out of reach and somebody small within it: ammunition.
-    if (d>THROW.from && a!=="run_start" && Math.random()<GRAB.snatch && snatch(s,true)) return;
-    if (a!=="run_start" && haul(s,d)) return;
-    // Stuck behind something it cannot step over: jump at it.
-    if (s.jam>45) {
-        s.jam=0; s.closest=Infinity;
-        const f=scale({...diff(s.target.location,b.location),y:0},1/(d||1));
-        if (b.isOnGround && wall(b.dimension,add(b.location,{x:0,y:1.6,z:0}),f,5)<5) { b.setRotation({x:0,y:yaw(f)}); return start(s,"jump"); }
-    }
-    if (d>REACH.run || a==="run_start" || a==="run" && d>REACH.start) return start(s,a==="run_start" || a==="run"?"run":"run_start",a==="run_start" || a==="run"?16:undefined);
-    if (d>REACH.start || Math.abs(dy)>4) return start(s,"combat_walk",12);
-    // Shift around now and then instead of swinging nonstop.
-    if (a==="combat_idle" && Math.random()<(d<3?.35:.18)) return start(s,d<3?"walk_backward":choose(["strafe_left","strafe_right"]),24);
-    attack(s);
+    direct(s,d);
 }
 
 // --- per tick ------------------------------------------------------------------------------
@@ -1538,8 +1585,8 @@ function airborne(s) {
         s.drop=Math.max(s.drop,b.location.y);
         if (s.air>0) {
             if (s.age!==4 || !s.target || dunked(s) || system.currentTick>s.tossed+30 || system.currentTick<s.warpReady || Math.random()>=BRACE.blink) return;
-            s.air=-ticks.teleport_out-2;
-            return run(s,"teleport_out",...choose(BLINKS));
+            if (reply(s,s.target,"teleport_out")) s.air=-ticks.teleport_out-2;
+            return;
         }
         const heavy=s.drop-b.location.y>5;
         start(s,heavy?"land_heavy":"land_light");
@@ -1553,7 +1600,7 @@ function tickBoss(s) {
     if (b.getProperty("infected:dying")) return tickDeath(s);
     if (b.getProperty("infected:reset")) {
         for (const p of ["reset","enraged","critical"]) b.setProperty("infected:"+p,false);
-        Object.assign(s,{target:null,engaged:false,queue:[],demo:null,jam:0,closest:Infinity,poise:0,flee:null,phase:0,level:0});
+        Object.assign(s,{target:null,engaged:false,queue:[],demo:null,jam:0,closest:Infinity,poise:0,flee:null,phase:0,level:0,mode:"melee",rounds:0,moves:0,shown:new Map(),tried:new Map()});
         dismiss(s);
         start(s,"idle");
     }
@@ -1593,6 +1640,7 @@ function tickBoss(s) {
         warp(s,s.action,s.target);
         return;
     }
+    if (!s.demo && t===climax(s.action)) count(s.shown,title(s.action));
     moveBody(s,d);
     swing(s,t);
     carry(s);
@@ -1609,7 +1657,7 @@ export function endermen() { return Array.from(states.values(),s=>s.boss); }
 export function endermanLabel(id) { return (states.get(id)?.action ?? "idle").replace(/_(left|right)$/,"").replace(/^(quad_barrage)_.*/,"$1").replace(/^stun_.*/,"stunned").replace(/^guard_(start|loop|hit)$/,"guarding").replace(/^hurt_.*/,"hurt").replace(/^death$/,"dying").replace(/^awaken$/,"void awakening").replaceAll("_"," "); }
 function adopt(b) {
     const fresh=b.getProperty("infected:emerging");
-    const s={boss:b,phase:phaseOf(b),dead:false,slayer:null,tally:[],odds:new Map(),recent:[],watched:[],minds:new Map(),shots:[],flights:new Map(),evadeReady:0,shotReady:0,strikeReady:0,locked:false,hop:-99,tossed:-999,bruise:null,rank:0,spoke:0,hush:0,murmur:system.currentTick+MURMUR[0],followReady:0,grudge:new Map(),action:"",age:0,duration:1,queue:[],struck:new Set(),target:null,engaged:false,demo:null,jam:0,closest:Infinity,air:0,drop:-Infinity,walked:0,warpReady:0,dodgeReady:0,grabReady:0,blockReady:0,voidReady:0,poise:0,steady:0,felled:-Infinity,level:0,stunReady:0,guardReady:0,flinchReady:0,wetReady:0,spoil:0,flee:null,shove:null,spell:null,well:null,minions:[],burnt:new Map(),blocks:0,look:0,sore:0,braced:false,aim:null,burden:0,grab:null,prey:null,mark:null,visited:new Set()};
+    const s={boss:b,phase:phaseOf(b),dead:false,slayer:null,tally:[],odds:new Map(),recent:[],watched:[],minds:new Map(),shots:[],flights:new Map(),evadeReady:0,shotReady:0,strikeReady:0,locked:false,hop:-99,tossed:-999,bruise:null,rank:0,spoke:0,hush:0,murmur:system.currentTick+MURMUR[0],followReady:0,mode:"melee",rounds:0,moves:0,until:0,opened:false,shown:new Map(),tried:new Map(),toss:null,grudge:new Map(),action:"",age:0,duration:1,queue:[],struck:new Set(),target:null,engaged:false,demo:null,jam:0,closest:Infinity,air:0,drop:-Infinity,walked:0,warpReady:0,dodgeReady:0,grabReady:0,blockReady:0,voidReady:0,poise:0,steady:0,felled:-Infinity,level:0,stunReady:0,guardReady:0,flinchReady:0,wetReady:0,spoil:0,flee:null,shove:null,spell:null,well:null,minions:[],burnt:new Map(),blocks:0,look:0,sore:0,braced:false,aim:null,burden:0,grab:null,prey:null,mark:null,visited:new Set()};
     states.set(b.id,s);
     if (b.getProperty("infected:dying")) { // reloaded during its death scene: the entity timer removes it
         Object.assign(s,{dead:true,action:"death",age:ticks.death});

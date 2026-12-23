@@ -4,7 +4,7 @@ const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const helper=name=>require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,name)).find(f=>fs.existsSync(f)));
 const create=helper("golem_harness.cjs"), strangers=helper("stranger_bosses.cjs");
 const load=(file,names)=>Function(fs.readFileSync(path.join(dir,file),"utf8").replace(/^import .*;/gm,"").replaceAll("export ","")+"\nreturn {"+names+"};")();
-const files=["enderman_clips.js","rival_tells.js","foe_sense.js","enderman.js"], names="states,READ,GUARD,habits,stings,run,start,ticks,worth,pickBlow,COMBOS,SIGNATURES,PICK,SWEEPS,WARP";
+const files=["enderman_clips.js","rival_tells.js","foe_sense.js","enderman.js"], names="states,READ,GUARD,habits,stings,run,start,ticks,worth,pickBlow,COMBOS,SIGNATURES,PICK,SWEEPS,WARP,SHOW,TOY,direct,offers,harm";
 
 // The pose tables match the clip files: same numbers, names and lengths, and blows land when they say.
 { const {TELLS}=load("rival_tells.js","TELLS"), golem=load("golem_clips.js","ticks,POSES,CUES"), archer=load("archer_clips.js","ticks");
@@ -35,7 +35,7 @@ const files=["enderman_clips.js","rival_tells.js","foe_sense.js","enderman.js"],
   assert(kinds.includes("blast:wind") && !kinds.includes("open:still"),[...new Set(kinds)].join()); }
 
 const world=(seed,see=1)=>{ const sim=create(dir,{seed,arena:true,files,names}); sim.api.READ.notice=sim.api.READ.punish=[see,see,see]; return sim; };
-const boss=(sim,at={x:.5,y:0,z:.5})=>{ const b=sim.spawn("infected:mutant_enderman",at,{hp:1200,tall:5.2,radius:.95,families:["mutant_enderman","mob"]}); b.props["infected:emerging"]=false; sim.tick(); return b; };
+const boss=(sim,at={x:.5,y:0,z:.5})=>{ const b=sim.spawn("infected:mutant_enderman",at,{hp:1600,tall:5.2,radius:.95,families:["mutant_enderman","mob"]}); b.props["infected:emerging"]=false; sim.tick(); return b; };
 const calm=(sim,b,target)=>{ const s=sim.api.states.get(b.id); Object.assign(s,{target,engaged:true,voidReady:1e9,grabReady:1e9,blockReady:1e9,warpReady:1e9,dodgeReady:1e9}); sim.api.start(s,"combat_idle",400); return s; };
 const dummy=(sim,at,type="other:beast",hp=600)=>{ const e=sim.spawn(type,at,{hp,tall:3,radius:.8,families:["other"]}); e.still=true; e.rot={x:0,y:180}; return e; };
 
@@ -61,12 +61,21 @@ const golem=(sim,at)=>{ const g=dummy(sim,at,"infected:mutant_iron_golem",1800);
   for (let i=0;i<4;i++) { api.start(s,"kick"); s.tally=[false]; api.start(s,"combat_idle"); } const low=s.odds.get("kick"); assert(low<.35); for (let i=0;i<30;i++) { api.start(s,"cross_slash"); s.tally=[true]; api.start(s,"combat_idle"); } assert(s.odds.get("kick")>low+.2); assert(s.odds.get("cross_slash")>.95);
   e.health.currentValue=8; assert(w(["jab_lower_left","uppercut_right"])<w(["punch_upper_left"])*1.2,"no big combo for a sliver of health"); }
 
+// The director, asked for a round from afar: it leaves, appears far away and lets go of what it has shown least. Asked for a close one: right next to its target.
+for (let seed=1;seed<=6;seed++) for (const mode of ["ranged","melee"]) { const sim=world(seed), {api}=sim, b=boss(sim), e=dummy(sim,{x:.5,y:0,z:mode==="melee"?15:5}), s=calm(sim,b,e); Object.assign(s,{voidReady:0,blockReady:0,warpReady:0,mode,rounds:1,moves:2,until:1e9});
+  for (const o of api.offers(s)) if (o.key!=="ender_barrage") for (let i=0;i<9;i++) s.shown.set(o.key.replace("_start",""),9); const gap=()=>Math.hypot(b.location.x-e.location.x,b.location.z-e.location.z);
+  api.direct(s,gap()); assert.equal(s.action,"teleport_out"); assert.equal(s.moves,1); sim.until(()=>s.action!=="teleport_out",30); if (mode==="ranged") { assert.equal(s.action,"teleport_in"); assert(gap()>10,"far "+gap()); assert.equal(s.queue[s.queue.length-1],"ender_barrage"); sim.until(()=>s.shown.get("ender_barrage"),120); } else { assert(gap()<6,"near "+gap()); sim.until(()=>sim.damage.some(d=>d.target===e),120); } }
+// Mercy: weaker blows for a rival boss it is clearly beating, never for a player or a small mob.
+{ const sim=world(1), {api}=sim, b=boss(sim), hit=(e,share)=>{ e.health.currentValue=e.health.effectiveMax*share; const n=sim.damage.length; api.harm(b,e,10); return sim.damage[n].amount; };
+  const e=dummy(sim,{x:.5,y:0,z:5},"other:beast",400), f=dummy(sim,{x:.5,y:0,z:9},"other:beast",400), z=dummy(sim,{x:3,y:0,z:5},"minecraft:zombie",20), p=dummy(sim,{x:-3,y:0,z:5},"minecraft:player",400); const full=hit(e,.95); assert(Math.abs(hit(f,.5)-full*api.TOY.power)<.01); assert.equal(hit(z,.6),10); assert.equal(hit(p,.5),10); }
+
 // Whole fights against bosses it has never heard of. It learns them, uses it, and is better off than without looking.
 const duel=(kind,seed,see)=>{ const sim=create(dir,{seed,arena:true,files,names}); if (!see) sim.api.READ.notice=sim.api.READ.punish=[0,0,0];
   const b=boss(sim,{x:.5,y:0,z:-6}), S=strangers(sim), e=S[kind]({x:.5,y:0,z:8}); let t=0; while (t++<6000 && !b.fallen && e.valid) { e.mind(b); S.fly(b); sim.tick(); }
-  return {won:!e.valid,left:b.fallen?0:b.health.currentValue/1200,t,taken:sim.damage.filter(d=>d.target===b).reduce((n,d)=>n+d.amount,0),h:sim.api.habits.get(e.typeId)}; };
+  return {won:!e.valid,left:b.fallen?0:b.health.currentValue/1600,t,taken:sim.damage.filter(d=>d.target===b).reduce((n,d)=>n+d.amount,0),h:sim.api.habits.get(e.typeId),kinds:sim.api.states.get(b.id)?.shown.size ?? 0}; };
 const N=+process.env.COUNTS || 8, line=[];
 for (const kind of ["ogre","bull","mage","caster"]) { const [on,off]=[1,0].map(see=>Array.from({length:N},(_,i)=>duel(kind,i+1,see))), avg=(l,k)=>l.reduce((n,o)=>n+o[k],0)/N, rate=l=>avg(l,"taken")/avg(l,"t")*20;
   if (process.env.COUNTS) console.log(kind,"seeing",avg(on,"left").toFixed(2),rate(on).toFixed(1),"blind",avg(off,"left").toFixed(2),rate(off).toFixed(1));
+  if (process.env.SHOW) console.log(kind,"kinds",avg(on,"kinds")); assert(avg(on,"kinds")>=17,kind+" sees few attacks "+avg(on,"kinds"));
   assert(on.filter(o=>o.won).length>=N*.8,kind); if (kind!=="mage") assert(on.some(o=>o.h.hits>=3 && o.h.power>30),"learned "+kind); if (kind==="bull") assert(rate(on)<rate(off),"dodges charges"); line.push(`${kind} ${Math.round(avg(on,"left")*100)}%`); }
 console.log("PASS: Enderman AI: pose tables, charges, leaps, learned windups, projectiles, parries, openings, blow scoring; health left against unknown bosses: "+line.join(", "));

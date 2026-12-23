@@ -254,12 +254,22 @@ scripts/test_enderman_balance.cjs` prints win rates, times and damage per second
 `golem_duel`, `archer`, `archer_duel`, `zombie_boss` (a stand-in), `zombies_12`, `iron_golems_3`, `iron_golems_6`. The target
 is an even fight with the golem and a costly win over the smaller archer.
 
+## Showing everything
+
+A director in `enderman.js` (`SHOW`) alternates two kinds of rounds. A close round teleports in next to the target, with a
+teleport strike or `teleport_behind` straight into a combo, and stays for 4-5 attacks. A round from afar picks an attack from
+`offers()`, teleports to the distance that attack works best at, and makes 2 attacks. Dodges and phase-3 follow-ups continue
+the current round. `s.shown` counts every attack when its first blow lands or its shot leaves; `fresh()` makes seen ones rarer,
+so a fight works through the whole list. `TOY` weakens its blows on a rival boss it is clearly beating, so that short fights
+last longer. `SHOW=1 node scripts/test_enderman_balance.cjs` prints the shares of screen time and the kinds of attack per fight.
+Grabs only work on mobs with at most `GRAB.maxHp` health, summoning is off in duels.
+
 ## AI
 
 `foe_sense.js` reads any opponent of any add-on from outside: charges, leaps, a turned back, standing still, projectiles on
 their way, and the reach, power, rhythm, windup and recovery of its blows, learned per entity type from the hits it lands.
 `rival_tells.js` adds what the poses of our own bosses mean; a new boss of ours only needs a table there.
-`enderman.js` turns the resulting signs into `evade()` (blink, sidestep, parry) and `punish()` (blink in, heavy blows, spells);
+`enderman.js` turns the resulting signs into `evade()` (blink, sidestep, parry) and `punish()` (blink in, heavy blows);
 chances and reaction times are in `READ`. `pickBlow()` weighs damage against time, crowd, the opening and how often each
 clip has landed lately (`PICK`). `BLIND=1` in front of the balance sweep switches the reading off for comparison.
 `scripts/stranger_bosses.cjs` holds stand-ins for bosses of other add-ons, used by `scripts/test_enderman_ai.cjs`.

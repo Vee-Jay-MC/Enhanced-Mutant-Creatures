@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
 const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
-const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,GRAB,THROW,GRIPS,PALM,BLOCK,TOSSES,LOOKS,rocks,holes,haul,thrown,snatch,clutch,endermen,endermanLabel,VOID,CASTS,bolts,cast,POISE,WEAK,GUARD,WATER,BEATS,RAGE";
+const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,GRAB,THROW,GRIPS,PALM,BLOCK,TOSSES,LOOKS,rocks,holes,thrown,snatch,clutch,endermen,endermanLabel,VOID,CASTS,bolts,POISE,WEAK,GUARD,WATER,BEATS,RAGE";
 // The million-health dummies would all count as giants (see test_enderman_balance.cjs), and choreography is tested without
 // reactions to openings and attacks (see test_enderman_ai.cjs).
 const world=seed=>{ const sim=create(dir,{seed,files:["enderman_clips.js","rival_tells.js","foe_sense.js","enderman.js"],names:"GIANT,READ,RAGE,"+names.replace(/,?\bRAGE\b/,"")}); sim.api.GIANT.bonus=0; sim.api.READ.notice=sim.api.READ.punish=[0,0,0]; return sim; };
@@ -241,7 +241,7 @@ const idle=(sim,s)=>{ sim.api.start(s,"combat_idle",40); }, note=s=>{ grabbed.ad
     if (/^(hurt|stagger|knockback|stun|spell_break|guard_break)/.test(s.action)) open++; if (s.action!==was) { was=s.action; used[was]=(used[was]??0)+1; } });
   share.push(open/3000); assert(open<1000,"helpless "+open); assert(sim.damage.length>30,"hits "+sim.damage.length); }
   if (process.env.COUNTS) console.log(Object.fromEntries(Object.entries(used).filter(([k])=>/^(hurt|stagger|knock|stun|guard|spell|water)/.test(k))),share.map(x=>x.toFixed(2)).join(" "));
-  for (const c of ["stagger_light","stagger_heavy","stun_start","guard_start","guard_counter","spell_break","hurt_front"]) assert(used[c]>=2,c+" "+used[c]); }
+  for (const c of ["stagger_light","stagger_heavy","stun_start","guard_start","guard_counter","hurt_front"]) assert(used[c]>=2,c+" "+used[c]); } // it casts out of this dummy's reach: broken spells are counted in test_enderman_balance.cjs
 // An interrupted escape is forgotten.
 { const sim=world(1), b=boss(sim), s=ready(sim,b,mob(sim,.5,12,1e6,true)); sim.api.run(s,"water_hurt"); s.flee={x:90,y:0,z:90}; sim.api.start(s,"fall"); assert.equal(s.flee,null); }
 // Explosions throw it back, but not over a ledge.
