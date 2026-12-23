@@ -241,6 +241,19 @@ These times live in `BEATS` in the exporter. Check with `python scripts/check_me
 These times live in `BEATS` in the exporter, which also writes the death timer into the server entity and one texture
 per phase (`skins()`: burning crystals, then void light in the armor). Check with `python scripts/check_melee.py phase`.
 
+## Sounds and balance
+
+`python scripts/render_enderman_audio.py` synthesizes every `infected.mutant.ender_*` sound (`BANK` lists length, variations
+and level) and leaves the other bosses' samples alone; `--preview FILE.wav` also writes one of each into a single clip.
+Samples are authored at their final pitch. A playing sound cannot be stopped, so `ender_beam` and `ender_vortex` are one
+clip loop long and are retriggered per loop. In `enderman.js` the voice goes through `voice()`, which lets only a stronger
+cry cut into a weaker one; everything else uses `cry()` or `noise()`. The build fails on missing and on unused sounds.
+
+`scripts/test_enderman_balance.cjs` lets the real boss scripts fight each other. `COUNTS=100 ONLY=golem,archer node
+scripts/test_enderman_balance.cjs` prints win rates, times and damage per second over 100 seeds. Fights: `golem`,
+`golem_duel`, `archer`, `archer_duel`, `zombie_boss` (a stand-in), `zombies_12`, `iron_golems_3`, `iron_golems_6`. The target
+is an even fight with the golem and a costly win over the smaller archer.
+
 ## Minecraft export
 
 From the repository root, after changing the model or clips:

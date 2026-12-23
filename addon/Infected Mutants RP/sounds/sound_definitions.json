@@ -213,6 +213,207 @@
       "sounds": [
         "sounds/mutant/golem_shutdown_1"
       ]
+    },
+    "infected.mutant.ender_scream": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_scream_1",
+        "sounds/mutant/ender_scream_2",
+        "sounds/mutant/ender_scream_3"
+      ]
+    },
+    "infected.mutant.ender_roar": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_roar_1",
+        "sounds/mutant/ender_roar_2"
+      ]
+    },
+    "infected.mutant.ender_growl": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_growl_1",
+        "sounds/mutant/ender_growl_2",
+        "sounds/mutant/ender_growl_3"
+      ]
+    },
+    "infected.mutant.ender_idle": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_idle_1",
+        "sounds/mutant/ender_idle_2",
+        "sounds/mutant/ender_idle_3",
+        "sounds/mutant/ender_idle_4"
+      ]
+    },
+    "infected.mutant.ender_effort": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_effort_1",
+        "sounds/mutant/ender_effort_2",
+        "sounds/mutant/ender_effort_3",
+        "sounds/mutant/ender_effort_4"
+      ]
+    },
+    "infected.mutant.ender_hurt": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_hurt_1",
+        "sounds/mutant/ender_hurt_2",
+        "sounds/mutant/ender_hurt_3",
+        "sounds/mutant/ender_hurt_4"
+      ]
+    },
+    "infected.mutant.ender_pain": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_pain_1",
+        "sounds/mutant/ender_pain_2",
+        "sounds/mutant/ender_pain_3"
+      ]
+    },
+    "infected.mutant.ender_death": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_death_1"
+      ]
+    },
+    "infected.mutant.ender_step": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_step_1",
+        "sounds/mutant/ender_step_2",
+        "sounds/mutant/ender_step_3",
+        "sounds/mutant/ender_step_4"
+      ]
+    },
+    "infected.mutant.ender_swing": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_swing_1",
+        "sounds/mutant/ender_swing_2",
+        "sounds/mutant/ender_swing_3",
+        "sounds/mutant/ender_swing_4"
+      ]
+    },
+    "infected.mutant.ender_hit": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_hit_1",
+        "sounds/mutant/ender_hit_2",
+        "sounds/mutant/ender_hit_3",
+        "sounds/mutant/ender_hit_4"
+      ]
+    },
+    "infected.mutant.ender_slam": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_slam_1",
+        "sounds/mutant/ender_slam_2",
+        "sounds/mutant/ender_slam_3"
+      ]
+    },
+    "infected.mutant.ender_warp_out": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_warp_out_1",
+        "sounds/mutant/ender_warp_out_2"
+      ]
+    },
+    "infected.mutant.ender_warp_in": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_warp_in_1",
+        "sounds/mutant/ender_warp_in_2"
+      ]
+    },
+    "infected.mutant.ender_charge": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_charge_1"
+      ]
+    },
+    "infected.mutant.ender_blast": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_blast_1",
+        "sounds/mutant/ender_blast_2"
+      ]
+    },
+    "infected.mutant.ender_bolt": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_bolt_1",
+        "sounds/mutant/ender_bolt_2",
+        "sounds/mutant/ender_bolt_3"
+      ]
+    },
+    "infected.mutant.ender_burst": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_burst_1",
+        "sounds/mutant/ender_burst_2",
+        "sounds/mutant/ender_burst_3"
+      ]
+    },
+    "infected.mutant.ender_beam_start": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_beam_start_1"
+      ]
+    },
+    "infected.mutant.ender_beam": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_beam_1"
+      ]
+    },
+    "infected.mutant.ender_pull": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_pull_1"
+      ]
+    },
+    "infected.mutant.ender_push": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_push_1",
+        "sounds/mutant/ender_push_2"
+      ]
+    },
+    "infected.mutant.ender_vortex": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_vortex_1"
+      ]
+    },
+    "infected.mutant.ender_nova": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_nova_1"
+      ]
+    },
+    "infected.mutant.ender_guard": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_guard_1",
+        "sounds/mutant/ender_guard_2",
+        "sounds/mutant/ender_guard_3"
+      ]
+    },
+    "infected.mutant.ender_shatter": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_shatter_1",
+        "sounds/mutant/ender_shatter_2"
+      ]
+    },
+    "infected.mutant.ender_sizzle": {
+      "category": "hostile",
+      "sounds": [
+        "sounds/mutant/ender_sizzle_1",
+        "sounds/mutant/ender_sizzle_2"
+      ]
     }
   }
 }

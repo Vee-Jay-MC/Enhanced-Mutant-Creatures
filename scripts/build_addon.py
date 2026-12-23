@@ -337,8 +337,15 @@ def validate_enderman():
     assert abs(server["component_groups"]["infected:dying"]["minecraft:timer"]["time"] - clips[X.PREFIX + "death"]["animation_length"] - .1) < .01
     script = (BP_DIR / "scripts/enderman.js").read_text(encoding="utf-8")
     bank = read_json(RP_DIR / "sounds/sound_definitions.json")["sound_definitions"]
-    for event in set(re.findall(r'cry\(s,"(\w+)"', script)):
-        assert bank["infected.mutant." + event]["sounds"], event
+    calls = re.findall(r'(?:cry\(s|voice\(s|noise\([\w.]+),("[\w.]+")?', script)
+    assert calls.count("") == 4, "Enderman sound names must be literals"  # the 4 are the helpers themselves
+    sounds = {c.strip('"') for c in calls} - {""}
+    assert sounds & {n for n in sounds if "." in n} <= {"dig.stone"}, sounds
+    assert all(bank["infected.mutant." + n]["sounds"] for n in sounds if "." not in n)
+    unused = {n.removeprefix("infected.mutant.") for n in bank if n.startswith("infected.mutant.ender_")} - sounds
+    assert not unused, f"Unused Enderman sounds: {unused}"
+    health = server["components"]["minecraft:health"]
+    assert health["value"] == health["max"] == int(re.search(r"\[ENDERMAN\]: (\d+)", (BP_DIR / "scripts/battle_tools.js").read_text(encoding="utf-8")).group(1))
     particles = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
     assert set(re.findall(r'"(infected:(?:slam|ender)_\w+)"', script)) - {"infected:ender_minion"} <= particles
     assert "minecraft:timer" in read_json(BP_DIR / "entities/ender_minion.json")["minecraft:entity"]["components"]

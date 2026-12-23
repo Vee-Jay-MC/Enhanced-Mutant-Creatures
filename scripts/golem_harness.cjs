@@ -2,7 +2,9 @@
 const fs=require("node:fs"), path=require("node:path");
 const add=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
 const GOLEM_API="states,shots,waves,held,pools,start,run,decide,stun,MOVES,MELEE,SAW,GRAB,OVERLOAD,CRUSHER,BARRAGE,GUN,WEAK,PHASE,ticks,POSES,LOOPS,LAYERS,CUES,CONFLICTS,POINTS,DEATH,aimAngles,gunMuzzle,golemLabel,golems,bodyPoint,options,layer,launches,ON,RATES,launch,acquire,POISE,COMBO,STANDOFF,retreatSpot,muzzleAt";
-module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],names=GOLEM_API}={}) {
+// scripts: load several boss scripts side by side, each in its own scope (sim.apis), instead of `files`.
+// arena: bosses hurt each other for real: hurt cooldown, resistance, hurt events, fatal hits (sim.fallen).
+module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],names=GOLEM_API,scripts=[{files,names}],arena=false}={}) {
     const sim={solid:()=>false,lava:()=>false,entities:[],sounds:[],particles:[],damage:[],warnings:[],loaded:()=>true};
     let n=seed; // deterministic fights
     sim.random=()=>{ n=(n*1664525+1013904223)%4294967296; return n/4294967296; };
@@ -35,6 +37,14 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
             return sim.entities.filter(e=>e.valid && (!q.type || e.typeId===q.type) && !(q.excludeFamilies ?? []).some(f=>e.families.includes(f)) &&
                 (!q.location || Math.hypot(e.location.x-q.location.x,e.location.y-q.location.y,e.location.z-q.location.z)<=q.maxDistance));
         },
+        createExplosion(at,power,{source}={}) { // vanilla damage falloff
+            for (const e of dim.getEntities({location:at,maxDistance:power*2})) {
+                const k=1-Math.hypot(e.location.x-at.x,e.location.y-at.y,e.location.z-at.z)/(power*2);
+                if (e.families.includes("inanimate") || e===source || k<=0) continue;
+                e.applyDamage((k*k+k)*3.5*power*2+1,{damagingEntity:source,cause:"entityExplosion"});
+            }
+            return true;
+        },
         playSound:name=>sim.sounds.push(name), spawnParticle:(name,at)=>sim.particles.push({name,at}),
         spawnEntity(typeId,at) { return sim.spawn(typeId,at,typeId.endsWith("_minion")?{families:["mutant_enderman","monster","mob"],hp:30,still:true}:{families:["inanimate"],hp:0,still:true}); }
     };
@@ -50,25 +60,38 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
             applyKnockback(v,lift){ this.vel={x:v.x,y:lift,z:v.z}; }, getGameMode:()=>e.mode, mode,
             teleport(p){ for (const k of "xyz") if (!Number.isFinite(p[k])) throw new Error("bad teleport"); this.location={...p}; this.vel={x:0,y:0,z:0}; },
             tryTeleport(p){ if (this.still || filled(p) || filled({...p,y:p.y+1}) ) return false; this.location={...p}; return true; },
-            addEffect(id){ this.effects.push(id); }, removeEffect(){}, triggerEvent(){}, remove(){ this.valid=false; },
-            applyDamage(amount,options){ sim.damage.push({tick:sim.system.currentTick,target:e,amount,options}); health.currentValue-=amount; if (health.currentValue<=0 && !e.immortal) e.valid=false; }};
+            addEffect(id,ticks,{amplifier=0}={}){ this.effects.push(id); if (id==="resistance") this.armor={until:sim.system.currentTick+ticks,part:Math.max(0,1-.2*(amplifier+1))}; }, removeEffect(id){ if (id==="resistance") this.armor=null; }, triggerEvent(){}, remove(){ this.valid=false; },
+            applyDamage(amount,options){ if (arena) return wound(e,amount,options); sim.damage.push({tick:sim.system.currentTick,target:e,amount,options}); health.currentValue-=amount; if (health.currentValue<=0 && !e.immortal) e.valid=false; }};
         sim.entities.push(e);
         return e;
     };
-    let loop, hurt, die, script;
-    sim.system={currentTick:100,runInterval:f=>loop=f,afterEvents:{scriptEventReceive:{subscribe:f=>script=f}}};
+    const loops=[], hurts=[], dies=[], calls=[], wounds=[], each=(list,...a)=>list.forEach(f=>f(...a)), loop=()=>each(loops);
+    // Within ten ticks of a hit only the part of a heavier one that exceeds it counts.
+    function wound(e,amount,options) {
+        const now=sim.system.currentTick, from=options?.damagingEntity, armor=e.armor && now<=e.armor.until?e.armor.part:1;
+        if (e.fallen || !e.valid || from && from!==e && e.typeId.startsWith("infected:") && from.families.includes(e.families[0])) return;
+        const fresh=now>=(e.sore?.until ?? 0), part=fresh?amount:amount-e.sore.amount;
+        if (part<=0) return;
+        e.sore={until:fresh?now+10:e.sore.until,amount};
+        const dealt=part*armor;
+        sim.damage.push({tick:now,target:e,amount:dealt,options});
+        if (e.health.currentValue-dealt<=0 && !e.immortal) { e.fallen=true; (sim.fallen??=[]).push(e); if (e.typeId.startsWith("infected:mutant")) e.props["infected:dying"]=true; else e.valid=false; return; }
+        e.health.currentValue-=dealt;
+        wounds.push({hurtEntity:e,damage:dealt,damageSource:{damagingEntity:from,cause:options?.cause ?? "entityAttack"}});
+    }
+    sim.system={currentTick:100,runInterval:f=>loops.push(f),afterEvents:{scriptEventReceive:{subscribe:f=>calls.push(f)}}};
     sim.held=new Map(); sim.arena={griefingEnabled:true,damageMultiplier:1,hpMultiplier:1};
     sim.duelDeaths=[]; sim.duels=new Map(); sim.scaled=[];
-    const world={afterEvents:{entityHurt:{subscribe:f=>hurt=f},entityDie:{subscribe:f=>die=f}},sendMessage(){},getDimension:id=>id==="overworld"?dim:{getEntities:()=>[]}};
-    const source=files.map(f=>fs.readFileSync(path.join(dir,f),"utf8")).join("\n");
+    const world={afterEvents:{entityHurt:{subscribe:f=>hurts.push(f)},entityDie:{subscribe:f=>dies.push(f)}},sendMessage(){},getDimension:id=>id==="overworld"?dim:{getEntities:()=>[]}};
     const math=Object.create(Math,{random:{value:()=>sim.random()}});
     for (const k of Object.getOwnPropertyNames(Math)) if (k!=="random") Object.defineProperty(math,k,{value:Math[k]});
-    sim.api=Function("world","system","GameMode","EntityDamageCause","arenaState","applyBossScaling","getDuelPartner","handleDuelDeath","held","Math","console",
-        source.replace(/^import .*;/gm,"").replaceAll("export ","")+
+    sim.apis=scripts.map(({files,names})=>Function("world","system","GameMode","EntityDamageCause","arenaState","applyBossScaling","getDuelPartner","handleDuelDeath","held","Math","console",
+        files.map(f=>fs.readFileSync(path.join(dir,f),"utf8")).join("\n").replace(/^import .*;/gm,"").replaceAll("export ","")+
         "\nreturn {"+names+"};"
     )(world,sim.system,{creative:"creative",spectator:"spectator"},{entityAttack:"entityAttack",entityExplosion:"entityExplosion"},sim.arena,
         b=>sim.scaled.push(b.id),id=>sim.duels.get(id) ?? null,b=>sim.duelDeaths.push(b.id),sim.held,
-        math,{warn:m=>sim.warnings.push(m)});
+        math,{warn:m=>sim.warnings.push(m)}));
+    sim.api=sim.apis[0];
     sim.golem=(at={x:.5,y:0,z:.5})=>{
         const b=sim.spawn("infected:mutant_iron_golem",at,{hp:1800,tall:4.9,radius:1.2,families:["mutant_iron_golem","mob"]});
         Object.assign(b.props,{"infected:emerging":true,"infected:dying":false,"infected:enraged":false,"infected:critical":false,"infected:reset":false});
@@ -82,9 +105,10 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
         Object.assign(s,{target,engaged:true});
         return s;
     };
-    sim.tick=(each)=>{
+    sim.tick=(after)=>{
         sim.system.currentTick++;
         loop();
+        for (const w of wounds.splice(0)) if (w.hurtEntity.valid) each(hurts,w);
         for (const e of sim.entities) {
             if (!e.valid || e.still) continue;
             const v=e.vel, p=e.location;
@@ -95,13 +119,13 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
             p.y=y;
             v.y=e.isOnGround?0:(v.y-.08)*.98; v.x*=e.isOnGround?.546:.91; v.z*=e.isOnGround?.546:.91;
         }
-        each?.();
+        after?.();
         if (sim.warnings.length) throw new Error(sim.warnings[0]);
     };
     sim.steps=(k,each)=>{ for (let i=0;i<k;i++) sim.tick(each); };
     sim.until=(test,max=400)=>{ for (let i=0;i<max;i++) { if (test()) return i; sim.tick(); } throw new Error("timed out: "+test); };
-    sim.hurt=(b,amount,from,cause="entityAttack")=>{ b.health.currentValue-=amount; hurt({hurtEntity:b,damage:amount,damageSource:{damagingEntity:from,cause}}); };
-    sim.die=b=>die({deadEntity:b});
-    sim.script=(id,message="")=>script({id,message});
+    sim.hurt=(b,amount,from,cause="entityAttack")=>{ b.health.currentValue-=amount; each(hurts,{hurtEntity:b,damage:amount,damageSource:{damagingEntity:from,cause}}); };
+    sim.die=b=>each(dies,{deadEntity:b});
+    sim.script=(id,message="")=>each(calls,{id,message});
     return sim;
 };

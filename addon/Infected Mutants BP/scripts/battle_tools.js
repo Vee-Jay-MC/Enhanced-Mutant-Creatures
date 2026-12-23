@@ -8,7 +8,7 @@ const BOSS_ID = "infected:mutant_zombie";
 const ARCHER = "infected:mutant_skeleton_archer";
 const GOLEM = "infected:mutant_iron_golem";
 const ENDERMAN = "infected:mutant_enderman";
-const BASE_HP = { [BOSS_ID]: 640, [ARCHER]: 480, [GOLEM]: 1800, [ENDERMAN]: 1000 };
+const BASE_HP = { [BOSS_ID]: 640, [ARCHER]: 480, [GOLEM]: 1800, [ENDERMAN]: 1200 };
 const BOSS_NAMES = { [BOSS_ID]: "Mutant Zombie", [ARCHER]: "Mutant Skeleton", [GOLEM]: "Mutant Iron Golem", [ENDERMAN]: "Mutant Enderman" };
 const DIMENSIONS = ["overworld", "nether", "the_end"];
 

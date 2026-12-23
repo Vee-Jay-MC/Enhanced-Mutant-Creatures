@@ -40,7 +40,8 @@ const SWEEPS=/^(spinning_lariat|four_arm_slam|ground_pummel|cross_slash|crusher_
 export const BLINKS=[["teleport_strike"],["teleport_uppercut"],["teleport_slam"],["teleport_chain","teleport_recover"],
     ["teleport_behind","cross_slash"],["teleport_behind","backhand_left","backhand_right"]];
 // Ticks between teleports, chance per decision from afar and up close, chance to dodge a hit and its cooldown.
-export const WARP={ rest:80, far:.5, near:.12, dodge:.3, dodgeRest:140, range:28 };
+// range: how far it hops between enemies. counter: how far away a shooter can be for it to blink over and strike back.
+export const WARP={ rest:80, far:.5, near:.12, dodge:.3, dodgeRest:140, range:28, counter:46 };
 // Blocks from the target that each clip appears at.
 const ARRIVE={ teleport_strike:3.6, teleport_uppercut:3, teleport_slam:3, teleport_chain:3.4, teleport_behind:4, teleport_in:8 };
 // Grabs. maxHp: anything tougher is too big to hold. range: how close prey must be. A held victim is only worn down
@@ -61,24 +62,30 @@ export const VOID={ rest:170, far:.5, near:.15, crowd:.4, from:6.5, range:26,
     vortex:{ radius:8, step:.34, power:3, every:10, collapse:28, core:5, loops:3 },
     scream:{ power:9, radius:11, slow:50 }, nova:{ power:46, radius:9, travel:12, lift:.75 },
     minions:{ each:3, most:4 }, boss:.4 };                               // boss: how strongly pulls move rival bosses
-// Damage reactions. Damage fills poise, which drains by decay per tick; weak hits (below small) count half, so a pack of
+// Damage reactions. Damage fills poise, which drains by decay per tick; weak hits (below small) count less, so a pack of
 // zombies cannot keep it staggered. rest: ticks before it can be staggered again. Filling it again within relapse ticks
 // escalates: light stagger, heavy stagger, stun. One huge blow (heavy) skips the first step. spell/nova: damage that breaks a spell while it is being prepared.
-export const POISE={ decay:.5, small:6, light:55, heavy:110, rest:140, flinch:8, flinchRest:60, blast:10, spell:60, nova:80, relapse:450, stunRest:700, loops:2 };
+export const POISE={ decay:.2, small:6, light:55, heavy:110, rest:140, flinch:8, flinchRest:60, blast:10, spell:60, nova:80, relapse:900, stunRest:900, loops:2 };
 // Extra damage taken while it is open.
 export const WEAK={ stun_start:1.5, stun_loop:1.5, guard_break:1.35, stagger_heavy:1.25, spell_break:1.25 };
 // from: poise at which it may raise its arms. shatter: damage (after the guard's own reduction) that breaks through.
 export const GUARD={ chance:.35, from:22, rest:280, rounds:[2,4], shatter:45, power:22, reach:6.5, travel:9, angle:75 };
+// Blows of other bosses shove it back but rarely lift it: cap is the upward speed it lets through. A blow of at least
+// toss sends it flying for real, at most every rest ticks, and with chance blink it teleports out of the fall to strike back.
+export const BRACE={ cap:.12, toss:.55, rest:420, blink:.6 };
+// It hits rival bosses harder the bigger they are: up to 1+bonus times against anything with "to" health or more.
+export const GIANT={ from:500, to:1800, bonus:1.1 };
 export const WATER={ power:5, spare:100, rest:100 };  // damage per second, never below spare health
 // Phases: health fractions at which it transforms, then per phase: damage, cooldown factor, ticks between attacks, chance
 // of a signature move and resistance to staggers. follow: chance in the last phase to blink straight into another attack.
-export const RAGE={ at:[.6,.3], damage:[1,1.15,1.3], rest:[1,.75,.5], beat:[8,5,3], special:[.35,.5,.6], tough:[1,1.1,1.25], follow:.4, followRest:80,
+export const RAGE={ at:[.6,.3], damage:[1,1.2,1.4], rest:[.9,.7,.5], beat:[5,4,3], special:[.35,.5,.6], tough:[1,1.1,1.25], follow:.4, followRest:80,
     roar:{ power:16, radius:9, travel:9, lift:.5 }, awaken:{ power:30, radius:11, travel:11, lift:.7 } };
 const rest=(s,n)=>Math.round(n*RAGE.rest[s.phase]);
 // Between combo hits the victim is only knocked as far as the next lunge covers.
 const LINK={ travel:2.5, lift:.22 };
 const FLURRY={ creep:.14, turn:4 }; // blocks and degrees per tick while blows are already landing
 const RECOVER=.45;   // chance that a combo ends in the long opening for the player
+const SIGHT={ see:48, chase:64, lose:72 }; // blocks: notice anyone, follow whoever hurt it, give up
 const FOE={ player:60, fauna:120, grudge:-12, keep:-5, memory:200 };
 
 // --- pose sets -----------------------------------------------------------------------------
@@ -117,8 +124,19 @@ function bodyPoint(b,[r,u,fw]) {
     return {x:b.location.x+(f.x*fw-f.z*r)/16,y:b.location.y+u/16,z:b.location.z+(f.z*fw+f.x*r)/16};
 }
 const centre=e=>add(e.location,scale(diff(e.getHeadLocation(),e.location),.6));
-function cry(s,name,pitch=1,volume=1) {
-    try { s.boss.dimension.playSound(name.includes(".")?name:"infected.mutant."+name,s.boss.location,{pitch:pitch*(.95+Math.random()*.1),volume}); } catch {}
+// Sounds come from the bank in sounds/sound_definitions.json (see scripts/render_enderman_audio.py); a name with a dot is vanilla.
+function noise(dim,name,at,pitch=1,volume=1) {
+    try { dim.playSound(name.includes(".")?name:"infected.mutant."+name,at,{pitch:pitch*(.95+Math.random()*.1),volume}); } catch {}
+}
+const cry=(s,name,pitch,volume)=>noise(s.boss.dimension,name,s.boss.location,pitch,volume);
+// It has one throat: rank and ticks of each voice. A weaker voice never cuts into a stronger one.
+const VOICES={ ender_idle:[0,34], ender_growl:[1,26], ender_effort:[2,10], ender_hurt:[3,12], ender_pain:[4,22], ender_scream:[5,26], ender_roar:[6,50], ender_death:[7,72] };
+const MURMUR=[160,200]; // ticks of silence before it murmurs: least, extra; halved in a fight
+function voice(s,name,pitch,volume) {
+    const [rank,length]=VOICES[name], now=system.currentTick;
+    if (now<s.hush && (rank<s.rank || rank===s.rank && now<s.spoke+8)) return;
+    Object.assign(s,{rank,spoke:now,hush:now+length,murmur:now+Math.floor((MURMUR[0]+Math.random()*MURMUR[1])*(s.engaged?.5:1))});
+    cry(s,name,pitch,volume);
 }
 function fx(dim,name,at) { try { dim.spawnParticle(name,at); } catch {} }
 function shake(s,power,time) {
@@ -173,13 +191,14 @@ function appeal(s,e,duel) {
 function acquire(s) {
     const b=s.boss, duel=getDuelPartner(b.id);
     let best=null, low=Infinity;
-    for (const e of near(b,48)) {
+    for (const e of near(b,SIGHT.chase)) {
+        if (hdist(e.location,b.location)>SIGHT.see && e.id!==duel && !angry(s,e)) continue;
         const score=appeal(s,e,duel);
         if (score<low && accessible(b.dimension,e.location)) { low=score; best=e; }
     }
     return best;
 }
-const lost=s=>!hostile(s.target,s.boss) || s.target.dimension.id!==s.boss.dimension.id || hdist(s.target.location,s.boss.location)>60 ||
+const lost=s=>!hostile(s.target,s.boss) || s.target.dimension.id!==s.boss.dimension.id || hdist(s.target.location,s.boss.location)>SIGHT.lose ||
     !accessible(s.boss.dimension,s.target.location);
 
 // --- damage --------------------------------------------------------------------------------
@@ -227,11 +246,15 @@ function updateLaunches() {
 // Bedrock drops weaker hits for ~10 ticks after damage, so barrage jabs are pooled per victim
 // across that window. Every other blow lands at once and takes the pool along.
 const WINDOW=10;
+function might(e) {
+    const max=(e.getComponent("minecraft:health")?.effectiveMax ?? 0)/Math.max(1,arenaState.hpMultiplier);
+    return e.typeId==="minecraft:player"?1:1+GIANT.bonus*clamp((max-GIANT.from)/(GIANT.to-GIANT.from),0,1);
+}
 function harm(b,e,power,light) {
     const pool=pools.get(e.id);
     if (pool && light) { pool.amount+=power; return; }
     pools.set(e.id,{b,e,amount:0,due:system.currentTick+WINDOW});
-    e.applyDamage((power+(pool?.amount ?? 0))*arenaState.damageMultiplier*RAGE.damage[states.get(b.id)?.phase ?? 0],{damagingEntity:b,cause:EntityDamageCause.entityAttack});
+    e.applyDamage((power+(pool?.amount ?? 0))*arenaState.damageMultiplier*RAGE.damage[states.get(b.id)?.phase ?? 0]*might(e),{damagingEntity:b,cause:EntityDamageCause.entityAttack});
 }
 function flushPools() {
     for (const [id,{b,e,amount,due}] of pools) {
@@ -261,16 +284,16 @@ function strike(s,points,[power,radius,travel,lift]) {
         const out={...diff(e.location,b.location),y:0}, n=length(out);
         launch(e,s.action==="spinning_lariat" && n>.1?scale(out,1/n):f,travel,lift);
         fx(b.dimension,"infected:slam_fist_impact",centre(e));
-        cry(s,"stomp",1.25,1.2);
+        cry(s,"ender_hit",1,1.3);
     }
 }
 function swing(s,t) {
     const stats=statsOf(s.action);
     if (!stats) return;
     const blows=BLOWS[s.action], quake=QUAKES[s.action];
-    if (t===CRIES[s.action]) cry(s,"mob.endermen.scream",.55,2);
-    if (t===blows[0]-10) cry(s,"effort",.75,1.2);
-    if (blows.some(n=>t===Math.max(1,n-3))) cry(s,"sweep",.7,1.6);
+    if (t===CRIES[s.action]) voice(s,"ender_scream",1.05,2);
+    if (t===blows[0]-10) voice(s,"ender_effort",1,1.4);
+    if (blows.some(n=>t===Math.max(1,n-3))) cry(s,"ender_swing",1,1.5);
     const row=CONTACTS[s.action].find(r=>r[0]===t);
     if (!row) return;
     const fresh=blows.includes(t), blow=blows.filter(n=>n<=t).length-1;
@@ -279,9 +302,9 @@ function swing(s,t) {
     if (!fresh) return;
     if (quake && !(s.action==="teleport_chain" && blow<2)) {
         for (const p of row.slice(1)) fx(s.boss.dimension,"infected:slam_dirt_impact",{...bodyPoint(s.boss,p),y:s.boss.location.y+.1});
-        cry(s,"landing",.75,2);
+        cry(s,"ender_slam",1,2);
         shake(s,quake,.35);
-    } else if (s.action==="crusher_clap") { cry(s,"landing",1.2,1.8); shake(s,.35,.3); }
+    } else if (s.action==="crusher_clap") { cry(s,"ender_guard",.7,2); cry(s,"ender_hit",.8,1.8); shake(s,.35,.3); }
     else if (s.struck.size) shake(s,s.action==="combo_finisher"?.5:.18,.2);
 }
 
@@ -314,6 +337,7 @@ function walkOn(s,dir,speed) {
         return drive(b,0,0);
     }
     const step=wall(b.dimension,add(b.location,{x:0,y:.5,z:0}),s.way,1.9)<1.9 && groundAt(b.dimension,add(b.location,scale(s.way,1.8)))===1;
+    if (step) s.hop=system.currentTick;
     drive(b,s.way.x*speed,s.way.z*speed,step?.42:0);
 }
 function footfalls(s,stride) {
@@ -322,7 +346,7 @@ function footfalls(s,stride) {
     s.walked+=Math.min(1.5,hdist(at,last));
     if (s.walked<stride/2) return;
     s.walked=0;
-    cry(s,"step",.75,1.1);
+    cry(s,"ender_step",1,1.1);
     fx(s.boss.dimension,"infected:slam_dirt_crumble",at);
 }
 const smooth=u=>u*u*(3-2*u);
@@ -426,9 +450,8 @@ function warp(s,clip,e) {
     const b=s.boss, dim=b.dimension, from={...b.location}, spot=s.flee ?? (e && landing(s,e,clip));
     s.flee=null;
     fx(dim,"infected:ender_warp",from);
-    cry(s,"mob.endermen.portal",.6,2);
     s.warpReady=system.currentTick+rest(s,WARP.rest);
-    if (!spot) return;
+    if (!spot) return cry(s,"ender_warp_in",1,1.8);
     const path=diff(spot,from), n=Math.min(8,Math.floor(length(path)/2.5));
     for (let i=1;i<=n;i++) fx(dim,"infected:ender_trail",add(from,scale(path,i/(n+1))));
     b.teleport(spot);
@@ -436,7 +459,7 @@ function warp(s,clip,e) {
     if (e) b.setRotation({x:0,y:yaw(diff(e.location,spot))});
     s.last=undefined; s.way=undefined; s.air=0; s.jam=0; s.closest=Infinity;
     fx(dim,"infected:ender_warp",spot);
-    cry(s,"mob.endermen.portal",.75,2);
+    cry(s,"ender_warp_in",1,2);
 }
 // Where a slam lands: on whoever has the most enemies huddled around them.
 function thickest(s) {
@@ -466,7 +489,7 @@ function blink(s) {
 function dodge(s,foe) {
     const now=system.currentTick;
     if (s.demo || now<s.dodgeReady || !DODGEABLE.test(s.action) || !hostile(foe,s.boss) || Math.random()>=WARP.dodge) return;
-    if (hdist(foe.location,s.boss.location)>WARP.range) return;
+    if (hdist(foe.location,s.boss.location)>WARP.counter) return;
     s.dodgeReady=now+rest(s,WARP.dodgeRest);
     if (!getDuelPartner(s.boss.id)) s.target=foe;
     s.engaged=true;
@@ -555,24 +578,24 @@ function splash(s,dim,at,radius,power,travel,lift,skip,light) {
 }
 function gripBeat(s,t) {
     const b=s.boss, a=s.action, n=GRIPS[a]?.indexOf(t) ?? -1;
-    if (t===GRIPS[a]?.[0]-8 && /slam|throw/.test(a)) cry(s,"effort",.7,1.5);
+    if (t===GRIPS[a]?.[0]-8 && /slam|throw/.test(a)) voice(s,"ender_effort",.9,1.6);
     if (n<0 || !s.grab) return;
     const e=s.grab.victim, dim=b.dimension;
-    if (a==="grab_lift") { cry(s,"stomp",1.3,1.3); fx(dim,"infected:slam_fist_impact",centre(e)); }
+    if (a==="grab_lift") { cry(s,"ender_hit",1.15,1.4); fx(dim,"infected:slam_fist_impact",centre(e)); }
     else if (a==="grab_crush" || a==="grab_punch") {
         squeeze(s,a==="grab_crush"?GRAB.crush:GRAB.punch);
-        fx(dim,"infected:slam_fist_impact",centre(e)); cry(s,"stomp",a==="grab_crush"?.8:1.1,1.5); shake(s,.2,.2);
+        fx(dim,"infected:slam_fist_impact",centre(e)); cry(s,"ender_hit",a==="grab_crush"?.75:1,1.6); shake(s,.2,.2);
     } else if (a==="grab_slam") {
         const at={...bodyPoint(b,PALM[a][t]),y:b.location.y+.1}, last=n===1;
         if (last) { if (release(s)) { harm(b,e,GRAB.slam[1]); launch(e,heading(b),4,.5); } } else squeeze(s,GRAB.slam[0]);
         splash(s,dim,at,3,GRAB.dirt,5,.45,new Set([e.id]));
-        fx(dim,"infected:slam_dirt_impact",at); cry(s,"landing",last?.65:.8,2.2); shake(s,last?.6:.4,.35);
+        fx(dim,"infected:slam_dirt_impact",at); cry(s,"ender_slam",last?.9:1.1,2.2); shake(s,last?.6:.4,.35);
     } else if (a==="grab_throw" || a==="grab_throw_up") { if (release(s)) hurl(s,e,a==="grab_throw_up"); }
     else release(s);
 }
 function hurl(s,e,up) {
     const b=s.boss, dim=b.dimension, f=heading(b), player=e.typeId==="minecraft:player";
-    cry(s,"sweep",.55,2);
+    cry(s,"ender_swing",.8,2);
     if (up) {
         thrown.set(e.id,{s,e,up,dim:dim.id,step:0,dir:f,player});
         return;
@@ -597,7 +620,7 @@ function crash(l) {
     splash(s,dim,at,THROW.radius,THROW.splash,4,.45,new Set([e.id,l.first?.id]));
     if (e.isValid() && !l.up) launch(e,dir,2,.35);
     fx(dim,"infected:slam_dirt_impact",at); fx(dim,"infected:slam_fist_impact",add(at,{x:0,y:1,z:0}));
-    try { dim.playSound("infected.mutant.landing",at,{pitch:.9,volume:2}); } catch {}
+    noise(dim,"ender_slam",at,1.15,2);
 }
 // True while the victim is still flying.
 function fly(l) {
@@ -647,7 +670,7 @@ function carry(s) {
     if (s.burden>=GRAB.burden && !/^grab_(slam|throw|throw_up|release)$/.test(a)) {
         release(s); s.queue=[];
         launch(e,heading(b),2,.3);
-        cry(s,"mob.endermen.scream",.7,1.6);
+        voice(s,"ender_pain",1.05,1.8);
         return start(s,"grab_escape");
     }
     const track=PALM[a], palm=bodyPoint(b,track[Math.min(s.age,track.length-1)]), chest=add(b.location,{x:0,y:3,z:0});
@@ -714,7 +737,7 @@ function toss(s,[hand,at],power,foe,side=0) {
         const t=clamp(Math.round(length(diff(to,p))/BLOCK.speed),4,26);
         if (foe) { const w=foe.getVelocity(), k=Math.min(t*.6,3/(Math.hypot(w.x,w.z)||1)); to=add(to,{x:w.x*k-f.z*side,y:0,z:w.z*k+f.x*side}); } // lead it a little
         v=scale(diff(to,p),1/t); v.y+=BLOCK.gravity*(t-1)/2;
-        cry(s,"sweep",.6,1.8);
+        cry(s,"ender_swing",.85,1.8);
     }
     const body=dim.spawnEntity("infected:mutant_enderman_block",p);
     body.setProperty("infected:block_look",s.look);
@@ -756,7 +779,7 @@ function advance(r) {
 function shatter({s,body,power},at,victim) {
     const dim=body.dimension;
     fx(dim,"infected:slam_dirt_impact",at); fx(dim,"infected:slam_dirt_debris",at);
-    try { dim.playSound("dig.stone",at,{pitch:.6+Math.random()*.2,volume:1.6}); } catch {}
+    noise(dim,"dig.stone",at,.7,1.6); noise(dim,"ender_hit",at,.8,1.4);
     if (power && s.boss.isValid()) splash(s,dim,at,BLOCK.radius,BLOCK.splash,3,.35,new Set([victim?.id]),true);
 }
 function updateRocks() {
@@ -806,7 +829,7 @@ function blockBeat(s,t) {
         s.look=dig(s,row); s.sore=0; s.braced=false;
         b.setProperty("infected:block_look",s.look);
         setBlocks(s,row.length>2?15:1);
-        cry(s,"dig.stone",.5,2.5); cry(s,"landing",.9,1.6); shake(s,row.length>2?.4:.2,.3);
+        cry(s,"dig.stone",.5,2.5); cry(s,"ender_slam",1.2,1.6); shake(s,row.length>2?.4:.2,.3);
     } else if (a==="block_throw") toss(s,row[1],BLOCK.single,s.target);
     else if (a==="block_throw_barrage") toss(s,row[1],BLOCK.volley,s.aim);
     else if (a==="block_throw_all") { row.slice(1).forEach((h,k)=>toss(s,h,BLOCK.volley,s.target,k%2?-.8:.8)); shake(s,.35,.3); }
@@ -815,10 +838,10 @@ function blockBeat(s,t) {
         if (i===0) {
             s.sore=0;
             try { b.addEffect("resistance",rows[1][0]-t,{amplifier:2,showParticles:false}); } catch {}
-            return cry(s,"landing",1.3,1.6);
+            return cry(s,"ender_guard",.8,1.6);
         }
         blast(s,5,BLOCK.bash,7);
-        cry(s,"effort",.6,1.8);
+        voice(s,"ender_effort",.9,1.8);
     } else if (a==="block_crush") {
         setBlocks(s,0);
         const at=bodyPoint(b,row[1][1]), f=heading(b);
@@ -871,7 +894,7 @@ function shoot(s,point,foe,kind) {
     const p=add(chest,scale(out,Math.min(1,Math.max(0,wall(dim,chest,scale(out,1/n),n+.4)-.4)/n)));
     const to=foe?diff(centre(foe),p):add(scale(heading(b),10),{x:0,y:-1,z:0});
     bolts.set(++shotId,{s,dim,p,v:scale(to,stats.speed/(length(to)||1)),foe,kind,age:0});
-    cry(s,"mob.wither.shoot",kind==="blast"?.6:1.4,kind==="blast"?2.2:1);
+    if (kind==="blast") cry(s,"ender_blast",1,2.2); else cry(s,"ender_bolt",1,1.3);
 }
 let shotId=0;
 // True while the bolt is still flying.
@@ -892,7 +915,7 @@ function glide(m) {
     if (stats.radius) {
         splash(s,dim,at,stats.radius,stats.splash,5,.4,new Set([hit?.e.id]));
         fx(dim,"infected:ender_burst",at);
-        try { dim.playSound("random.explode",at,{pitch:1.3,volume:1.6}); } catch {}
+        noise(dim,"ender_burst",at,1,2);
     } else for (let i=0;i<2;i++) fx(dim,"infected:ender_spark",at);
     return false;
 }
@@ -912,7 +935,7 @@ function beam(s,t) {
     for (let i=0;i<far;i+=.75) fx(dim,"infected:ender_beam",add(from,scale(dir,i)));
     fx(dim,"infected:ender_spark",end);
     if (far<reach && t%4===0) fx(dim,"infected:slam_dirt_crumble",end);
-    if (t%10===1) cry(s,"mob.endermen.stare",.5,1.6);
+    if (t===1) cry(s,"ender_beam",1,2.2);
     for (const e of near(b,reach+4)) {
         if (!fair(s,e) || held.has(e.id) || system.currentTick<(s.burnt.get(e.id) ?? 0)) continue;
         const at=add(from,scale(dir,clamp(dot(diff(centre(e),from),dir),0,far)));
@@ -946,7 +969,7 @@ function castBeat(s,t) {
     const b=s.boss, dim=b.dimension, rows=CASTS[a] ?? [], i=rows.findIndex(r=>r[0]===t), point=rows[Math.max(0,i)]?.[1], here=point && bodyPoint(b,point);
     if (/^ender_charge/.test(a)) {
         if (a==="ender_charge_loop" || t>=8) { if (t%2) fx(dim,"infected:ender_bolt",here); if (t%3===0) fx(dim,"infected:ender_charge",here); }
-        if (a==="ender_charge_start" && t===4) cry(s,"inhale",.7,2);
+        if (a==="ender_charge_start" && t===2) cry(s,"ender_charge",1.15,1.8);
     } else if (a==="ender_blast") {
         if (t<rows[0][0]) fx(dim,"infected:ender_orb",bodyPoint(b,CASTS.ender_charge_loop[0][1]));
         else if (i===0) { shoot(s,point,s.target,"blast"); shake(s,.3,.25); }
@@ -957,13 +980,13 @@ function castBeat(s,t) {
         shoot(s,point,s.aim,"bolt");
     } else if (a==="void_beam_start") {
         if (t===1) s.burnt.clear();
-        if (t===6) cry(s,"inhale",.55,2.4);
+        if (t===1) cry(s,"ender_charge",1.2,2);
         if (t>8 && t%3===0) fx(dim,"infected:ender_charge",add(b.location,{x:0,y:5,z:0}));
-        if (i===0) { cry(s,"mob.enderdragon.growl",.7,2.5); shake(s,.4,.5); }
+        if (i===0) { cry(s,"ender_beam_start",1,2.5); shake(s,.4,.5); }
     } else if (a==="void_beam_loop") beam(s,t);
     else if (a==="gravity_pull") {
         const {reach,angle,step,stop}=VOID.pull;
-        if (t===rows[0][0]) cry(s,"suction",.8,2.4);
+        if (t===rows[0][0]) cry(s,"ender_pull",1.2,2.4);
         if (t<rows[0][0] || t>rows[1][0]) return;
         for (const e of near(b,reach)) {
             const to=diff(e.location,b.location);
@@ -977,28 +1000,28 @@ function castBeat(s,t) {
         const {power,radius,travel,lift}=VOID.push;
         burst(s,b.location,radius,power,travel,lift);
         fx(dim,"infected:ender_ring",add(b.location,{x:0,y:.6,z:0})); fx(dim,"infected:ender_ring",add(b.location,{x:0,y:2.2,z:0}));
-        cry(s,"rift",.8,2.4); shake(s,.45,.35);
+        cry(s,"ender_push",1,2.4); shake(s,.45,.35);
     } else if (a.startsWith("void_vortex")) vortex(s,t,i);
     else if (a==="summon_minions") {
-        if (t===8) cry(s,"mob.endermen.stare",.6,2);
+        if (t===4) voice(s,"ender_growl",.9,2);
         if (t<rows[0][0] && t%3===0) fx(dim,"infected:ender_vortex",b.location);
-        if (i===0) { if (!getDuelPartner(b.id)) summon(s); cry(s,"mob.endermen.scream",.6,2.4); }
+        if (i===0) { if (!getDuelPartner(b.id)) summon(s); voice(s,"ender_scream",.9,2.4); }
     } else if (a==="ender_scream") {
-        if (t===3) cry(s,"inhale",.7,2);
+        if (t===2) cry(s,"ender_pull",1.8,1.4);
         if (i<0) return;
         const {power,radius,slow}=VOID.scream;
         burst(s,b.location,radius,power,i===2?6:0,.35,{light:true});
         for (const e of near(b,radius)) if (fair(s,e) && !e.typeId.startsWith("infected:")) try { e.addEffect("slowness",slow,{amplifier:2,showParticles:false}); } catch {}
         fx(dim,"infected:ender_ring",add(b.location,{x:0,y:3.6,z:0})); fx(dim,"infected:ender_ring",add(b.location,{x:0,y:1.2,z:0}));
-        cry(s,"mob.endermen.scream",.45+.08*i,3); shake(s,.4,.4);
+        voice(s,"ender_scream",.88+.1*i,3); shake(s,.4,.4);
     } else if (a==="void_explosion") {
-        if (t===8) cry(s,"suction",.6,2.6);
+        if (t===4) cry(s,"ender_charge",1,2.6); // peaks as it goes off
         if (t>10 && t<rows[0][0] && t%2===0) fx(dim,"infected:ender_charge",add(b.location,{x:0,y:2.6,z:0}));
         if (i!==0) return;
         const {power,radius,travel,lift}=VOID.nova;
         burst(s,b.location,radius,power,travel,lift);
         fx(dim,"infected:ender_nova",b.location); for (const y of [.4,2,3.6]) fx(dim,"infected:ender_ring",add(b.location,{x:0,y,z:0}));
-        cry(s,"random.explode",.6,3); cry(s,"rift",.6,3); shake(s,.8,.7);
+        cry(s,"ender_nova",1,3); shake(s,.8,.7);
     }
 }
 function vortex(s,t,i) {
@@ -1009,20 +1032,20 @@ function vortex(s,t,i) {
     }
     if (a==="void_vortex_start") {
         if (t>6 && t%4===0) fx(dim,"infected:ender_vortex",s.well);
-        if (i===0) { cry(s,"rift",.7,2.4); fx(dim,"infected:ender_burst",add(s.well,{x:0,y:1,z:0})); }
+        if (i===0) { noise(dim,"ender_push",s.well,.85,2.4); fx(dim,"infected:ender_burst",add(s.well,{x:0,y:1,z:0})); }
         return;
     }
     const foes=dim.getEntities({location:s.well,maxDistance:radius,excludeFamilies:["inanimate","mutant_enderman"]}).filter(e=>hostile(e,b) && fair(s,e) && fighter(e));
     if (a==="void_vortex_loop") {
         if (t%3===0) fx(dim,"infected:ender_vortex",s.well);
         if (t%2===0) fx(dim,"infected:ender_orb",add(s.well,{x:0,y:1.2,z:0}));
-        if (t===2) try { dim.playSound("infected.mutant.suction",s.well,{pitch:.8,volume:2.4}); } catch {}
+        if (t===1) noise(dim,"ender_vortex",s.well,1,2.4);
         for (const e of foes) { drag(e,s.well,step,.7); if (t%every===0) harm(b,e,power,true); }
     } else if (t<(CASTS[a][0][0])) { for (const e of foes) drag(e,s.well,step,.7); }
     else if (i===0) {
         burst(s,s.well,core,collapse,3,.95);
         fx(dim,"infected:ender_burst",add(s.well,{x:0,y:1,z:0})); fx(dim,"infected:ender_ring",s.well);
-        try { dim.playSound("random.explode",s.well,{pitch:.8,volume:2.4}); } catch {}
+        noise(dim,"ender_burst",s.well,.8,2.6);
         shake(s,.5,.4);
     }
 }
@@ -1072,17 +1095,27 @@ function stun(s,first="stun_start",push) {
     s.poise=0; s.level=0; s.stunReady=now+POISE.stunRest;
     s.steady=now+POISE.rest+ticks.stun_start+POISE.loops*ticks.stun_loop+ticks.stun_end;
     reel(s,first,{...push,then:[...Array(POISE.loops).fill("stun_loop"),"stun_end"]});
-    cry(s,"mob.endermen.scream",.4,2); shake(s,.4,.4);
+    voice(s,"ender_pain",.85,2.2); shake(s,.4,.4);
+}
+function buckle(s,dir) {
+    const now=system.currentTick;
+    s.level=Math.max(now-s.felled<POISE.relapse?s.level+1:1,s.poise>=POISE.heavy?2:1);
+    s.felled=now;
+    if (s.level>2 && now>=s.stunReady) return stun(s,"stun_start",{dir,power:.3});
+    const heavy=s.level>1;
+    s.poise=0; s.steady=now+POISE.rest;
+    if (heavy) voice(s,"ender_pain",.95,2.2); else voice(s,"ender_hurt",.85,2.2);
+    reel(s,heavy?"stagger_heavy":"stagger_light",{dir,power:heavy?.32:.25});
 }
 function react(s,amount,source) {
     const b=s.boss, a=s.action, now=system.currentTick, foe=source?.damagingEntity, blown=/explosion/i.test(source?.cause ?? "");
     if (s.demo || !foe && !blown || amount<=0 || !(b.getComponent("minecraft:health")?.currentValue>0) || a==="spawn" || a==="spawn_roar") return;
-    const weight=(amount<POISE.small?amount/2:amount)/RAGE.tough[s.phase], from=foe?.isValid()?{...diff(b.location,foe.location),y:0}:null, n=from?length(from):0;
+    const weight=(amount<POISE.small?amount*.4:amount)/RAGE.tough[s.phase], from=foe?.isValid()?{...diff(b.location,foe.location),y:0}:null, n=from?length(from):0;
     const dir=n>.1?scale(from,1/n):scale(heading(b),-1);
     if (/^guard_(start|loop|hit)$/.test(a)) {
         fx(b.dimension,"infected:ender_spark",add(b.location,{x:-dir.x*2,y:3.4,z:-dir.z*2}));
-        if (s.sore>=GUARD.shatter) { cry(s,"random.break",.5,2.5); return stun(s,"guard_break",{dir,power:.3}); }
-        cry(s,"item.shield.block",.6,1.6);
+        if (s.sore>=GUARD.shatter) { cry(s,"ender_shatter",1,2.6); return stun(s,"guard_break",{dir,power:.3}); }
+        cry(s,"ender_guard",1,1.7);
         if (a==="guard_loop") start(s,"guard_hit");
         return;
     }
@@ -1090,33 +1123,26 @@ function react(s,amount,source) {
         if (/^(summon|void_explosion)/.test(a) && s.age>=CASTS[a][0][0]) return;
         s.spoil+=weight;
         if (s.spoil<(a==="void_explosion"?POISE.nova:POISE.spell)) return;
-        fx(b.dimension,"infected:ender_burst",add(b.location,{x:0,y:3,z:0})); cry(s,"rift",1.4,2);
+        fx(b.dimension,"infected:ender_burst",add(b.location,{x:0,y:3,z:0})); cry(s,"ender_burst",1.25,2);
         if (a==="void_explosion") return stun(s,"stun_start",{dir,power:.3}); // it blows up in its own hands
         s.poise=0; s.steady=now+POISE.rest;
+        voice(s,"ender_pain",1,2);
         return reel(s,"spell_break",{dir,power:.3});
     }
     if (REACT.test(a)) return;
-    if (now>=s.steady) s.poise+=weight;
+    if (now>=s.steady) { s.poise+=weight; s.bruise={dir,tick:now}; }
     if (!DODGEABLE.test(a) && !CALM.has(a)) return; // blows, throws and teleports, once started, go through
     if (blown && amount>=POISE.blast && now>=s.steady) {
         s.steady=now+POISE.rest;
-        cry(s,"mob.endermen.hit",.5,2.2);
+        voice(s,"ender_pain",.95,2.2);
         return reel(s,"knockback",{dir,power:.6});
     }
-    if (s.poise>=POISE.light) {
-        s.level=Math.max(now-s.felled<POISE.relapse?s.level+1:1,s.poise>=POISE.heavy?2:1);
-        s.felled=now;
-        if (s.level>2 && now>=s.stunReady) return stun(s,"stun_start",{dir,power:.3});
-        const heavy=s.level>1;
-        s.poise=0; s.steady=now+POISE.rest;
-        cry(s,"mob.endermen.hit",heavy?.45:.55,2.2);
-        return reel(s,heavy?"stagger_heavy":"stagger_light",{dir,power:heavy?.32:.25});
-    }
+    if (s.poise>=POISE.light) return buckle(s,dir);
     if (now>=s.guardReady && s.target && s.poise>=GUARD.from && Math.random()<GUARD.chance) return guard(s);
     if (amount<POISE.flinch || now<s.flinchReady) return;
     s.flinchReady=now+POISE.flinchRest;
     const side=wrap(yaw(scale(dir,-1))-b.getRotation().y);
-    cry(s,"mob.endermen.hit",.6,1.6);
+    voice(s,"ender_hurt",1,1.7);
     reel(s,Math.abs(side)<50?"hurt_front":Math.abs(side)>130?"hurt_back":side>0?"hurt_right":"hurt_left",{dir,power:.14});
 }
 function guard(s) {
@@ -1134,13 +1160,13 @@ function reactBeat(s,t) {
         if (!beat) return;
         blast(s,GUARD.reach,GUARD.power,GUARD.travel,GUARD.angle);
         fx(dim,"infected:ender_burst",add(b.location,add(scale(heading(b),2.5),{x:0,y:3,z:0})));
-        cry(s,"effort",.6,2); cry(s,"sweep",.6,2); shake(s,.3,.25);
-    } else if (a==="stun_end") { if (beat) { cry(s,"mob.endermen.scream",.55,2); shake(s,.25,.4); } }
+        voice(s,"ender_effort",.9,2); cry(s,"ender_push",1.2,2); shake(s,.3,.25);
+    } else if (a==="stun_end") { if (beat) { voice(s,"ender_scream",.95,2); shake(s,.25,.4); } }
     else if (a==="water_hurt") {
-        if (t===1) cry(s,"mob.endermen.scream",.7,2);
+        if (t===1) voice(s,"ender_pain",1.15,2);
         if (t%3===0) fx(dim,"infected:ender_steam",b.location);
     } else {
-        if (beat) { cry(s,"landing",.7,2); fx(dim,"infected:slam_dirt_impact",b.location); shake(s,.25,.25); }
+        if (beat) { cry(s,"ender_slam",1.1,2); fx(dim,"infected:slam_dirt_impact",b.location); shake(s,.25,.25); }
         if (a.startsWith("stun_") && t%5===0) fx(dim,"infected:ender_spark",add(b.getHeadLocation(),{x:Math.cos(t)*.9,y:.6,z:Math.sin(t)*.9}));
     }
 }
@@ -1148,7 +1174,7 @@ function reactBeat(s,t) {
 function soak(s) {
     const b=s.boss, now=system.currentTick;
     fx(b.dimension,"infected:ender_steam",b.location);
-    cry(s,"random.fizz",.6,1.4);
+    cry(s,"ender_sizzle",1,1.5);
     if (b.getComponent("minecraft:health").currentValue>WATER.spare+WATER.power) b.applyDamage(WATER.power);
     if (now<s.wetReady || AIR.has(s.action) || CHANGE.test(s.action) || /^(teleport_|stun_|guard_break|stagger_heavy)/.test(s.action)) return;
     s.wetReady=now+WATER.rest;
@@ -1170,7 +1196,7 @@ const phaseOf=b=>b.getProperty("infected:critical")?2:b.getProperty("infected:en
 function transform(s) {
     const phase=phaseOf(s.boss), clip=phase===2?"awaken":"enrage";
     if (phase<=s.phase) return false;
-    Object.assign(s,{phase,poise:0,level:0,voidReady:0,warpReady:0,steady:system.currentTick+ticks[clip]+60});
+    Object.assign(s,{phase,poise:0,voidReady:0,warpReady:0,steady:system.currentTick+ticks[clip]+60});
     run(s,clip);
     try { s.boss.addEffect("resistance",ticks[clip],{amplifier:3,showParticles:false}); } catch {}
     return true;
@@ -1179,16 +1205,17 @@ function changeBeat(s,t) {
     const a=s.action, b=s.boss, dim=b.dimension;
     if (!CHANGE.test(a)) return;
     const i=BEATS[a].indexOf(t), chest=add(b.location,{x:0,y:3,z:0});
-    if (t===4) { cry(s,"inhale",.6,2.4); if (a==="awaken") cry(s,"mob.endermen.hit",.45,2.4); }
+    if (t===BEATS[a][0]-(a==="awaken"?26:18)) cry(s,"ender_charge",a==="awaken"?1:1.4,2.4);
+    if (t===4 && a==="awaken") voice(s,"ender_pain",.8,2.4);
     if (t<BEATS[a][0] && t>5 && t%3===0) { fx(dim,"infected:ender_charge",chest); if (a==="awaken" && t>24) fx(dim,"infected:ender_vortex",b.location); }
     if (i===0) {
         const {power,radius,travel,lift}=a==="awaken"?RAGE.awaken:RAGE.roar;
         burst(s,b.location,radius,power,travel,lift);
         fx(dim,a==="awaken"?"infected:ender_nova":"infected:ender_burst",a==="awaken"?b.location:chest);
         for (const y of [.5,2.5]) fx(dim,"infected:ender_ring",add(b.location,{x:0,y,z:0}));
-        cry(s,"mob.endermen.scream",a==="awaken"?.4:.5,3); cry(s,"rift",.6,2.6); shake(s,.6,.8);
+        voice(s,"ender_roar",a==="awaken"?.88:1,3); if (a==="awaken") cry(s,"ender_nova",1,2.6); else cry(s,"ender_burst",.8,2.6); shake(s,.6,.8);
         if (a==="awaken" && s.target && !getDuelPartner(b.id)) { alive(s); summon(s); }
-    } else if (i===1) { cry(s,"landing",.6,2.4); fx(dim,"infected:slam_dirt_impact",b.location); shake(s,.4,.3); }
+    } else if (i===1) { cry(s,"ender_slam",.9,2.4); fx(dim,"infected:slam_dirt_impact",b.location); shake(s,.4,.3); }
 }
 const XP={ amount:100, memory:100 }; // for the player who hit it last, like experience_reward does when a death skips the scene
 const RAYS=[[.9,.5,.2],[-.7,.8,.4],[.2,.9,-.8],[-.9,.3,-.5],[.5,-.1,.9],[-.2,1,.1],[.8,.2,-.7],[-.5,.1,.9]].map(([x,y,z])=>scale({x,y,z},1/Math.hypot(x,y,z)));
@@ -1198,28 +1225,28 @@ function deathBeat(s,t) {
     if (t>=gone-10 && t<gone) fx(dim,"infected:ender_charge",{...chest,y:b.location.y+2.2});
     if (t<light && t%6===0) fx(dim,"infected:ender_spark",chest);
     if (i<0) return;
-    if (i===0) { cry(s,"mob.endermen.scream",.4,3); fx(dim,"infected:ender_burst",chest); shake(s,.5,.5); }
-    else if (i===2) { cry(s,"mob.endermen.hit",.45,2.4); fx(dim,"infected:ender_burst",chest); }
-    else if (i===4) { cry(s,"landing",.55,2.6); fx(dim,"infected:slam_dirt_impact",b.location); shake(s,.4,.4); }
-    else if (i===6) { cry(s,"mob.endermen.death",.45,3); cry(s,"suction",.6,2.6); shake(s,.4,1.2); }
+    if (i===0) { voice(s,"ender_pain",.8,3); fx(dim,"infected:ender_burst",chest); shake(s,.5,.5); }
+    else if (i===2) { voice(s,"ender_pain",.7,2.4); fx(dim,"infected:ender_burst",chest); }
+    else if (i===4) { cry(s,"ender_slam",.85,2.6); fx(dim,"infected:slam_dirt_impact",b.location); shake(s,.4,.4); }
+    else if (i===6) { voice(s,"ender_death",1,3); shake(s,.4,1.2); }
     else if (i===7) {
         fx(dim,"infected:ender_nova",b.location); fx(dim,"infected:ender_warp",b.location);
         for (const y of [.4,2]) fx(dim,"infected:ender_ring",add(b.location,{x:0,y,z:0}));
         for (let y=0;y<14;y+=.75) fx(dim,"infected:ender_beam",add(b.location,{x:0,y,z:0}));
-        cry(s,"random.explode",.6,3); cry(s,"rift",.5,3); shake(s,.7,.7);
+        cry(s,"ender_nova",.9,3); shake(s,.7,.7);
         if (s.dead && s.slayer?.player.isValid()) try { s.slayer.player.runCommand(`xp ${XP.amount} @s`); } catch {}
         if (s.dead) for (const e of dim.getEntities({location:b.location,maxDistance:7,excludeFamilies:["inanimate","mutant_enderman"]})) { // a last shove, no damage
             const out={...diff(e.location,b.location),y:0}, n=length(out);
             if (hostile(e,b) && n>.1) launch(e,scale(out,1/n),5,.4);
         }
-    } else { fx(dim,"infected:ender_trail",b.location); cry(s,"mob.endermen.portal",.5,1.8); } // it slips between places
+    } else { fx(dim,"infected:ender_trail",b.location); cry(s,"ender_warp_out",.8,1.8); } // it slips between places
 }
 function tickDeath(s) {
     if (s.dead) { s.age++; return s.action==="death" && deathBeat(s,s.age); }
     if (s.slayer && system.currentTick-s.slayer.tick>XP.memory) s.slayer=null;
     Object.assign(s,{dead:true,demo:null,queue:[],target:null,shove:null});
     release(s); dismiss(s);
-    s.action=""; // it may be previewing this very clip
+    s.action=""; s.hush=0; // it may be previewing this very clip, or be in the middle of a scream
     start(s,"death");
     s.boss.getComponent("minecraft:health")?.setCurrentValue(1); // the fatal hit itself was refused, so empty the boss bar
     s.boss.clearVelocity();
@@ -1242,7 +1269,8 @@ function start(s,pose,duration=ticks[pose]) {
     s.action=pose; s.age=0; s.duration=duration; s.struck=new Set();
     s.boss.setProperty("infected:pose",POSES.indexOf(pose));
     if (pose==="teleport_chain") s.visited=new Set();
-    if (pose==="aggro") cry(s,"mob.endermen.stare",.6,1.4);
+    if (pose==="aggro") voice(s,"ender_growl",1,1.8);
+    if (HIDDEN.has(pose)) cry(s,"ender_warp_out",pose==="teleport_dodge"?1.3:1,1.8);
 }
 function run(s,...list) { s.queue=list; start(s,s.queue.shift()); }
 function attack(s) {
@@ -1318,8 +1346,17 @@ function decide(s,d) {
 }
 
 // --- per tick ------------------------------------------------------------------------------
+function brace(s) {
+    const b=s.boss, now=system.currentTick, v=b.getVelocity();
+    if (v.y<=BRACE.cap || b.isInWater || now<s.hop+8 || now<s.tossed+20) return;
+    if (v.y>=BRACE.toss && now>=s.tossed+BRACE.rest) { s.tossed=now; return; }
+    b.applyImpulse({x:0,y:BRACE.cap-v.y,z:0});
+}
+// The zombie boss is already on its way to slam it out of the air: that one connects.
+const dunked=s=>near(s.boss,28).some(e=>e.typeId==="infected:mutant_zombie" && (e.getProperty("infected:teleporting") || e.getProperty("infected:slamming")));
 function airborne(s) {
     const b=s.boss;
+    if (s.action!=="jump") brace(s);
     if (s.action==="jump") {
         if (s.age===4) { const f=heading(b); b.applyImpulse({x:f.x*.35,y:.85,z:f.z*.35}); }
         s.drop=Math.max(s.drop,b.location.y);
@@ -1328,10 +1365,14 @@ function airborne(s) {
     s.air=b.isOnGround || b.isInWater ? 0 : s.air+1;
     if (s.action==="fall") {
         s.drop=Math.max(s.drop,b.location.y);
-        if (s.air>0) return;
+        if (s.air>0) {
+            if (s.age!==4 || !s.target || dunked(s) || system.currentTick>s.tossed+30 || system.currentTick<s.warpReady || Math.random()>=BRACE.blink) return;
+            s.air=-ticks.teleport_out-2;
+            return run(s,"teleport_out",...choose(BLINKS));
+        }
         const heavy=s.drop-b.location.y>5;
         start(s,heavy?"land_heavy":"land_light");
-        cry(s,"landing",heavy?.7:.95,heavy?2:1);
+        if (heavy) cry(s,"ender_slam",.9,2); else cry(s,"ender_step",.8,1.8);
         fx(b.dimension,"infected:slam_dirt_impact",b.location);
         if (heavy) shake(s,.35,.35);
     } else if (s.air>7) { s.queue=[]; s.drop=b.location.y+1; start(s,"fall"); }
@@ -1347,6 +1388,12 @@ function tickBoss(s) {
     }
     if (s.minions.length && getDuelPartner(b.id)) dismiss(s);
     const intro=s.action==="spawn" || s.action==="spawn_roar";
+    // Hit too hard during an attack: the attack goes through, then it buckles.
+    // Hurt a little less, it may raise its guard before the next attack.
+    if (s.bruise && now-s.bruise.tick<40 && DODGEABLE.test(s.action) && !s.demo && !b.getProperty("infected:emerging")) {
+        if (s.poise>=POISE.light) buckle(s,s.bruise.dir);
+        else if (s.action==="combat_idle" && s.age===0 && s.poise>=GUARD.from && now>=s.guardReady && s.target && hdist(s.target.location,b.location)<GUARD.reach+4 && Math.random()<GUARD.chance) guard(s);
+    }
     s.poise=Math.max(0,s.poise-POISE.decay);
     if (!intro) watchHealth(s);
     if (s.phase && now%(s.phase===2?5:12)===0) fx(b.dimension,"infected:ender_spark",add(b.location,{x:Math.random()*2-1,y:2.5+Math.random()*2.5,z:Math.random()*2-1}));
@@ -1360,8 +1407,12 @@ function tickBoss(s) {
     const d=s.target?hdist(s.target.location,b.location):0;
     if (/^(run|run_start|combat_walk)$/.test(s.action) && s.target && d<REACH.start-.8) s.duration=s.age;
     airborne(s);
+    if (now>=s.murmur) { // nothing else to say
+        if (CALM.has(s.action)) voice(s,"ender_idle",1,1.1);
+        else if (s.engaged && !HIDDEN.has(s.action) && !REACT.test(s.action) && !CHANGE.test(s.action)) voice(s,"ender_growl",1.1,1.2);
+    }
     const t=++s.age;
-    if (s.action==="spawn_roar" && t===12) { cry(s,"mob.endermen.scream",.5,2.4); shake(s,.3,.8); }
+    if (s.action==="spawn_roar" && t===12) { voice(s,"ender_roar",1.1,2.6); shake(s,.3,.8); }
     if (WARPS[s.action]?.includes(t)) {
         s.target=nextVictim(s);
         warp(s,s.action,s.target);
@@ -1383,7 +1434,7 @@ export function endermen() { return Array.from(states.values(),s=>s.boss); }
 export function endermanLabel(id) { return (states.get(id)?.action ?? "idle").replace(/_(left|right)$/,"").replace(/^(quad_barrage)_.*/,"$1").replace(/^stun_.*/,"stunned").replace(/^guard_(start|loop|hit)$/,"guarding").replace(/^hurt_.*/,"hurt").replace(/^death$/,"dying").replace(/^awaken$/,"void awakening").replaceAll("_"," "); }
 function adopt(b) {
     const fresh=b.getProperty("infected:emerging");
-    const s={boss:b,phase:phaseOf(b),dead:false,slayer:null,followReady:0,grudge:new Map(),action:"",age:0,duration:1,queue:[],struck:new Set(),target:null,engaged:false,demo:null,jam:0,closest:Infinity,air:0,drop:-Infinity,walked:0,warpReady:0,dodgeReady:0,grabReady:0,blockReady:0,voidReady:0,poise:0,steady:0,felled:-Infinity,level:0,stunReady:0,guardReady:0,flinchReady:0,wetReady:0,spoil:0,flee:null,shove:null,spell:null,well:null,minions:[],burnt:new Map(),blocks:0,look:0,sore:0,braced:false,aim:null,burden:0,grab:null,prey:null,mark:null,visited:new Set()};
+    const s={boss:b,phase:phaseOf(b),dead:false,slayer:null,hop:-99,tossed:-999,bruise:null,rank:0,spoke:0,hush:0,murmur:system.currentTick+MURMUR[0],followReady:0,grudge:new Map(),action:"",age:0,duration:1,queue:[],struck:new Set(),target:null,engaged:false,demo:null,jam:0,closest:Infinity,air:0,drop:-Infinity,walked:0,warpReady:0,dodgeReady:0,grabReady:0,blockReady:0,voidReady:0,poise:0,steady:0,felled:-Infinity,level:0,stunReady:0,guardReady:0,flinchReady:0,wetReady:0,spoil:0,flee:null,shove:null,spell:null,well:null,minions:[],burnt:new Map(),blocks:0,look:0,sore:0,braced:false,aim:null,burden:0,grab:null,prey:null,mark:null,visited:new Set()};
     states.set(b.id,s);
     if (b.getProperty("infected:dying")) { // reloaded during its death scene: the entity timer removes it
         Object.assign(s,{dead:true,action:"death",age:ticks.death});
