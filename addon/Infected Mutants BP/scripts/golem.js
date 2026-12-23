@@ -1,5 +1,5 @@
 import { combat } from "./battle_sense.js";
-import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx } from "./runtime.js";
+import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx, cheers, CHEER_WAIT } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath, held } from "./battle_tools.js";
 import { ticks, RATES, POSES, LOOPS, LAYERS, CUES, CONFLICTS, POINTS } from "./golem_clips.js";
@@ -182,7 +182,7 @@ function flushPools() {
 // the whole distance in collision-checked steps.
 const launches=new Map();
 function launch(e,x,z,travel,lift) {
-    if (combat.push(e,x,z,lift)) return;
+    travel*=combat.weight(e); lift*=combat.weight(e);
     if (held.has(e.id)) return;
     const n=Math.hypot(x,z), old=launches.get(e.id);
     if (old && old.travel-old.step*old.stride>travel) return;
@@ -1313,6 +1313,18 @@ export function options(s,d) {
     if (!list.length) list.push([flyer && d<8?"retreat":"chase",1]);
     return list;
 }
+// A won duel: vents its furnace once the current move is over, and picks no new fight meanwhile.
+function cheer(s) {
+    s.cheerBy=0; s.engaged=false;
+    s.savour=system.currentTick+ticks.idle_vent;
+    start(s,"idle_vent");
+}
+cheers.set(GOLEM,b=>{
+    const s=states.get(b.id);
+    if (!s || s.dead) return;
+    s.cheerBy=system.currentTick+CHEER_WAIT;
+    if (!s.queue.length && (CALM.has(s.action) || STANCE.includes(s.action))) cheer(s);
+});
 function decide(s,d) {
     const b=s.boss, a=s.action, hook=ON[a]?.end;
     if (hook) return hook(s);
@@ -1334,6 +1346,7 @@ function decide(s,d) {
         layer(s,"furnace","furnace_pulse");
         return phase===2 ? run(s,"critical_transition") : run(s,"enrage_start","enrage_powerup","enrage_end");
     }
+    if (s.cheerBy>system.currentTick && !getDuelPartner(b.id)) return cheer(s);
     if (s.target) { s.engaged=true; if (reconsider(s)) d=hdist(s.target.location,b.location); }
     else return s.engaged ? (s.engaged=false,start(s,"disengage")) : calm(s);
     const off=wrap(yaw(diff(s.target.location,b.location))-b.getRotation().y);
@@ -1454,7 +1467,7 @@ function tickBoss(s) {
         s.steady=Math.max(s.steady??0,now+15);
         vent(s);
     }
-    if (!s.target && s.action!=="spawn" && now%6===0) {
+    if (!s.target && s.action!=="spawn" && now%6===0 && !(s.savour>now)) {
         s.target=acquire(s) ?? null;
         if (s.target && CALM.has(s.action)) {
             s.queue=[];
@@ -1555,6 +1568,7 @@ world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount,damageSource
         cry(s,"golem_clang",1.5,.9);
     }
     if (s.action==="spawn") return;
+    s.savour=0;
     wear(s,amount,source);
     flinch(s,amount,source);
     s.burden=(s.burden ?? 0)+amount;

@@ -458,7 +458,7 @@ def validate_battles():
              re.findall(r"(\w+):\[(\d+),(\d+)\]", re.search(r"RAGE_CLIPS=\{(.*?)\}", (BP_DIR / "scripts/runtime.js").read_text(encoding="utf-8"))[1])}
     assert len(used) == rage.count("return commit(") and set(used) | {"victory"} == set(poses), used
     # Full-body clips must come from the controller: playAnimation() adds them to whatever pose is already playing.
-    assert "playAnimation" not in rage
+    assert not [p.name for p in (BP_DIR / "scripts").glob("*.js") if ".playAnimation" in p.read_text(encoding="utf-8")]
     states = read_json(RP_DIR / "animation_controllers/mutant_zombie.animation_controllers.json")["animation_controllers"]["controller.animation.mutant_zombie.move"]["states"]
     move_range = read_json(BP_DIR / "entities/mutant_zombie.json")["minecraft:entity"]["description"]["properties"]["infected:rage_move"]["range"]
     assert sorted(move for move, _ in poses.values()) == list(range(1, move_range[1] + 1))

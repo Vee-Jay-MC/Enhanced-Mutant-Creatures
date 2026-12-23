@@ -1,5 +1,5 @@
 import { combat } from "./battle_sense.js";
-import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx } from "./runtime.js";
+import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx, cheers, CHEER_WAIT } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath, held } from "./battle_tools.js";
 import { ticks, POSES, LOOPS, CONTACTS, BLOWS, WARPS, GRIPS, PALM, TOSSES, LOOKS, CASTS, BEATS } from "./enderman_clips.js";
@@ -234,7 +234,7 @@ const lost=s=>!hostile(s.target,s.boss) || s.target.dimension.id!==s.boss.dimens
 // Rival mobs steer themselves and would cancel a single impulse, so they are also carried
 // along the whole distance in collision-checked steps.
 function launch(e,dir,travel,lift) {
-    if (combat.push(e,dir.x*travel/6,dir.z*travel/6,lift)) return;
+    travel*=combat.weight(e); lift*=combat.weight(e);
     if (held.has(e.id) || thrown.has(e.id)) return;
     const old=launches.get(e.id);
     if (old && old.travel-old.step*old.stride>travel) return;
@@ -893,8 +893,7 @@ function drag(e,to,step,stop) {
         if (system.currentTick%3===0) try { e.applyKnockback({x:u.x*step*1.6,z:u.z*step*1.6},.04); } catch { e.applyKnockback(u.x,u.z,step*1.6,.04); }
         return;
     }
-    if (combat.push(e,u.x*step,u.z*step,.04)) return;
-    const k=Math.min(n-stop,step*(huge(e)?VOID.boss:1)), p=e.location;
+    const k=Math.min(n-stop,step*(huge(e)?VOID.boss:1)*combat.weight(e)), p=e.location;
     for (const lift of [0,1.05]) // over one-block steps
         if (e.tryTeleport({x:p.x+u.x*k,y:p.y+lift,z:p.z+u.z*k},{checkForBlocks:true,keepVelocity:true})) return;
 }
@@ -1562,6 +1561,17 @@ function calm(s) {
     if (a!=="idle") return start(s,"idle");
     start(s,Math.random()<.4?"walk_start":choose(FIDGETS));
 }
+// A won duel: roars once the current move is over.
+function cheer(s) {
+    s.cheerBy=0;
+    start(s,"spawn_roar");
+}
+cheers.set(ENDERMAN,b=>{
+    const s=states.get(b.id);
+    if (!s || s.dead || s.demo) return;
+    s.cheerBy=system.currentTick+CHEER_WAIT;
+    if (!s.queue.length && s.air===0 && (CALM.has(s.action) || s.action==="combat_idle")) cheer(s);
+});
 function decide(s,d) {
     const b=s.boss, a=s.action;
     if (a==="spawn" && b.getProperty("infected:emerging")) { b.setProperty("infected:emerging",false); return start(s,"spawn_roar"); }
@@ -1584,6 +1594,7 @@ function decide(s,d) {
         s.queue=[];
     }
     if (transform(s)) return;
+    if (s.cheerBy>system.currentTick && !getDuelPartner(b.id)) return cheer(s);
     if (!s.target && a==="run") return start(s,"run_stop");
     if (!s.target) return s.engaged ? (s.engaged=false,start(s,"disengage")) : calm(s);
     const off=wrap(yaw(diff(s.target.location,b.location))-b.getRotation().y);

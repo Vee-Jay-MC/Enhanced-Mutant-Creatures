@@ -85,5 +85,6 @@ Use a fresh world with only this add-on enabled, then repeat the relevant checks
 - Disconnect or change dimensions during a grab. Verify release and normal movement. Check diagnostics after combat and projectile expiry.
 - Run a wand duel for each of the six pairings, then a two-against-two battle, a gauntlet and a tournament. Check that teammates take no damage and that scores match what you saw.
 - Watch the Zombie use each rage move while running, idle and mid-swing, and its victory roar. The body must stay upright with both feet planted, and hits must land when the fists do.
+- Win a wand duel with the Skeleton, Golem and Enderman. Each finishes its move, then celebrates once in a clean pose: crossbow raised, furnace vent, four-armed roar.
 - Pair each boss with at least one large and one ranged boss from another add-on. Watch for stalled fights, missed dodges and content log errors.
 - Compare four simultaneous bosses and eight simultaneous bosses on the target mobile device and multiplayer host. Verify attack warnings remain readable under every effects preset.

@@ -123,6 +123,10 @@ export function strikePose(b,name) {
         try { if (b.isValid() && b.getProperty("infected:rage_move")) b.triggerEvent("infected:finish_rage"); } catch (err) { warnOnce("Zombie pose",err); }
     },length);
 }
+// The other bosses play their victory through their own pose driver, which registers here: type -> (boss)=>void.
+// They finish the current move first, so nothing is layered and no attack is cut off.
+export const cheers=new Map();
+export const CHEER_WAIT=120;
 // Also ends a pose whose timer was lost to a reload.
 export function isPosing(b) {
     if (!b.getProperty("infected:rage_move")) return false;

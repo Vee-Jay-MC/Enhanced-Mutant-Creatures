@@ -76,17 +76,18 @@ function isValidTarget(entity) {
         const tf = entity.getComponent("minecraft:type_family");
         if (!tf) return false;
         if (tf.hasTypeFamily("mutant_zombie") || tf.hasTypeFamily("inanimate")) return false;
-        return tf.hasTypeFamily("mob");
+        // Many add-on bosses are only "monster" or have families of their own.
+        return tf.hasTypeFamily("mob") || Boolean(entity.getComponent("minecraft:health"));
     } catch {
         return false;
     }
 }
 
 function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.28, impulseVertScale = 0.92, clearFirst = true) {
-    if (combat.push(entity,dx,dz,vert)) return;
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
+    if (combat.push(entity, nx * horiz * impulseHorizScale, nz * horiz * impulseHorizScale, vert * impulseVertScale)) return;
     // The Mutant Iron Golem is too heavy to launch: it only rocks, and keeps its own momentum.
     if (entity.typeId === "infected:mutant_iron_golem") {
         try {
@@ -1038,14 +1039,14 @@ function launchMelee(target, dx, dz, uppercut, enraged) {
     const nx = distance ? dx / distance : 0, nz = distance ? dz / distance : 1;
     const start = target.location, dimension = target.dimension.id, id = target.id;
     const steps = uppercut ? 10 : 16;
-    const stride = uppercut ? (enraged ? 0.5 : 0.42) : (enraged ? 0.8 : 0.72); // Cleave travels ~11.5-12.8 blocks
+    const stride = (uppercut ? (enraged ? 0.5 : 0.42) : (enraged ? 0.8 : 0.72)) * combat.weight(target); // Cleave travels ~11.5-12.8 blocks
     const maxTravel = steps * stride;
     if (uppercut) {
         safeKnockback(target, nx, nz, enraged ? 1.3 : 1, enraged ? 2 : 1.65, 0.38, 1);
     } else {
         safeKnockback(target, nx, nz, enraged ? 10.5 : 9.0, enraged ? 0.82 : 0.72, 0.30, 1.0);
     }
-    if (combat.external(target) || target.typeId === "infected:mutant_iron_golem") return;
+    if (target.typeId === "infected:mutant_iron_golem") return;
     const token = {};
     meleeLaunches.set(id, token);
     let step = 0;

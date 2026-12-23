@@ -109,4 +109,33 @@ const lost=(e,from)=>from-e.health.currentValue;
     for (const e of [b,foe]) assert(tools.handleDuelWandHit(referee,e)); tools.handleDuelDeath(foe); foe.remove(); let posed=0;
     for (let i=0;i<140;i++) { b.props["infected:slamming"]=i<40; sim.tick(); if (b.props["infected:rage_move"]===6) { posed++; assert(i>=40,"victory during the slam"); } } assert(posed>40,"victory "+posed);
 }
+// The other three celebrate through their own pose, whatever the kill interrupted, and never on top of another clip.
+for (const [name,file,list,clip] of [["skeleton_archer","archer_clips.js","ticks","victory"],["iron_golem","golem_clips.js","POSES","idle_vent"],["enderman","enderman_clips.js","POSES","spawn_roar"]]) for (let wait=0;wait<90;wait+=15) {
+    const {sim,dummy}=ring(), tools=sim.module("battle_tools.js"), poses=sim.module(file)[list], want=(Array.isArray(poses)?poses:Object.keys(poses)).indexOf(clip); assert(want>=0,clip);
+    const b=sim.boss(name,{x:.5,y:0,z:0}), foe=sim.boss("zombie",{x:.5,y:0,z:9},180), referee={id:"referee",sendMessage(){}}; sim.steps(130);
+    for (const e of [b,foe]) assert(tools.handleDuelWandHit(referee,e)); sim.steps(80+wait);
+    b.health.currentValue=b.health.effectiveMax; tools.handleDuelDeath(foe); foe.remove(); if (wait%30) dummy(b.location.x+7,b.location.z); let posed=0, starts=0, last=null;
+    for (let i=0;i<260;i++) { sim.tick(); const pose=b.props["infected:pose"]; if (pose===want) { posed++; if (last!==want) starts++; } last=pose; }
+    assert(posed>=38,name+" "+wait+" celebrates "+posed); assert(starts<=2,name+" "+starts); assert(!b.clips?.length,name+" is never layered");
+}
+// Bosses of other add-ons are fully knockback resistant, often only "monster", and may reset their own velocity every tick: blows still throw them.
+const thrown=(name,{hp=450,tall=3.35,frozen=true,ticks=1500}={})=>{
+    const {sim}=ring(), b=sim.boss(name,{x:.5,y:0,z:0}); sim.steps(130);
+    const e=sim.spawn("other:mutant",{x:b.location.x,y:0,z:b.location.z+3},{hp,tall,radius:.7,families:["monster","othermonster"]}); e.applyKnockback=()=>{}; e.immortal=true;
+    let blows=0, best=0; const trail=[];
+    for (let i=0;i<ticks;i++) {
+        e.health.currentValue=hp; if (frozen) e.vel={x:0,y:Math.min(0,e.vel.y),z:0}; sim.tick();
+        const from=b.location, at=e.location; trail.push({...at}); const old=trail.at(-16); if (!old) continue;
+        const n=Math.hypot(old.x-from.x,old.z-from.z)||1, away=((at.x-old.x)*(old.x-from.x)+(at.z-old.z)*(old.z-from.z))/n;
+        if (away>best) best=away; if (away>2.5) { blows++; trail.length=0; }
+        if (Math.hypot(at.x-from.x,at.z-from.z)>14) { e.location={x:from.x,y:0,z:from.z+3}; trail.length=0; }
+    }
+    return {blows,best};
+};
+for (const name of ["zombie","skeleton_archer","iron_golem","enderman"]) for (const frozen of [true,false]) { const r=thrown(name,{frozen}); if (process.env.SHOW) console.log(name,frozen,r); assert(r.blows>=3 && r.best>=3,name+" throws "+JSON.stringify(r)); }
+{ // A colossus gives way less, but still gives way. Walls stop the throw.
+    const go=(hp,tall,wall)=>{ const {sim,combat}=ring(), e=sim.spawn("other:mutant",{x:.5,y:0,z:0},{hp,tall,radius:.7,families:["monster"]}); e.applyKnockback=()=>{}; const still=e.tryTeleport; if (wall) e.tryTeleport=function(p){ return p.z<wall && still.call(this,p); };
+        for (let i=0;i<20;i++) { if (i===0) combat.push(e,0,1.4,.4); e.vel={x:0,y:0,z:0}; sim.tick(); } return e.location.z; };
+    const normal=go(160,3.35), big=go(3000,8), stopped=go(160,3.35,2); assert(normal>5 && normal<9,"normal "+normal); assert(big>1 && big<normal*.5,"colossus "+big); assert(stopped<=2.01,"wall "+stopped);
+}
 console.log("PASS: rage moves under several attackers, last stand, ricochets, mines and incoming shots");

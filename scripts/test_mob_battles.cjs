@@ -4,7 +4,7 @@ const harness=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path
 const read=name=>fs.readFileSync(path.join(dir,name+".js"),"utf8");
 const load=Function("world","system","GameMode","EntityDamageCause",
     ["battle_sense","runtime","battle_tools"].map(read).join("\n").replace(/^import .*;/gm,"").replaceAll("export ","")+
-    "\nreturn {combat,handleDuelWandHit,handleDuelDeath,scoreHit,maintainActiveDuels};");
+    "\nreturn {cheers,combat,handleDuelWandHit,handleDuelDeath,scoreHit,maintainActiveDuels};");
 const sim=harness(dir), messages=[], victories=[];
 const api=load({sendMessage:m=>messages.push(m)},sim.system,{}, {entityAttack:"entityAttack"});
 const {combat}=api;
@@ -14,7 +14,8 @@ const fight=(a,b)=>{assert(api.handleDuelWandHit(referee,a));assert(api.handleDu
 for(const kind of ["zombie","iron_golem","skeleton_archer","enderman"]){
     const id="infected:mutant_"+kind;
     const a=mob(id,0), b=mob(id,4), bystander=mob(id,1);
-    a.playAnimation=clip=>victories.push(clip);
+    a.playAnimation=()=>assert.fail("a victory is never layered over the current pose");
+    api.cheers.set(id,winner=>victories.push(winner)); // each boss module registers its own pose here
     assert(!combat.mirror(a,b));
     fight(a,b);
     assert(a.props["infected:mirror"] && b.props["infected:mirror"]);
@@ -31,7 +32,7 @@ for(const kind of ["zombie","iron_golem","skeleton_archer","enderman"]){
     assert.match(messages.at(-1),/1 clashes.*\n.*24 damage, 2 hits, peak 12/);
     sim.steps(13);
     if (kind==="zombie") assert.equal(a.props["infected:rage_move"],6); // through its controller, never layered over the idle pose
-    else assert(victories.at(-1).includes(kind));
+    else assert(victories.at(-1)===a);
 }
 const a=mob("infected:mutant_zombie",1),e=mob("foreign:wyvern",8,180);
 e.isOnGround=false;e.location.y=9;

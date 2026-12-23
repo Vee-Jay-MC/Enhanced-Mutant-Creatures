@@ -459,6 +459,11 @@
                                 "test": "is_family",
                                 "subject": "other",
                                 "value": "mob"
+                              },
+                              {
+                                "test": "is_family",
+                                "subject": "other",
+                                "value": "monster"
                               }
                             ]
                           },

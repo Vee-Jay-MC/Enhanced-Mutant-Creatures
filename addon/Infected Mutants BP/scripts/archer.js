@@ -1,5 +1,5 @@
 import { combat } from "./battle_sense.js";
-import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx } from "./runtime.js";
+import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx, cheers, CHEER_WAIT } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath } from "./battle_tools.js";
 import { scoreTarget } from "./boss_brain.js";
@@ -995,6 +995,7 @@ function start(s,action,duration=ticks[action]) {
         s.boss.setProperty("infected:voice",0);
     }
     if (s.up && !movement.includes(action)) setUpper(s,null);
+    if (action==="victory") s.cheerBy=0;
     s.drift=null;
     s.flee=null;
     s.visual=s.action=action;
@@ -1072,6 +1073,7 @@ function decide(s,d) {
     if (s.up && movement.includes(s.action)) return start(s,s.action,6); // keep walking while the upper layer fires
     if (s.action==="run" && s.combo && !s.unloaded) { s.combo=false; return start(s,"shoot_quick"); }
     if (s.unloaded) { s.combo=false; return start(s,RELOAD); }
+    if (s.cheerBy>system.currentTick && !getDuelPartner(b.id)) return start(s,"victory");
     if (!s.target) return start(s,choose(["idle","idle","idle_look_around","idle_adjust_crossbow","idle_bone_crack"]));
     if (s.action.startsWith("turn_")) return start(s,"aggro");
     if (s.action==="aim" && s.quick) { s.quick=false; return start(s,"shoot"); }
@@ -1433,6 +1435,13 @@ world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount})=>{
     if (s.action==="bolt_storm_loop" && amount>=30 && combat.interrupt(b)) return start(s,"stagger");
     if (s.unloaded) return;
     if (movement.includes(s.action) || s.action==="combat_idle" || s.action==="idle_bone_crack") if (combat.interrupt(b)) start(s,amount>=30?"stagger":amount>=16?"knockback":"hurt");
+});
+// A won duel. It usually celebrates by itself as soon as the target is gone; otherwise after the current move.
+cheers.set(ARCHER,b=>{
+    const s=states.get(b.id);
+    if (!s || s.action==="victory") return;
+    s.cheerBy=system.currentTick+CHEER_WAIT;
+    if (!s.target && !s.unloaded && /^(idle|combat_idle)/.test(s.action)) start(s,"victory");
 });
 // Kills earn the big cackle (the victory pose follows once the target is gone).
 world.afterEvents.entityDie?.subscribe(({deadEntity,damageSource})=>{

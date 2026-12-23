@@ -84,8 +84,14 @@ export function berserk(b,e,tick,scale) {
     const later=(n,fn)=>system.runTimeout(()=>{
         try { if (alive()) fn(); } catch (err) { warnOnce("Zombie combo",err); }
     },n);
-    const hit=(target,power)=>{
+    // force and lift: a shove away from the Zombie for rivals of other add-ons, a tick after the blow.
+    const hit=(target,power,force=0,lift=0)=>{
         blows.set(target.id,{by:b.id,at:system.currentTick});
+        if (force) later(1,()=>{
+            if (!target.isValid()) return;
+            const ax=target.location.x-b.location.x, az=target.location.z-b.location.z, n=Math.hypot(ax,az);
+            combat.push(target,(n?ax/n:dx)*force,(n?az/n:dz)*force,lift);
+        });
         return combat.strike(b,target,power*scale,{cause:EntityDamageCause.entityAttack,damagingEntity:b});
     };
     const clear=(a,c)=>{
@@ -108,7 +114,7 @@ export function berserk(b,e,tick,scale) {
         dim.spawnParticle("infected:crystal_guard_flare",p);
         later(7,()=>{
             dim.spawnParticle("infected:crystal_nova_ring",b.location);
-            for (const t of near(b.location,6)) hit(t,16);
+            for (const t of near(b.location,6)) hit(t,16,1,.42);
         });
         return commit("Crystal Eruption",65,"rage_eruption");
     }
@@ -117,7 +123,7 @@ export function berserk(b,e,tick,scale) {
         combat.reaction(b,"counter");
         dim.spawnParticle("infected:crystal_guard_flare",p);
         later(5,()=>{
-            if (near(b.location,5).some(t=>t.id===e.id)) hit(e,24);
+            if (near(b.location,5).some(t=>t.id===e.id)) hit(e,24,1,.38);
             else s.ready=0; // slipped away: straight into the next move
         });
         return commit("Crystal Counter",80,"rage_counter");
@@ -159,7 +165,7 @@ export function berserk(b,e,tick,scale) {
                 b.applyImpulse({x:ux*.8,y:0,z:uz*.8});
                 dim.spawnParticle("infected:slam_dirt_crumble",at);
             });
-            later(13,()=>{ for (const t of near(b.location,4.5)) hit(t,24); });
+            later(13,()=>{ for (const t of near(b.location,4.5)) hit(t,24,1.1,.4); });
             return commit("Berserker Rush",55,"rage_rush");
         }
         const struck=new Set();
@@ -172,7 +178,7 @@ export function berserk(b,e,tick,scale) {
             if (!floor || floor.isAir || floor.isLiquid || !clear(tip,at)) { open=false; return; }
             tip=at;
             dim.spawnParticle("infected:slam_wave_shards",at);
-            for (const t of near(at,2.5)) if (!struck.has(t.id)) { struck.add(t.id); hit(t,18); }
+            for (const t of near(at,2.5)) if (!struck.has(t.id)) { struck.add(t.id); hit(t,18,.45,.5); }
         });
         return commit("Seismic Pursuit",85,"rage_pursuit");
     }

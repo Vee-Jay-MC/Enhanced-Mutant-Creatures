@@ -98,26 +98,49 @@ export const combat = (() => {
         if (height>=3.2 || max>=240) return .22;
         return height>=2.2 || max>=70 ? .6 : 1;
     }
-    // Only ask the engine for ordinary knockback on foreign entities. Measure
-    // displacement after the physics step and stop retrying failed pulls.
+    // How far a blow throws somebody, 1 = the full distance. Only true colossi hold their ground better.
+    function weight(e) {
+        if (!external(e)) return 1;
+        const max=hp(e)?.effectiveMax ?? 0, height=(e.getHeadLocation?.()?.y ?? e.location.y)-e.location.y;
+        return height>=6 || max>=1200 ? .35 : height>=4.8 || max>=500 ? .7 : 1;
+    }
+    // Knocks a foreign entity back at x,z,y blocks per tick. Bosses of other add-ons are usually fully knockback
+    // resistant, so applyKnockback() does nothing to them: an impulse is not affected by that. Many also reset their own
+    // velocity, so whatever distance is missing is made up in collision-checked steps.
+    const carries=new Map();
     function push(e,x,z,y) {
         if (!external(e)) return false;
         if (!e.isValid()) return true;
-        const k=mass(e), n=Math.hypot(x,z);
-        if (!k || !n) return true;
+        const n=Math.hypot(x,z), k=weight(e), v=Math.min(3,n)*k, ux=n?x/n:0, uz=n?z/n:0;
+        const p={...e.location}, dim=e.dimension.id;
+        try { e.clearVelocity(); e.applyImpulse({x:ux*v,y:y*k,z:uz*v}); } catch {}
+        const gone=()=>(e.location.x-p.x)*ux+(e.location.z-p.z)*uz;
+        const reach=Math.min(8,v*5), steps=Math.max(3,Math.round(reach*1.4)), stride=reach/steps, token={at:now()};
+        carries.set(e.id,token);
+        const carry=step=>system.runTimeout(()=>{
+            if (carries.get(e.id)!==token) return;
+            try {
+                if (!e.isValid() || e.dimension.id!==dim) return void carries.delete(e.id);
+                const q=e.location, done=gone(), gap=step*stride-done;
+                if (done<-1.5 || Math.hypot(q.x-p.x,q.z-p.z)>reach+5) return void carries.delete(e.id); // it moved by other means
+                if (gap>.05) {
+                    const s=Math.min(stride*1.25,gap);
+                    if (!e.tryTeleport({x:q.x+ux*s,y:q.y,z:q.z+uz*s},{checkForBlocks:true,keepVelocity:true})) return void carries.delete(e.id);
+                }
+                if (step<steps) carry(step+1); else carries.delete(e.id);
+            } catch { carries.delete(e.id); }
+        },1);
+        if (reach>.5) carry(1);
+        // Whoever stays put twice in a row counts as immovable for the choice of moves.
         const old=forces.get(e.id);
-        if (old?.pending) return true;
-        const f={pending:true,miss:old?.miss ?? 0,until:0,at:now()};
+        if (n<.1 || old?.pending) return true;
+        const f={pending:true,miss:old?.miss ?? 0,until:old?.until ?? 0,at:now()};
         forces.set(e.id,f);
-        const p=e.location;
-        try { e.applyKnockback(x/n,z/n,Math.min(1.5,n)*k,Math.min(.55,y)*k); }
-        catch { f.until=now()+160; f.pending=false; return true; }
         system.runTimeout(()=>{
             if (forces.get(e.id)!==f) return;
             f.pending=false;
             if (!e.isValid()) { forces.delete(e.id); return; }
-            const q=e.location;
-            f.miss=((q.x-p.x)*x+(q.z-p.z)*z)/n<.06 ? f.miss+1 : 0;
+            f.miss=gone()<.06 ? f.miss+1 : 0;
             if (f.miss>=2) { f.until=now()+160; f.miss=0; }
         },4);
         return true;
@@ -177,7 +200,7 @@ export const combat = (() => {
             finish:h.currentValue>0 && h.currentValue<=Math.min(45,h.effectiveMax*.12)};
     }
     // Scripted blows between our own bosses in duels and team fights, tuned with scripts/test_matchups.cjs so that every
-    // pairing can go either way. Against a foreign colossus the lighter two bite deeper, as they cannot shift it.
+    // pairing can go either way. Against a foreign colossus the lighter two bite deeper, as they can barely shift it.
     const edge={
         "infected:mutant_zombie":{base:640,"infected:mutant_skeleton_archer":1.5,"infected:mutant_iron_golem":2.15,"infected:mutant_enderman":.73},
         "infected:mutant_skeleton_archer":{base:480,"infected:mutant_iron_golem":2.35},
@@ -255,15 +278,15 @@ export const combat = (() => {
         return true;
     }
     function reset(id) {
-        flights.delete(id); responses.delete(id); impacts.delete(id); reactions.delete(id); finishAt.delete(id); guards.delete(id); forces.delete(id);
+        flights.delete(id); responses.delete(id); impacts.delete(id); reactions.delete(id); finishAt.delete(id); guards.delete(id); forces.delete(id); carries.delete(id);
         for (const k of records.keys()) if (k.startsWith(id+"|") || k.endsWith("|"+id)) records.delete(k);
     }
     function prune() {
         for (const [id,t] of responses) if (t<=now()) responses.delete(id);
         for (const [id,t] of finishAt) if (t<=now()) finishAt.delete(id);
-        for (const map of [guards,records,forces,impacts,flights,shots]) for (const [id,item] of map)
+        for (const map of [guards,records,forces,carries,impacts,flights,shots]) for (const [id,item] of map)
             if (now()-item.at>240) map.delete(id);
     }
-    return {teams,match,contest,leash,rival,incoming,fired,sender,brace,reaction,result,finishable,pairs,own,external,allowed,mirror,mass,push,observe,strike,protectedNow,interrupt,contact,reset,prune,
+    return {teams,match,contest,leash,rival,incoming,fired,sender,brace,reaction,result,finishable,pairs,own,external,allowed,mirror,mass,weight,push,observe,strike,protectedNow,interrupt,contact,reset,prune,
         finisher:e=>kinds.get(e?.typeId)};
 })();

@@ -1,7 +1,7 @@
 import { combat } from "./battle_sense.js";
 import { world, system, EntityDamageCause, GameMode, EquipmentSlot } from "@minecraft/server";
 
-import { loadedBosses, blockAt, terrainRay, supportsFeet, setEffectPreset, strikePose, warnOnce } from "./runtime.js";
+import { loadedBosses, blockAt, terrainRay, supportsFeet, setEffectPreset, strikePose, cheers, warnOnce } from "./runtime.js";
 
 // Victims in some boss's hand: victim id -> boss id. Shared, so two bosses never hold the same one.
 export const held = new Map();
@@ -460,29 +460,30 @@ export function maintainActiveDuels(tick) {
 }
 
 const displays={
-    [BOSS_ID]:["victory","infected:crystal_nova_ring","mob.ravager.roar"],
-    [ARCHER]:["animation.mutant_skeleton_archer.victory","infected:bolt_impact","infected.mutant.cackle"],
-    [GOLEM]:["animation.infected_mutant_iron_golem.idle_vent","infected:golem_steam_burst","infected.mutant.golem_steam"],
-    [ENDERMAN]:["animation.infected_mutant_enderman.spawn_roar","infected:ender_warp","infected.mutant.ender_roar"],
+    [BOSS_ID]:["infected:crystal_nova_ring","mob.ravager.roar"],
+    [ARCHER]:["infected:bolt_impact","infected.mutant.cackle"],
+    [GOLEM]:["infected:golem_steam_burst","infected.mutant.golem_steam"],
+    [ENDERMAN]:["infected:ender_warp","infected.mutant.ender_roar"],
 };
 function celebrate(winner,at,finisher) {
     const show=displays[winner.typeId];
     if (!show || !winner.isValid() || winner.getProperty("infected:dying")) return;
-    const [clip,particle,sound]=show,dim=winner.dimension;
+    const [particle,sound]=show,dim=winner.dimension;
     if (finisher && at) {
         dim.spawnParticle(particle,at);
         dim.playSound(sound,at,{volume:1.5,pitch:.7});
     }
     const pose=tries=>system.runTimeout(()=>{
         if (!winner.isValid() || duelPartners.has(winner.id) || winner.getProperty("infected:dying")) return;
-        // The Zombie finishes a slam or throw first, and its idle hunch would add to a layered clip.
-        if (winner.typeId===BOSS_ID && ["slamming","throwing","teleporting","vortexing","barraging","roaring"].some(k=>winner.getProperty("infected:"+k))) {
+        winner.dimension.spawnParticle(particle,winner.location);
+        // Never playAnimation(): it would add the clip on top of the current pose. These clips bring their own sound.
+        if (winner.typeId!==BOSS_ID) return cheers.get(winner.typeId)?.(winner);
+        // The Zombie finishes a slam or throw first.
+        if (["slamming","throwing","teleporting","vortexing","barraging","roaring"].some(k=>winner.getProperty("infected:"+k))) {
             if (tries) pose(tries-1);
             return;
         }
-        if (winner.typeId===BOSS_ID) strikePose(winner,clip);
-        else winner.playAnimation?.(clip,{blendOutTime:.2,stopExpression:"q.any_animation_finished || q.anim_time > 2.6"});
-        winner.dimension.spawnParticle(particle,winner.location);
+        strikePose(winner,"victory");
         winner.dimension.playSound(sound,winner.location,{volume:1.6,pitch:1});
     },12);
     pose(8);

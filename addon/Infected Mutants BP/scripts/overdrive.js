@@ -73,10 +73,10 @@ function eligible(target,boss) {
 }
 
 function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.25, impulseVertScale = 0.98) {
-    if (combat.push(entity,dx,dz,vert)) return;
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
+    if (combat.push(entity, nx * horiz * impulseHorizScale, nz * horiz * impulseHorizScale, vert * impulseVertScale)) return;
     // The Mutant Iron Golem is too heavy to launch: it only rocks, and keeps its own momentum.
     if (entity.typeId === "infected:mutant_iron_golem") {
         try {
