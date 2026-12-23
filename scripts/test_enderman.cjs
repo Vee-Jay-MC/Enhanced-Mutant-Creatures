@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
 const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
-const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,endermen,endermanLabel";
+const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,GRAB,THROW,GRIPS,PALM,thrown,snatch,clutch,endermen,endermanLabel";
 const world=seed=>create(dir,{seed,files:["enderman_clips.js","enderman.js"],names});
 const boss=(sim,at={x:.5,y:0,z:.5})=>{
     const b=sim.spawn("infected:mutant_enderman",at,{hp:1000,tall:5.2,radius:.95,families:["mutant_enderman","mob"]});
@@ -9,7 +9,7 @@ const boss=(sim,at={x:.5,y:0,z:.5})=>{
     return b;
 };
 // Skip the entrance and start fighting.
-const ready=(sim,b,target)=>{ b.props["infected:emerging"]=false; sim.tick(); const s=sim.api.states.get(b.id); Object.assign(s,{target,engaged:!!target,warpReady:Infinity,dodgeReady:Infinity}); return s; }; // teleports are switched on where they are tested
+const ready=(sim,b,target)=>{ b.props["infected:emerging"]=false; sim.tick(); const s=sim.api.states.get(b.id); Object.assign(s,{target,engaged:!!target,warpReady:Infinity,dodgeReady:Infinity,grabReady:Infinity}); return s; }; // teleports are switched on where they are tested
 
 // Entrance, idle life, then a rival behind it: turn exactly with the clip, roar, fight.
 { const sim=world(3), {api}=sim, b=boss(sim); sim.tick(); const s=api.states.get(b.id);
@@ -95,6 +95,43 @@ for (const duel of [false,true]) for (const clip of ["teleport_chain","teleport_
 { const sim=world(9), {api}=sim, b=boss(sim), ring=[0,1,2,3].map(i=>Object.assign(sim.spawn("minecraft:zombie",{x:.5+3.4*Math.cos(i*1.57),y:0,z:.5+3.4*Math.sin(i*1.57)},{hp:1e6,families:["monster","mob"]}),{still:true})), s=ready(sim,b,ring[0]), n={}; let last;
   sim.steps(6000,()=>{ if (s.combo!==last) { last=s.combo; const k=/^(spinning|four|ground|cross|crusher)/.test(last?.[0])?"sweep":"other"; n[k]=(n[k]??0)+1; } }); assert(n.sweep>n.other*.6,JSON.stringify(n)); }
 
+// Grabs. The mob is the ammunition: a zombie is caught, held alive in the hand and thrown into a rival boss.
+const caught=(sim,s,...queue)=>{ sim.api.run(s,"grab_reach"); sim.until(()=>s.action==="grab_lift" || s.action==="grab_miss",20); assert.equal(s.action,"grab_lift"); s.queue=[...queue]; return s.grab.victim; };
+const grabbed=new Set(), mob=(sim,x,z,hp=20,still=false)=>Object.assign(sim.spawn("minecraft:zombie",{x,y:0,z},{hp,families:["zombie","monster","mob"]}),{still});
+for (const near of [2,3.6,5.8]) for (const prelude of ["grab_crush","grab_punch"]) {
+  const sim=world(1), {api}=sim, b=boss(sim), z=mob(sim,.5,.5+near), g=sim.spawn("infected:mutant_iron_golem",{x:.5,y:0,z:18},{hp:1800,tall:4.9}), s=ready(sim,b,g); g.still=true; s.prey=z;
+  assert.equal(caught(sim,s,"grab_hold",prelude,"grab_throw"),z); assert.equal(sim.held.get(z.id),b.id); let top=0, last;
+  sim.until(()=>{ grabbed.add(s.action); if (s.grab) { top=Math.max(top,z.location.y); assert(z.valid && z.health.currentValue>=1); } if (last && api.thrown.size) assert(Math.hypot(z.location.x-last.x,z.location.z-last.z)<2.2,"flies without jumps"); last=api.thrown.size?{...z.location}:null; return sim.damage.some(d=>d.target===g); },160);
+  assert(top>2.5,"held up: "+top); assert.equal(sim.damage.find(d=>d.target===g).amount,api.THROW.hit); assert.equal(sim.held.size,0); assert.equal(api.thrown.size,0); assert(!z.valid,"the impact kills it"); }
+// Every finisher ends with an empty hand and a hurt victim, players included; slams also hurt whoever stands close.
+for (const type of ["minecraft:zombie","minecraft:player"]) for (const end of ["grab_slam","grab_throw","grab_throw_up","grab_release"]) {
+  const sim=world(1), {api}=sim, b=boss(sim), v=sim.spawn(type,{x:.5,y:0,z:5},{hp:100}), s=ready(sim,b,v), by=mob(sim,2.8,4.6,1e6,true); s.prey=v; assert.equal(caught(sim,s,"grab_hold",end),v);
+  let high=0, begun=false; sim.until(()=>{ grabbed.add(s.action); high=Math.max(high,v.location.y); begun||=s.action===end; return begun && s.action!==end && !api.thrown.size; },250); assert.equal(sim.held.size+api.thrown.size,0,end); assert(end==="grab_release"?v.health.currentValue===100:v.health.currentValue<=100-api.THROW.self,end+" "+v.health.currentValue);
+  if (end==="grab_slam") assert(sim.damage.some(d=>d.target===by)); if (end==="grab_throw_up") assert(high>9,"goes up: "+high); }
+// Walls stop a throw, ceilings and walls never swallow the victim.
+{ const sim=world(1), {api}=sim, b=boss(sim), z=mob(sim,.5,5,100), g=mob(sim,.5,20,1e6,true), s=ready(sim,b,g); s.prey=z; caught(sim,s,"grab_hold","grab_throw"); sim.solid=(x,y,k)=>k===12 && y<9; sim.steps(100); assert(z.location.z<12); assert(!sim.damage.some(d=>d.target===g)); assert(z.health.currentValue<100); }
+for (const end of ["grab_slam","grab_throw_up","grab_throw"]) { const sim=world(1), b=boss(sim), z=mob(sim,.5,4,100), s=ready(sim,b,z); s.prey=z; caught(sim,s,"grab_hold",end); sim.solid=(x,y,k)=>y===6 || k===5; sim.steps(120,()=>{ const p=z.location; assert(!sim.solid(Math.floor(p.x),Math.floor(p.y+.01),Math.floor(p.z)),end+" inside a block"); }); assert.equal(sim.held.size,0); }
+// Enough damage frees the victim. Death of either side, a reset or a removed boss never leaves anyone held.
+for (const how of ["hurt","victim","boss","reset","gone","demo"]) { const sim=world(1), {api}=sim, b=boss(sim), z=mob(sim,.5,5,100), s=ready(sim,b,z); s.prey=z; caught(sim,s,"grab_hold","grab_hold","grab_hold"); sim.until(()=>s.action==="grab_hold");
+  if (how==="hurt") { sim.hurt(b,api.GRAB.burden,z); sim.tick(); assert.equal(s.action,"grab_escape"); } if (how==="victim") { z.valid=false; sim.tick(); assert.equal(s.action,"grab_release"); }
+  if (how==="boss") { sim.die(b); b.valid=false; } if (how==="gone") b.valid=false; if (how==="reset") b.props["infected:reset"]=true; if (how==="demo") sim.script("infected:enderman_play","kick");
+  grabbed.add(s.action); sim.steps(2); assert.equal(sim.held.size,0,how); }
+// Out of reach it closes on air. Rival bosses, and mobs another boss is holding, cannot be grabbed; duels and bystanders stay clean.
+{ const sim=world(1), {api}=sim, b=boss(sim), z=mob(sim,.5,9), s=ready(sim,b,z); z.still=b.still=true; api.run(s,"grab_reach"); sim.until(()=>s.action==="grab_miss",20); grabbed.add("grab_miss");
+  const g=sim.spawn("infected:mutant_iron_golem",{x:.5,y:0,z:4.5},{hp:100}), p=sim.spawn("minecraft:player",{x:1,y:0,z:4.5},{hp:20}); s.target=g; s.grabReady=0; assert.equal(api.snatch(s),false,"nobody to grab");
+  z.location={x:-1,y:0,z:4.5}; sim.held.set(z.id,"other"); assert.equal(api.snatch(s),false); sim.held.clear(); sim.duels.set(b.id,g.id); assert.equal(api.snatch(s),false,"duel"); sim.duels.clear(); assert.equal(api.snatch(s),true); assert.equal(s.prey,z); }
+// Trading blows with one rival: the victim is swung round and beaten into it, wherever it was picked up.
+for (const side of [-1,1]) for (let seed=1;seed<=5;seed++) { const sim=world(seed*17), {api}=sim, b=boss(sim), g=sim.spawn("infected:mutant_iron_golem",{x:.5,y:0,z:4.1},{hp:1e6,tall:4.9}), z=mob(sim,.5+side*3.4,1.2,60), s=ready(sim,b,g); g.still=b.still=true; s.grabReady=0;
+  assert(api.snatch(s)); assert.equal(s.prey,z); sim.until(()=>s.action==="grab_slam",130); sim.steps(30); assert(sim.damage.filter(d=>d.target===g && d.amount===api.GRAB.dirt).length===2,"both slams reach the rival"); }
+// A mark that charges in during the hold is still hit, and a throw never flies backwards.
+for (const late of [0,1]) for (let seed=1;seed<=5;seed++) { const sim=world(seed*23), {api}=sim, b=boss(sim), g=sim.spawn("infected:mutant_iron_golem",{x:.5,y:0,z:12.5},{hp:1e6,tall:4.9}), z=mob(sim,.5,4.5,60), s=ready(sim,b,g); g.still=b.still=true; s.prey=z;
+  caught(sim,s,"grab_hold",late?"grab_throw":"finish"); s.mark=g; let far=0; sim.until(()=>{ if (s.action===(late?"grab_throw":"grab_hold")) g.location.z=Math.max(4.5,g.location.z-(late?.8:.6)); if (api.thrown.size) { assert(z.location.z>=far-.01,"backwards"); far=z.location.z; } return sim.damage.some(d=>d.target===g); },160); }
+// Another boss may pluck it out of the air.
+{ const sim=world(1), {api}=sim, b=boss(sim), g=mob(sim,.5,24,1e6,true), z=mob(sim,.5,5,60), s=ready(sim,b,g); s.prey=z; caught(sim,s,"grab_hold","grab_throw"); sim.until(()=>api.thrown.size,80); sim.steps(3); sim.held.set(z.id,"other"); z.still=true; const at={...z.location}; sim.steps(6); assert.deepEqual(z.location,at); assert.equal(api.thrown.size,0); assert.equal(sim.held.get(z.id),"other"); }
+// In a real brawl with a rival boss it throws the small fry at it.
+{ let hits=0; for (let seed=1;seed<=6;seed++) { const sim=world(seed*31), {api}=sim, b=boss(sim), g=sim.spawn("infected:mutant_iron_golem",{x:.5,y:0,z:14},{hp:1e6,tall:4.9}), s=ready(sim,b,g); g.still=true; s.grabReady=0;
+  sim.steps(2500,()=>{ if (sim.system.currentTick%80===0) mob(sim,b.location.x+3,b.location.z+3); if (sim.system.currentTick%200===0) b.location={x:.5,y:0,z:.5}; }); hits+=sim.damage.filter(d=>d.target===g && d.amount===api.THROW.hit).length; } assert(hits>=3,"throws in play: "+hits); }
+
 // Nothing is hit behind it or out of range.
 { const sim=world(1), {api}=sim, b=boss(sim), far=sim.spawn("minecraft:zombie",{x:.5,y:0,z:14}), back=sim.spawn("minecraft:zombie",{x:.5,y:0,z:-4}), s=ready(sim,b,far);
   far.still=back.still=true; api.run(s,"punch_upper_right"); sim.steps(20); assert.equal(sim.damage.length,0); }
@@ -104,7 +141,7 @@ for (const duel of [false,true]) for (const clip of ["teleport_chain","teleport_
   api.run(s,"kick"); sim.steps(30); assert(v.location.z>7,"kicked away: "+v.location.z); assert(sim.damage.every(d=>d.target!==mate)); }
 
 // Long fights use every combat pose; properties stay valid and it keeps landing hits.
-const poses=new Set();
+const poses=new Set([...grabbed,"grab_reach"]);
 for (let seed=1;seed<=14;seed++) {
   const sim=world(seed*7919), {api}=sim, b=boss(sim), v=sim.spawn(seed%2?"minecraft:player":"minecraft:zombie",{x:.5,y:0,z:18},{hp:1e6});
   if (seed%3===0) sim.solid=(x,y,z)=>(Math.abs(x)===26 || Math.abs(z)===26) && y<7 || y===0 && x%9===4 && z%7===3;
@@ -136,4 +173,4 @@ for (let seed=1;seed<=14;seed++) {
 
 const {POSES,FIDGETS}=world(1).api, calm=new Set(["spawn","spawn_roar","aggro","idle","walk_start","walk","walk_stop","turn_right",...FIDGETS]);
 assert.deepEqual(POSES.filter(p=>!poses.has(p) && !calm.has(p)),[],"every clip is reachable in play");
-console.log(`PASS: Mutant Enderman entrance, idle life, turns, every melee and signature blow, chase, jumps and landings, preview, death, teleports, enemy hopping, dodges and crowd control (${poses.size} combat poses)`);
+console.log(`PASS: Mutant Enderman entrance, idle life, turns, every melee and signature blow, chase, jumps and landings, preview, death, teleports, enemy hopping, dodges, crowd control, grabs and thrown mobs (${poses.size} combat poses)`);

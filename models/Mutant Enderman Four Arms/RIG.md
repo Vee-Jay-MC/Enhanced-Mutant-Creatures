@@ -138,6 +138,27 @@ teleport_slam's height comes from the Root bone, so place the entity on the grou
 Do not blend out of teleport_out or teleport_dodge. Mid-clip teleport moments are in `WARPS` in the exporter.
 Check with `python scripts/check_melee.py teleport`. The flicker checker also lists squeezed faces, which are harmless.
 
+## Grab library
+
+`python scripts/grab.py --save` rebuilds these 11 clips. Run it after `melee.py`. The upper right hand holds the victim.
+
+| Clip | Seconds | Starts / ends on | Victim is affected at |
+|---|---:|---|---:|
+| grab_reach | 0.60 | stance / reach | caught at the end |
+| grab_miss | 1.50 | reach / stance | |
+| grab_lift | 0.90 | reach / hold | 0.10 |
+| grab_hold | 0.80 loop | hold / hold | |
+| grab_crush | 1.70 | hold / hold | 0.40, 0.95 |
+| grab_punch | 1.90 | hold / hold | 0.43, 0.97 |
+| grab_slam | 2.40 | hold / stance | 0.50, 1.15 (lets go) |
+| grab_throw | 2.10 | hold / stance | 0.62 (lets go) |
+| grab_throw_up | 2.00 | hold / stance | 0.58 (lets go) |
+| grab_release | 1.40 | hold / stance | 0.36 (lets go) |
+| grab_escape | 1.70 | hold / stance | 0.10 (breaks free) |
+
+These times live in `GRIPS` in the exporter, which also solves the palm position on every tick (`PALM`).
+Check with `python scripts/check_melee.py grab` (it also compares the shared seams).
+
 ## Minecraft export
 
 From the repository root, after changing the model or clips:

@@ -83,6 +83,17 @@
         "teleport_chain": "animation.infected_mutant_enderman.teleport_chain",
         "teleport_recover": "animation.infected_mutant_enderman.teleport_recover",
         "teleport_fakeout": "animation.infected_mutant_enderman.teleport_fakeout",
+        "grab_reach": "animation.infected_mutant_enderman.grab_reach",
+        "grab_miss": "animation.infected_mutant_enderman.grab_miss",
+        "grab_lift": "animation.infected_mutant_enderman.grab_lift",
+        "grab_hold": "animation.infected_mutant_enderman.grab_hold",
+        "grab_crush": "animation.infected_mutant_enderman.grab_crush",
+        "grab_punch": "animation.infected_mutant_enderman.grab_punch",
+        "grab_slam": "animation.infected_mutant_enderman.grab_slam",
+        "grab_throw": "animation.infected_mutant_enderman.grab_throw",
+        "grab_throw_up": "animation.infected_mutant_enderman.grab_throw_up",
+        "grab_release": "animation.infected_mutant_enderman.grab_release",
+        "grab_escape": "animation.infected_mutant_enderman.grab_escape",
         "actions": "controller.animation.infected_mutant_enderman"
       },
       "scripts": {

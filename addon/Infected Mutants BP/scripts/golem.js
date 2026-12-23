@@ -1,5 +1,5 @@
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
-import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath } from "./battle_tools.js";
+import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath, held } from "./battle_tools.js";
 import { ticks, RATES, POSES, LOOPS, LAYERS, CUES, CONFLICTS, POINTS } from "./golem_clips.js";
 
 // Mutant Iron Golem. One full-body pose at a time (infected:pose) plus independent machine
@@ -55,7 +55,7 @@ const REACH=6;
 const isSwing=clip=>!!(MELEE[clip] || SAW[clip] || clip==="saw_spin");
 const RUNNING=/^(run|run_start|overdrive_run)$/, SHOOTING=/^(cannon_(raise|aim|fire|burst|reload|charge_)|barrage_(deploy|aim|fire))/;
 
-const states=new Map(), shots=new Map(), pools=new Map(), waves=new Set(), held=new Map(), retryAt=new Map();
+const states=new Map(), shots=new Map(), pools=new Map(), waves=new Set(), retryAt=new Map();
 
 // --- maths and world helpers ---------------------------------------------------------------
 const choose=list=>list[Math.floor(Math.random()*list.length)];

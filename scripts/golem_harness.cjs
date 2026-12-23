@@ -54,17 +54,17 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
     };
     let loop, hurt, die, script;
     sim.system={currentTick:100,runInterval:f=>loop=f,afterEvents:{scriptEventReceive:{subscribe:f=>script=f}}};
-    sim.arena={damageMultiplier:1,hpMultiplier:1};
+    sim.held=new Map(); sim.arena={damageMultiplier:1,hpMultiplier:1};
     sim.duelDeaths=[]; sim.duels=new Map(); sim.scaled=[];
     const world={afterEvents:{entityHurt:{subscribe:f=>hurt=f},entityDie:{subscribe:f=>die=f}},sendMessage(){},getDimension:id=>id==="overworld"?dim:{getEntities:()=>[]}};
     const source=files.map(f=>fs.readFileSync(path.join(dir,f),"utf8")).join("\n");
     const math=Object.create(Math,{random:{value:()=>sim.random()}});
     for (const k of Object.getOwnPropertyNames(Math)) if (k!=="random") Object.defineProperty(math,k,{value:Math[k]});
-    sim.api=Function("world","system","GameMode","EntityDamageCause","arenaState","applyBossScaling","getDuelPartner","handleDuelDeath","Math","console",
+    sim.api=Function("world","system","GameMode","EntityDamageCause","arenaState","applyBossScaling","getDuelPartner","handleDuelDeath","held","Math","console",
         source.replace(/^import .*;/gm,"").replaceAll("export ","")+
         "\nreturn {"+names+"};"
     )(world,sim.system,{creative:"creative",spectator:"spectator"},{entityAttack:"entityAttack",entityExplosion:"entityExplosion"},sim.arena,
-        b=>sim.scaled.push(b.id),id=>sim.duels.get(id) ?? null,b=>sim.duelDeaths.push(b.id),
+        b=>sim.scaled.push(b.id),id=>sim.duels.get(id) ?? null,b=>sim.duelDeaths.push(b.id),sim.held,
         math,{warn:m=>sim.warnings.push(m)});
     sim.golem=(at={x:.5,y:0,z:.5})=>{
         const b=sim.spawn("infected:mutant_iron_golem",at,{hp:1800,tall:4.9,radius:1.2,families:["mutant_iron_golem","mob"]});
@@ -88,7 +88,7 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
             for (const k of ["x","z"]) if (!filled({...p,[k]:p[k]+v[k]+Math.sign(v[k])*e.radius,y:p.y+1.01})) p[k]+=v[k]; else v[k]=0;
             let y=p.y+v.y;
             if (v.y<=0) { const c={...p,y:y-.001}; if (filled(c)) { y=Math.floor(c.y)+1; v.y=0; e.isOnGround=true; } else e.isOnGround=false; }
-            else e.isOnGround=false;
+            else { e.isOnGround=false; for (let h=p.y+e.tall;h<=y+e.tall+.2;h+=.2) if (filled({...p,y:Math.min(h,y+e.tall)})) { y=p.y; v.y=0; break; } }
             p.y=y;
             v.y=e.isOnGround?0:(v.y-.08)*.98; v.x*=e.isOnGround?.546:.91; v.z*=e.isOnGround?.546:.91;
         }

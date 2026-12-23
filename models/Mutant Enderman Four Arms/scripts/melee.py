@@ -8,6 +8,7 @@ Units: model units, front is -Z. "Lead" clips are written for the R side (+X)
 and mirrored. Arm x is measured outward from the arm's own side.
 """
 import sys, json
+from functools import lru_cache
 from animate import *
 from flicker import rot
 
@@ -264,7 +265,9 @@ def spline(T,V,hits,t):
 # Extras for clips in combos.py. open: ends that join another clip instead of the stance,
 # keys may then lie outside the clip. seam: clip whose first frame those ends must match.
 # spin: t -> (root yaw in degrees, step height). extra: t -> tracks laid over the solved pose.
+# join: end -> (clip, frame) whose exact pose that open end must meet.
 SETUP={}
+@lru_cache(None)
 def build(name):
     make,m=CLIPS[name];d,keys=make();o=SETUP.get(name,{});opened=o.get('open','');spin=o.get('spin')
     for k in keys:k['t']=round(k['t']*30)/30
@@ -369,7 +372,9 @@ def build(name):
             if b=='ApronFront':p[b][0]=max(x[0],goal[0])
     jumps={}
     seam=raw[0] if opened and 'seam' not in o else build(o['seam'])[1][0] if opened else None
-    last=raw[-1] if opened and 'seam' not in o and not o.get('loop') else seam
+    join=lambda end:build(o['join'][end][0])[1][o['join'][end][1]]
+    if 'a' in o.get('join',{}):seam=join('a')
+    last=join('z') if 'z' in o.get('join',{}) else raw[-1] if opened and 'seam' not in o and not o.get('loop') else seam
     for k in frames[0]:
         want=np.array(P0.get(k,[1,1,1] if k.endswith('.scale') else [0,0,0]),float)
         vals=np.array([p[k] for p in frames]);want0=want

@@ -1,5 +1,7 @@
 import { world, system, EntityDamageCause, GameMode, EquipmentSlot } from "@minecraft/server";
 
+// Victims in some boss's hand: victim id -> boss id. Shared, so two bosses never hold the same one.
+export const held = new Map();
 export const DUEL_WAND_ID = "infected:duel_wand";
 export const CATALYST_ID = "infected:mutant_catalyst";
 const BOSS_ID = "infected:mutant_zombie";
