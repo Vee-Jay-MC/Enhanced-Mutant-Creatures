@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ADDON_DIR = ROOT / "addon"
@@ -283,7 +284,7 @@ def validate_enderman():
     model, geo, clips, names = X.build()
     poses = X.shipped_poses()
     same = lambda path, data: read_json(path) == json.loads(json.dumps(data))
-    assert sorted(poses) == sorted(names) and len(names) == 88
+    assert sorted(poses) == sorted(names) and len(names) == 103
     assert same(RP_DIR / f"models/entity/{name}.geo.json", geo), "run export_enderman.py"
     assert same(RP_DIR / f"animations/{name}.animation.json", {"format_version": "1.8.0", "animations": clips}), "run export_enderman.py"
     assert same(RP_DIR / f"animation_controllers/{name}.animation_controllers.json",
@@ -336,7 +337,8 @@ def validate_enderman():
     for event in set(re.findall(r'cry\(s,"(\w+)"', script)):
         assert bank["infected.mutant." + event]["sounds"], event
     particles = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
-    assert set(re.findall(r'"(infected:(?:slam|ender)_\w+)"', script)) <= particles
+    assert set(re.findall(r'"(infected:(?:slam|ender)_\w+)"', script)) - {"infected:ender_minion"} <= particles
+    assert "minecraft:timer" in read_json(BP_DIR / "entities/ender_minion.json")["minecraft:entity"]["components"]
     lang = (RP_DIR / "texts/en_US.lang").read_text(encoding="utf-8")
     assert f"item.spawn_egg.entity.infected:{name}.name=" in lang and f"entity.infected:{name}.name=" in lang
 
@@ -426,17 +428,28 @@ def validate_skeleton():
 
 
 def check_js_and_tests(bp_root: pathlib.Path, label: str) -> None:
-    for js in sorted((bp_root / "scripts").glob("*.js")):
-        subprocess.run(["node", "--check", str(js)], check=True)
-    for test_file in sorted(SCRIPTS_DIR.glob("test_*.cjs")):
+    def run(args: list[str], src: str | None = None) -> str:
+        done = subprocess.run(["node", *args], input=src, capture_output=True, text=True, encoding="utf-8")
+        if done.returncode:
+            raise RuntimeError(f"[{label}] {args}: {done.stdout}{done.stderr}")
+        return done.stdout
+
+    def test(test_file: pathlib.Path) -> str:
         if bp_root == BP_DIR:
-            subprocess.run(["node", str(test_file)], check=True)
-        else:
-            src = test_file.read_text(encoding="utf-8").replace(
-                'path.join(__dirname, "../addon/Infected Mutants BP/',
-                "path.join(" + json.dumps(str(bp_root)) + ', "',
-            )
-            subprocess.run(["node", "-e", src], check=True)
+            return run([str(test_file)])
+        src = test_file.read_text(encoding="utf-8").replace(
+            'path.join(__dirname, "../addon/Infected Mutants BP/',
+            "path.join(" + json.dumps(str(bp_root)) + ', "',
+        )
+        try:
+            return run(["-"], src)  # through stdin: long tests do not fit on a command line
+        except RuntimeError as error:
+            raise RuntimeError(f"{test_file.name}: {error}") from None
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(lambda js: run(["--check", str(js)]), sorted((bp_root / "scripts").glob("*.js"))))
+        for out in pool.map(test, sorted(SCRIPTS_DIR.glob("test_*.cjs"))):
+            print(out, end="")
     print(f"[{label}] JS syntax & all unit tests PASS")
 
 

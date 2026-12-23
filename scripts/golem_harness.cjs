@@ -36,7 +36,7 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
                 (!q.location || Math.hypot(e.location.x-q.location.x,e.location.y-q.location.y,e.location.z-q.location.z)<=q.maxDistance));
         },
         playSound:name=>sim.sounds.push(name), spawnParticle:(name,at)=>sim.particles.push({name,at}),
-        spawnEntity(typeId,at) { return sim.spawn(typeId,at,{families:["inanimate"],hp:0,still:true}); }
+        spawnEntity(typeId,at) { return sim.spawn(typeId,at,typeId.endsWith("_minion")?{families:["mutant_enderman","monster","mob"],hp:30,still:true}:{families:["inanimate"],hp:0,still:true}); }
     };
     let ids=0;
     sim.spawn=(typeId,location,{hp=20,tall=1.8,radius=.3,families=["mob"],still=false,mode="survival"}={})=>{

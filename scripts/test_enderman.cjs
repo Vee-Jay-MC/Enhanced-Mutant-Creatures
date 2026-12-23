@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
 const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
-const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,GRAB,THROW,GRIPS,PALM,BLOCK,TOSSES,LOOKS,rocks,holes,haul,thrown,snatch,clutch,endermen,endermanLabel";
+const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,GRAB,THROW,GRIPS,PALM,BLOCK,TOSSES,LOOKS,rocks,holes,haul,thrown,snatch,clutch,endermen,endermanLabel,VOID,CASTS,bolts,cast";
 const world=seed=>create(dir,{seed,files:["enderman_clips.js","enderman.js"],names});
 const boss=(sim,at={x:.5,y:0,z:.5})=>{
     const b=sim.spawn("infected:mutant_enderman",at,{hp:1000,tall:5.2,radius:.95,families:["mutant_enderman","mob"]});
@@ -9,7 +9,7 @@ const boss=(sim,at={x:.5,y:0,z:.5})=>{
     return b;
 };
 // Skip the entrance and start fighting.
-const ready=(sim,b,target)=>{ b.props["infected:emerging"]=false; sim.tick(); const s=sim.api.states.get(b.id); Object.assign(s,{target,engaged:!!target,warpReady:Infinity,dodgeReady:Infinity,grabReady:Infinity,blockReady:Infinity}); return s; }; // teleports are switched on where they are tested
+const ready=(sim,b,target)=>{ b.props["infected:emerging"]=false; sim.tick(); const s=sim.api.states.get(b.id); Object.assign(s,{target,engaged:!!target,warpReady:Infinity,dodgeReady:Infinity,grabReady:Infinity,blockReady:Infinity,voidReady:Infinity}); return s; }; // teleports are switched on where they are tested
 
 // Entrance, idle life, then a rival behind it: turn exactly with the clip, roar, fight.
 { const sim=world(3), {api}=sim, b=boss(sim); sim.tick(); const s=api.states.get(b.id);
@@ -167,6 +167,52 @@ for (const how of ["lost","reset","fall","die"]) { const sim=world(1), {api}=sim
 // It reaches for them on its own.
 { let n=0; for (let seed=1;seed<=4;seed++) { const sim=world(seed*41), b=boss(sim), g=giant(sim,.5,15), s=ready(sim,b,g); s.blockReady=0; let was; sim.steps(1500,()=>{ if (sim.system.currentTick%120===0) b.location={x:.5,y:0,z:.5}; if (s.action!==was) { was=s.action; if (/^block_pickup/.test(was)) n++; } }); } assert(n>=6,"block throws in play: "+n); }
 
+// Spells. Every one is aimed at mobs: crowds, or a rival boss out of reach.
+const spell=(sim,s,...clips)=>{ sim.api.run(s,...clips); const last=clips[clips.length-1]; sim.until(()=>{ grabbed.add(s.action); return s.action===last && s.age>=sim.api.ticks[last]-1; },400); };
+const hitsOn=(sim,e)=>sim.damage.filter(d=>d.target===e), total=(sim,e)=>hitsOn(sim,e).reduce((n,d)=>n+d.amount,0);
+const CHARGE=["ender_charge_start","ender_charge_loop"], BEAM=["void_beam_start","void_beam_loop","void_beam_loop","void_beam_loop","void_beam_end"], VORTEX=["void_vortex_start","void_vortex_loop","void_vortex_loop","void_vortex_loop","void_vortex_end"];
+{ const sim=world(1), b=boss(sim), g=giant(sim,.5,18), by=mob(sim,2.6,18,1e6,true), s=ready(sim,b,g); spell(sim,s,...CHARGE,"ender_blast");
+  assert.equal(hitsOn(sim,g).length,1,"one orb, one hit"); assert(total(sim,g)>=30); assert(total(sim,by)>0,"splash"); assert.equal(sim.api.bolts.size,0); }
+{ const sim=world(1), b=boss(sim), foes=[-6,0,6].map(x=>mob(sim,x,14,1e6,true)), s=ready(sim,b,foes[1]); spell(sim,s,...CHARGE,"ender_barrage"); sim.steps(20);
+  for (const e of foes) assert(total(sim,e)>0,"the barrage spreads"); }
+{ const sim=world(1), b=boss(sim), row=[8,14,20].map(z=>mob(sim,.5,z,1e6,true)), off=mob(sim,7,14,1e6,true), s=ready(sim,b,row[0]); spell(sim,s,...BEAM);
+  for (const e of row) assert(total(sim,e)>=18,"pierces the whole line: "+total(sim,e)); assert.equal(total(sim,off),0); }
+{ const sim=world(1), b=boss(sim), g=giant(sim,.5,20), s=ready(sim,b,g); sim.solid=(x,y,z)=>z===10 && y<9; spell(sim,s,...BEAM); spell(sim,s,...CHARGE,"ender_blast"); sim.steps(40);
+  assert.equal(total(sim,g),0,"walls stop beam and orb"); assert.equal(sim.api.bolts.size,0); }
+{ const sim=world(1), b=boss(sim), a=mob(sim,.5,13,1e6), g=giant(sim,4,13), back=mob(sim,.5,-10,1e6), s=ready(sim,b,a); g.typeId="infected:mutant_iron_golem"; g.still=false;
+  const was=g.location.z; spell(sim,s,"gravity_pull"); assert(a.location.z<6,"dragged in: "+a.location.z); assert(g.location.z<was-1 && g.location.z>a.location.z+1,"bosses resist"); assert.equal(back.location.z,-10); assert.equal(sim.damage.length,0); }
+for (const clip of ["gravity_push","ender_scream","void_explosion"]) {
+  const sim=world(1), b=boss(sim), ring=[0,1,2,3].map(i=>mob(sim,.5+4.5*Math.cos(i*1.57),.5+4.5*Math.sin(i*1.57),1e6)), s=ready(sim,b,ring[0]), pal=sim.spawn("infected:ender_minion",{x:3,y:0,z:3},{families:["mutant_enderman","monster"],hp:30}); spell(sim,s,clip);
+  for (const e of ring) { assert(total(sim,e)>0,clip+" hits all around"); assert(Math.hypot(e.location.x-.5,e.location.z-.5)>6,clip+" throws them back"); }
+  assert.equal(total(sim,pal),0,"never its own side"); }
+{ const sim=world(1), b=boss(sim), pack=[[-4,14],[4,14],[0,18],[0,10]].map(([x,z])=>mob(sim,x,z,1e6)), s=ready(sim,b,pack[0]); sim.api.run(s,...VORTEX);
+  sim.until(()=>s.action==="void_vortex_end",200); const well=s.well; for (const e of pack) assert(Math.hypot(e.location.x-well.x,e.location.z-well.z)<2,"gathered"); const before=pack.map(e=>total(sim,e)); let top=0; sim.steps(20,()=>top=Math.max(top,...pack.map(e=>e.location.y)));
+  pack.forEach((e,i)=>assert(total(sim,e)-before[i]>=14,"collapse")); assert(top>1.5,"tossed up"); VORTEX.forEach(c=>grabbed.add(c)); }
+// Summoned Endermen: a handful, never doubled past the cap, gone with their master, none in duels.
+{ const sim=world(1), b=boss(sim), g=giant(sim,.5,15), s=ready(sim,b,g), count=()=>sim.entities.filter(e=>e.valid && e.typeId==="infected:ender_minion").length;
+  spell(sim,s,"summon_minions"); assert.equal(count(),3); spell(sim,s,"combat_idle","summon_minions"); assert.equal(count(),4); sim.die(b); assert.equal(count(),0); }
+{ const sim=world(1), b=boss(sim), g=giant(sim,.5,15), by=sim.spawn("minecraft:player",{x:3,y:0,z:3},{hp:1e6}), s=ready(sim,b,g); sim.duels.set(b.id,g.id); spell(sim,s,"summon_minions"); assert(!sim.entities.some(e=>e.typeId==="infected:ender_minion"));
+  for (const c of ["gravity_push","ender_scream","void_explosion"]) spell(sim,s,c); assert.equal(total(sim,by),0,"bystanders are safe in duels"); }
+// A lost target or an interrupted cast leaves nothing behind.
+{ const sim=world(1), b=boss(sim), v=mob(sim,.5,14,20), s=ready(sim,b,v); sim.api.run(s,...VORTEX); sim.until(()=>s.action==="void_vortex_loop"); v.valid=false; sim.until(()=>s.action==="disengage",400); assert.equal(s.well,null); }
+// Killing the first victim does not end a spell the others are still caught in.
+{ const sim=world(1), b=boss(sim), weak=mob(sim,.5,8,6,true), tough=mob(sim,.5,15,1e6,true), s=ready(sim,b,weak); let n=0; sim.api.run(s,...BEAM); sim.until(()=>{ if (s.action==="void_beam_loop") n++; return s.action==="void_beam_end"; },200);
+  assert(!weak.valid); assert(n>=3*sim.api.ticks.void_beam_loop-1,"beam ran "+n); assert(total(sim,tough)>=18); }
+{ const sim=world(1), b=boss(sim), weak=mob(sim,.5,14,4), tough=mob(sim,4,14,1e6), s=ready(sim,b,weak); let n=0; sim.api.run(s,...VORTEX); sim.until(()=>{ if (s.action==="void_vortex_loop") n++; return s.action==="void_vortex_end"; },200);
+  assert(!weak.valid); assert(n>=3*sim.api.ticks.void_vortex_loop-1,"vortex ran "+n); sim.steps(20); assert(total(sim,tough)>=20); }
+// On a hill the summoned Endermen stand on the ground next to it.
+{ const sim=world(1); sim.solid=(x,y,z)=>y<5 || x>1 && y<6; const b=boss(sim,{x:.5,y:5,z:.5}), g=giant(sim,.5,15), s=ready(sim,b,g); g.location.y=5; spell(sim,s,"summon_minions"); const list=sim.entities.filter(e=>e.typeId==="infected:ender_minion");
+  assert.equal(list.length,3); for (const e of list) assert.equal(e.location.y,e.location.x>=2?6:5); }
+// Left alone in a real brawl (packs of zombies walking in, sometimes a rival boss) it uses all of them.
+{ const used={}; for (let seed=1;seed<=12;seed++) { const sim=world(seed*53), b=boss(sim), rival=seed%3===0, pack=[]; let g;
+  const wave=()=>{ for (let i=0;i<4;i++) { const a=sim.random()*6.28; pack.push(mob(sim,b.location.x+20*Math.cos(a),b.location.z+20*Math.sin(a),20)); } };
+  if (rival) { g=giant(sim,.5,22); g.typeId="infected:mutant_iron_golem"; g.still=false; pack.push(g); } else wave();
+  const s=ready(sim,b,pack[0]); Object.assign(s,{voidReady:0,warpReady:0,grabReady:0,blockReady:0,dodgeReady:0}); let was;
+  sim.steps(3000,()=>{ for (const e of pack) { const x=b.location.x-e.location.x, z=b.location.z-e.location.z, n=Math.hypot(x,z); if (e.valid && !sim.held.has(e.id) && n>3) { e.location.x+=x/n*.1; e.location.z+=z/n*.1; } }
+    if (sim.system.currentTick%(rival?400:160)===0 && pack.filter(e=>e.valid).length<8) wave();
+    if (s.action!==was) { was=s.action; used[was]=(used[was]??0)+1; } }); assert(s.minions.length<=4); }
+  for (const c of ["ender_blast","ender_barrage","void_beam_start","void_vortex_start","gravity_pull","gravity_push","ender_scream","void_explosion","summon_minions"]) assert(used[c]>=3,c+" "+JSON.stringify(used)); if (process.env.COUNTS) console.log(used); }
+
 // Nothing is hit behind it or out of range.
 { const sim=world(1), {api}=sim, b=boss(sim), far=sim.spawn("minecraft:zombie",{x:.5,y:0,z:14}), back=sim.spawn("minecraft:zombie",{x:.5,y:0,z:-4}), s=ready(sim,b,far);
   far.still=back.still=true; api.run(s,"punch_upper_right"); sim.steps(20); assert.equal(sim.damage.length,0); }
@@ -208,4 +254,4 @@ for (let seed=1;seed<=14;seed++) {
 
 const {POSES,FIDGETS}=world(1).api, calm=new Set(["spawn","spawn_roar","aggro","idle","walk_start","walk","walk_stop","turn_right",...FIDGETS]);
 assert.deepEqual(POSES.filter(p=>!poses.has(p) && !calm.has(p)),[],"every clip is reachable in play");
-console.log(`PASS: Mutant Enderman entrance, idle life, turns, every melee and signature blow, chase, jumps and landings, preview, death, teleports, enemy hopping, dodges, crowd control, grabs, thrown mobs and blocks (${poses.size} combat poses)`);
+console.log(`PASS: Mutant Enderman entrance, idle life, turns, every melee and signature blow, chase, jumps and landings, preview, death, teleports, enemy hopping, dodges, crowd control, grabs, thrown mobs and blocks, spells and summons (${poses.size} combat poses)`);

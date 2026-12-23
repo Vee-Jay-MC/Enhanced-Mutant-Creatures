@@ -222,12 +222,13 @@ def reduce_keys(values,tolerance):
     return sorted(keep)
 
 def save():
-    """Keyframe ids are left out: Blockbench makes its own, and they were a third of the file
+    """Keyframe ids and the default interpolation are left out: Blockbench fills them in, and they were half the file
     (Blocksmith refuses files over 32 MB)."""
     for a in model['animations']:
         for b in a['animators'].values():
             for k in b['keyframes']:
                 k.pop('uuid',None)
+                if k.get('interpolation')=='linear':del k['interpolation']
                 for p in k['data_points']:
                     for c,v in p.items():
                         if v in ('0.0','-0.0'):p[c]='0'

@@ -1,13 +1,13 @@
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath, held } from "./battle_tools.js";
-import { ticks, POSES, LOOPS, CONTACTS, BLOWS, WARPS, GRIPS, PALM, TOSSES, LOOKS } from "./enderman_clips.js";
+import { ticks, POSES, LOOPS, CONTACTS, BLOWS, WARPS, GRIPS, PALM, TOSSES, LOOKS, CASTS } from "./enderman_clips.js";
 
 // Mutant Enderman. One full-body pose at a time (infected:pose). enderman_clips.js is generated
 // from the model, so contact ticks and fist positions always follow the animations.
 // Built for mob battles first: it hunts rival mobs before players, jumps between them and
 // picks sweeping moves when it is surrounded. It also snatches
 // smaller mobs and uses them as ammunition against its rivals, and tears
-// blocks out of the ground to throw from afar. Still to come: stagger, phases and its own death sequence.
+// blocks out of the ground to throw from afar. Spells answer crowds and distance. Still to come: stagger, phases and its own death sequence.
 const ENDERMAN="infected:mutant_enderman";
 
 // --- balance -------------------------------------------------------------------------------
@@ -51,6 +51,14 @@ export const THROW={ speed:1.15, from:7, range:28, hit:30, splash:16, radius:2.6
 // Dug holes close again after heal ticks. Nothing is dug while arena griefing is off.
 export const BLOCK={ chance:.3, close:.1, rest:190, from:6.5, range:28, single:30, volley:15, splash:8, radius:1.8, speed:1.5, gravity:.05,
     shard:22, cone:8, bash:12, sore:20, shatter:45, heal:400 };
+// Ender and void spells. rest: ticks between spells; far/near/crowd: chance per decision at range, up close and when mobbed.
+export const VOID={ rest:170, far:.5, near:.15, crowd:.4, from:6.5, range:26,
+    blast:{ power:36, splash:14, radius:3, speed:1.25, turn:.05 }, bolt:{ power:9, splash:0, radius:0, speed:1.5, turn:.12 },
+    beam:{ power:6, every:5, reach:28, width:.7, turn:2.4 },             // pierces everyone in line
+    pull:{ reach:16, angle:42, step:.5, stop:3.2 }, push:{ power:14, radius:8, travel:12, lift:.6 },
+    vortex:{ radius:8, step:.34, power:3, every:10, collapse:28, core:5, loops:3 },
+    scream:{ power:9, radius:11, slow:50 }, nova:{ power:46, radius:9, travel:12, lift:.75 },
+    minions:{ each:3, most:4 }, boss:.4 };                               // boss: how strongly pulls move rival bosses
 // Between combo hits the victim is only knocked as far as the next lunge covers.
 const LINK={ travel:2.5, lift:.22 };
 const FLURRY={ creep:.14, turn:4 }; // blocks and degrees per tick while blows are already landing
@@ -72,7 +80,7 @@ const QUAKES={ hammer_fist:.4, stomp_left:.25, stomp_right:.25, four_arm_slam:.6
 const CRIES={ quad_barrage_start:9, four_arm_slam:12, spinning_lariat:9, combo_finisher:12, teleport_in:5, teleport_slam:3 };
 const HIDDEN=new Set(["teleport_out","teleport_dodge"]);
 const DODGEABLE=/^(combat_idle|combat_walk|walk_backward|strafe_left|strafe_right|run|run_start)$/;
-const states=new Map(), launches=new Map(), thrown=new Map(), rocks=new Map(), holes=new Map(), pools=new Map();
+const states=new Map(), launches=new Map(), thrown=new Map(), rocks=new Map(), bolts=new Map(), holes=new Map(), pools=new Map();
 
 // --- maths and world helpers ---------------------------------------------------------------
 const choose=list=>list[Math.floor(Math.random()*list.length)];
@@ -336,6 +344,11 @@ function moveBody(s,d) {
     if (a.startsWith("block_")) {
         const foe=s.aim ?? s.target, last=TOSSES[a]?.[TOSSES[a].length-1][0] ?? Infinity;
         if (foe?.isValid() && t<last && a!=="block_release") face(b,yaw(diff(foe.location,b.location)),12);
+        return;
+    }
+    if (SPELL.test(a)) {
+        const rows=CASTS[a], at=s.well ?? (s.aim ?? s.target)?.location, beam=a==="void_beam_loop";
+        if (at && (beam || a.endsWith("_loop") || t<(rows?.[rows.length-1][0] ?? 0))) face(b,yaw(diff(at,b.location)),beam?VOID.beam.turn:10);
         return;
     }
     if (a==="combat_idle" || a==="aggro") return face(b,yaw(f),7);
@@ -670,16 +683,24 @@ function scatter(s) { // whatever is still in its hands falls down
     for (const hand of [0,1,2,3]) try { toss(s,[hand,[hand%2?-30:30,hand<2?70:45,8]],0); } catch {}
     s.blocks=0;
 }
+// First enemy a projectile touches on its way from p along v.
+function inPath(s,dim,p,v,width) {
+    const list=dim.getEntities({location:add(p,v),maxDistance:6,excludeFamilies:["inanimate","mutant_enderman"]}).filter(e=>!held.has(e.id) && hostile(e,s.boss) && fair(s,e));
+    for (const u of [.25,.5,.75,1]) {
+        const at=add(p,scale(v,u)), e=list.find(o=>bodyGap(o,at)<=width);
+        if (e) return {e,at};
+    }
+    return null;
+}
 // True while the block is still flying.
 function advance(r) {
     const {s,body,p,v,power}=r, dim=body.dimension;
     if (!body.isValid() || ++r.age>90 || !accessible(dim,add(p,v))) return false;
     const n=length(v), free=n>.01?wall(dim,p,scale(v,1/n),n+.4)-.4:0, stop=n>.01 && free<n, k=stop?Math.max(0,free)/n:1, next=add(p,scale(v,k));
     if (power && s.boss.isValid()) {
-        const list=dim.getEntities({location:next,maxDistance:6,excludeFamilies:["inanimate","mutant_enderman"]}).filter(e=>!held.has(e.id) && hostile(e,s.boss) && fair(s,e));
-        for (const u of [.25,.5,.75,1]) {
-            const at=add(p,scale(v,k*u)), e=list.find(o=>bodyGap(o,at)<=.75);
-            if (!e) continue;
+        const hit=inPath(s,dim,p,scale(v,k),.75);
+        if (hit) {
+            const {e,at}=hit;
             harm(s.boss,e,power,true);
             launch(e,scale({x:v.x,y:0,z:v.z},1/(Math.hypot(v.x,v.z)||1)),power>BLOCK.volley?8:4,.4);
             shatter(r,at,e);
@@ -777,6 +798,225 @@ function blast(s,reach,power,travel) {
     }
 }
 
+// --- ender and void spells -----------------------------------------------------------------
+const SPELL=/^(ender_|void_|gravity_|summon_)/;
+// Move somebody a little toward a point. Rival bosses resist.
+function drag(e,to,step,stop) {
+    const d={...diff(to,e.location),y:0}, n=length(d);
+    if (n<=stop || held.has(e.id) || thrown.has(e.id)) return;
+    const u=scale(d,1/n);
+    launches.delete(e.id);
+    if (e.typeId==="minecraft:player") {
+        if (system.currentTick%3===0) try { e.applyKnockback({x:u.x*step*1.6,z:u.z*step*1.6},.04); } catch { e.applyKnockback(u.x,u.z,step*1.6,.04); }
+        return;
+    }
+    const k=Math.min(n-stop,step*(e.typeId.startsWith("infected:")?VOID.boss:1)), p=e.location;
+    for (const lift of [0,1.05]) // over one-block steps
+        if (e.tryTeleport({x:p.x+u.x*k,y:p.y+lift,z:p.z+u.z*k},{checkForBlocks:true,keepVelocity:true})) return;
+}
+// Everybody around a point, not through walls: damage and knockback away from it.
+function burst(s,at,radius,power,travel,lift,{light,least=.5}={}) {
+    const b=s.boss, eye=add(at,{x:0,y:1.5,z:0});
+    for (const e of b.dimension.getEntities({location:at,maxDistance:radius+1,excludeFamilies:["inanimate","mutant_enderman"]})) {
+        const out={...diff(e.location,at),y:0}, n=length(out), to=diff(centre(e),eye), far=length(to);
+        if (!hostile(e,b) || !fair(s,e) || held.has(e.id) || n>radius || far>.5 && wall(b.dimension,eye,scale(to,1/far),far)<far-.6) continue;
+        harm(b,e,Math.max(1,Math.round(power*(1-(1-least)*n/radius))),light);
+        if (travel) launch(e,n>.1?scale(out,1/n):heading(b),travel,lift);
+        fx(b.dimension,"infected:ender_spark",centre(e));
+    }
+}
+function shoot(s,point,foe,kind) {
+    const b=s.boss, dim=b.dimension, stats=VOID[kind], chest=add(b.location,{x:0,y:3.4,z:0}), out=diff(bodyPoint(b,point),chest), n=length(out);
+    const p=add(chest,scale(out,Math.min(1,Math.max(0,wall(dim,chest,scale(out,1/n),n+.4)-.4)/n)));
+    const to=foe?diff(centre(foe),p):add(scale(heading(b),10),{x:0,y:-1,z:0});
+    bolts.set(++shotId,{s,dim,p,v:scale(to,stats.speed/(length(to)||1)),foe,kind,age:0});
+    cry(s,"mob.wither.shoot",kind==="blast"?.6:1.4,kind==="blast"?2.2:1);
+}
+let shotId=0;
+// True while the bolt is still flying.
+function glide(m) {
+    const {s,dim,kind}=m, stats=VOID[kind], b=s.boss;
+    if (!b.isValid() || b.dimension.id!==dim.id || ++m.age>60) return false;
+    if (m.foe && m.age<25 && hostile(m.foe,b) && m.foe.dimension.id===dim.id) { // bends after its victim
+        const to=diff(centre(m.foe),m.p), v=add(m.v,scale(to,stats.speed*stats.turn/(length(to)||1)));
+        m.v=scale(v,stats.speed/length(v));
+    }
+    if (!accessible(dim,add(m.p,m.v))) return false;
+    const n=length(m.v), free=wall(dim,m.p,scale(m.v,1/n),n), v=scale(m.v,Math.min(1,free/n)), hit=inPath(s,dim,m.p,v,kind==="blast"?1.1:.7);
+    const name=kind==="blast"?"infected:ender_orb":"infected:ender_bolt";
+    for (const u of [0,.5]) fx(dim,name,add(m.p,scale(v,u)));
+    if (!hit && free>=n) { m.p=add(m.p,v); if (kind==="blast" || m.age%2) fx(dim,"infected:ender_spark",m.p); return true; }
+    const at=hit?.at ?? add(m.p,scale(v,.8)), dir=scale({x:v.x,y:0,z:v.z},1/(Math.hypot(v.x,v.z)||1));
+    if (hit) { harm(b,hit.e,stats.power,kind==="bolt"); launch(hit.e,dir,kind==="blast"?8:1.5,kind==="blast"?.5:.12); }
+    if (stats.radius) {
+        splash(s,dim,at,stats.radius,stats.splash,5,.4,new Set([hit?.e.id]));
+        fx(dim,"infected:ender_burst",at);
+        try { dim.playSound("random.explode",at,{pitch:1.3,volume:1.6}); } catch {}
+    } else for (let i=0;i<2;i++) fx(dim,"infected:ender_spark",at);
+    return false;
+}
+function updateBolts() {
+    for (const [id,m] of bolts) {
+        try { if (glide(m)) continue; } catch (error) { if (!chunkUnavailable(error)) console.warn("Mutant Enderman bolt: "+error); }
+        bolts.delete(id);
+    }
+}
+function beam(s,t) {
+    const b=s.boss, dim=b.dimension, {power,every,reach,width}=VOID.beam, from=bodyPoint(b,CASTS.void_beam_loop[0][1]), f=heading(b);
+    // The boss is tall: one fixed angle would only graze the first of a row, so it rakes from the nearest to the farthest.
+    const slopes=(s.target?[s.target,...rivals(s,reach)]:[]).filter(e=>{ const to=diff(e.location,from), ahead=dot(to,f); return e.id===s.target.id || ahead>1 && Math.hypot(to.x-f.x*ahead,to.z-f.z*ahead)<2; })
+        .map(e=>clamp((centre(e).y-from.y)/Math.max(1.5,hdist(e.location,from)),-1.2,.7));
+    const low=Math.min(...slopes), slope=slopes.length?low+(Math.max(...slopes)-low)*(1-Math.cos(t*Math.PI/10))/2:-.15, dir=scale({x:f.x,y:slope,z:f.z},1/Math.hypot(1,slope));
+    const far=wall(dim,from,dir,reach), end=add(from,scale(dir,far));
+    for (let i=0;i<far;i+=.75) fx(dim,"infected:ender_beam",add(from,scale(dir,i)));
+    fx(dim,"infected:ender_spark",end);
+    if (far<reach && t%4===0) fx(dim,"infected:slam_dirt_crumble",end);
+    if (t%10===1) cry(s,"mob.endermen.stare",.5,1.6);
+    for (const e of near(b,reach+4)) {
+        if (!fair(s,e) || held.has(e.id) || system.currentTick<(s.burnt.get(e.id) ?? 0)) continue;
+        const at=add(from,scale(dir,clamp(dot(diff(centre(e),from),dir),0,far)));
+        if (bodyGap(e,at)<=width) { s.burnt.set(e.id,system.currentTick+every); harm(b,e,power,true); fx(dim,"infected:ender_spark",at); }
+    }
+}
+const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z;
+function dismiss(s) {
+    for (const m of s.minions) try { if (m.isValid()) { fx(m.dimension,"infected:ender_trail",m.location); m.remove(); } } catch {}
+    s.minions=[];
+}
+const alive=s=>s.minions=s.minions.filter(m=>{ try { return m.isValid(); } catch { return false; } });
+function summon(s) {
+    const b=s.boss, dim=b.dimension, f=heading(b);
+    let n=Math.min(VOID.minions.each,VOID.minions.most-alive(s).length);
+    for (const angle of [40,-40,90,-90,140,-140,0,180]) {
+        if (n<=0) break;
+        const v=rotate(f,angle), p=add(b.location,scale(v,3)), dy=wall(dim,add(b.location,{x:0,y:1.6,z:0}),v,3.4)<3.4?null:groundAt(dim,p);
+        if (dy===null) continue;
+        const spot={x:p.x,y:Math.floor(b.location.y)+dy,z:p.z};
+        if (wall(dim,add(spot,{x:0,y:.2,z:0}),{x:0,y:1,z:0},2.2)<2.2) continue;
+        const m=dim.spawnEntity("infected:ender_minion",spot);
+        if (s.target?.typeId==="minecraft:player") m.triggerEvent("infected:hunt_players");
+        s.minions.push(m); n--;
+        fx(dim,"infected:ender_trail",spot); fx(dim,"infected:ender_burst",add(spot,{x:0,y:1,z:0}));
+    }
+}
+function castBeat(s,t) {
+    const a=s.action;
+    if (!SPELL.test(a)) return;
+    const b=s.boss, dim=b.dimension, rows=CASTS[a] ?? [], i=rows.findIndex(r=>r[0]===t), point=rows[Math.max(0,i)]?.[1], here=point && bodyPoint(b,point);
+    if (/^ender_charge/.test(a)) {
+        if (a==="ender_charge_loop" || t>=8) { if (t%2) fx(dim,"infected:ender_bolt",here); if (t%3===0) fx(dim,"infected:ender_charge",here); }
+        if (a==="ender_charge_start" && t===4) cry(s,"inhale",.7,2);
+    } else if (a==="ender_blast") {
+        if (t<rows[0][0]) fx(dim,"infected:ender_orb",bodyPoint(b,CASTS.ender_charge_loop[0][1]));
+        else if (i===0) { shoot(s,point,s.target,"blast"); shake(s,.3,.25); }
+    } else if (a==="ender_barrage") {
+        if (i<0) return;
+        const list=marks(s);
+        s.aim=list.length?list[i%list.length]:null;
+        shoot(s,point,s.aim,"bolt");
+    } else if (a==="void_beam_start") {
+        if (t===1) s.burnt.clear();
+        if (t===6) cry(s,"inhale",.55,2.4);
+        if (t>8 && t%3===0) fx(dim,"infected:ender_charge",add(b.location,{x:0,y:5,z:0}));
+        if (i===0) { cry(s,"mob.enderdragon.growl",.7,2.5); shake(s,.4,.5); }
+    } else if (a==="void_beam_loop") beam(s,t);
+    else if (a==="gravity_pull") {
+        const {reach,angle,step,stop}=VOID.pull;
+        if (t===rows[0][0]) cry(s,"suction",.8,2.4);
+        if (t<rows[0][0] || t>rows[1][0]) return;
+        for (const e of near(b,reach)) {
+            const to=diff(e.location,b.location);
+            if (!fair(s,e) || !fighter(e) || Math.abs(to.y)>5 || Math.abs(wrap(yaw(to)-b.getRotation().y))>angle) continue;
+            drag(e,b.location,step,stop);
+            if (t%4===0) fx(dim,"infected:ender_spark",centre(e));
+        }
+        if (t%3===0) fx(dim,"infected:ender_charge",here);
+    } else if (a==="gravity_push") {
+        if (i!==0) return;
+        const {power,radius,travel,lift}=VOID.push;
+        burst(s,b.location,radius,power,travel,lift);
+        fx(dim,"infected:ender_ring",add(b.location,{x:0,y:.6,z:0})); fx(dim,"infected:ender_ring",add(b.location,{x:0,y:2.2,z:0}));
+        cry(s,"rift",.8,2.4); shake(s,.45,.35);
+    } else if (a.startsWith("void_vortex")) vortex(s,t,i);
+    else if (a==="summon_minions") {
+        if (t===8) cry(s,"mob.endermen.stare",.6,2);
+        if (t<rows[0][0] && t%3===0) fx(dim,"infected:ender_vortex",b.location);
+        if (i===0) { if (!getDuelPartner(b.id)) summon(s); cry(s,"mob.endermen.scream",.6,2.4); }
+    } else if (a==="ender_scream") {
+        if (t===3) cry(s,"inhale",.7,2);
+        if (i<0) return;
+        const {power,radius,slow}=VOID.scream;
+        burst(s,b.location,radius,power,i===2?6:0,.35,{light:true});
+        for (const e of near(b,radius)) if (fair(s,e) && !e.typeId.startsWith("infected:")) try { e.addEffect("slowness",slow,{amplifier:2,showParticles:false}); } catch {}
+        fx(dim,"infected:ender_ring",add(b.location,{x:0,y:3.6,z:0})); fx(dim,"infected:ender_ring",add(b.location,{x:0,y:1.2,z:0}));
+        cry(s,"mob.endermen.scream",.45+.08*i,3); shake(s,.4,.4);
+    } else if (a==="void_explosion") {
+        if (t===8) cry(s,"suction",.6,2.6);
+        if (t>10 && t<rows[0][0] && t%2===0) fx(dim,"infected:ender_charge",add(b.location,{x:0,y:2.6,z:0}));
+        if (i!==0) return;
+        const {power,radius,travel,lift}=VOID.nova;
+        burst(s,b.location,radius,power,travel,lift);
+        fx(dim,"infected:ender_nova",b.location); for (const y of [.4,2,3.6]) fx(dim,"infected:ender_ring",add(b.location,{x:0,y,z:0}));
+        cry(s,"random.explode",.6,3); cry(s,"rift",.6,3); shake(s,.8,.7);
+    }
+}
+function vortex(s,t,i) {
+    const b=s.boss, dim=b.dimension, a=s.action, {radius,step,power,every,collapse,core}=VOID.vortex;
+    if (!s.well) {
+        const foe=s.target && thickest(s);
+        s.well=foe && hdist(foe.location,b.location)<VOID.range?{...foe.location}:add(b.location,scale(heading(b),9));
+    }
+    if (a==="void_vortex_start") {
+        if (t>6 && t%4===0) fx(dim,"infected:ender_vortex",s.well);
+        if (i===0) { cry(s,"rift",.7,2.4); fx(dim,"infected:ender_burst",add(s.well,{x:0,y:1,z:0})); }
+        return;
+    }
+    const foes=dim.getEntities({location:s.well,maxDistance:radius,excludeFamilies:["inanimate","mutant_enderman"]}).filter(e=>hostile(e,b) && fair(s,e) && fighter(e));
+    if (a==="void_vortex_loop") {
+        if (t%3===0) fx(dim,"infected:ender_vortex",s.well);
+        if (t%2===0) fx(dim,"infected:ender_orb",add(s.well,{x:0,y:1.2,z:0}));
+        if (t===2) try { dim.playSound("infected.mutant.suction",s.well,{pitch:.8,volume:2.4}); } catch {}
+        for (const e of foes) { drag(e,s.well,step,.7); if (t%every===0) harm(b,e,power,true); }
+    } else if (t<(CASTS[a][0][0])) { for (const e of foes) drag(e,s.well,step,.7); }
+    else if (i===0) {
+        burst(s,s.well,core,collapse,3,.95);
+        fx(dim,"infected:ender_burst",add(s.well,{x:0,y:1,z:0})); fx(dim,"infected:ender_ring",s.well);
+        try { dim.playSound("random.explode",s.well,{pitch:.8,volume:2.4}); } catch {}
+        shake(s,.5,.4);
+    }
+}
+// Pick a spell that fits the moment. Returns false if none does.
+function cast(s,d) {
+    const now=system.currentTick, b=s.boss;
+    if (now<s.voidReady || !s.target) return false;
+    const foes=rivals(s,VOID.range), close=rivals(s,6.5).length, many=foes.length>1, seen=inView(s,s.target), duel=getDuelPartner(b.id), health=b.getComponent("minecraft:health");
+    const list=[], offer=(name,weight,...clips)=>{ if (weight>0 && name!==s.spell) list.push({name,weight,clips}); };
+    const well=["void_vortex_start",...Array(VOID.vortex.loops).fill("void_vortex_loop"),"void_vortex_end"];
+    if (d>VOID.from) {
+        if (d>VOID.range) return false;
+        if (seen) {
+            offer("blast",2,"ender_charge_start","ender_charge_loop","ender_charge_loop","ender_blast");
+            offer("barrage",many?3:2,"ender_charge_start","ender_charge_loop","ender_barrage");
+            offer("beam",many?3:2,"void_beam_start","void_beam_loop","void_beam_loop","void_beam_loop","void_beam_end");
+            if (d<(s.target.typeId.startsWith("infected:")?12:VOID.pull.reach-1)) offer("pull",2,"gravity_pull",choose(["four_arm_slam","spinning_lariat","ground_pummel"]));
+        }
+        if (many) offer("vortex",3,...well);
+    } else {
+        offer("vortex",foes.length>2?2:0,...well);
+        offer("push",close>1?3:0,"gravity_push");
+        offer("scream",close>1?3:1,"ender_scream");
+        offer("nova",close>2?3:health.currentValue<health.effectiveMax*.5?1:0,"void_explosion");
+    }
+    // Outnumbered, or against somebody big: call for help. Never in a duel.
+    if (!duel && !alive(s).length) offer("summon",foes.length>2 || s.target.typeId.startsWith("infected:")?2:0,"summon_minions");
+    let roll=Math.random()*list.reduce((n,o)=>n+o.weight,0);
+    const pick=list.find(o=>(roll-=o.weight)<0);
+    if (!pick) return false;
+    s.voidReady=now+VOID.rest; s.spell=pick.name; s.jam=0; s.closest=Infinity;
+    run(s,...pick.clips);
+    return true;
+}
+
 // --- actions -------------------------------------------------------------------------------
 function start(s,pose,duration=ticks[pose]) {
     if (pose===s.action && !loops.has(pose)) { // a repeated value would not replay the clip
@@ -788,6 +1028,7 @@ function start(s,pose,duration=ticks[pose]) {
     if (s.demo && pose.startsWith("block_")) setBlocks(s,/pickup/.test(pose)?0:/^block_(hold|throw|crush)$/.test(pose)?1:15); // previews come loaded
     else if (s.blocks && !pose.startsWith("block_")) scatter(s);
     s.aim=null;
+    if (!pose.startsWith("void_vortex")) s.well=null;
     s.action=pose; s.age=0; s.duration=duration; s.struck=new Set();
     s.boss.setProperty("infected:pose",POSES.indexOf(pose));
     if (pose==="teleport_chain") s.visited=new Set();
@@ -795,6 +1036,7 @@ function start(s,pose,duration=ticks[pose]) {
 }
 function run(s,...list) { s.queue=list; start(s,s.queue.shift()); }
 function attack(s) {
+    if (system.currentTick>=s.voidReady && Math.random()<(rivals(s,6.5).length>1?VOID.crowd:VOID.near) && cast(s,0)) return;
     if (Math.random()<GRAB.chance && snatch(s)) return;
     if (system.currentTick>=s.blockReady && Math.random()<BLOCK.close) { s.blockReady=system.currentTick+BLOCK.rest; return run(s,"block_pickup","block_crush"); }
     const crowd=rivals(s,7).length>=CROWD && Math.random()<SWEEP;
@@ -840,8 +1082,9 @@ function decide(s,d) {
     const off=wrap(yaw(diff(s.target.location,b.location))-b.getRotation().y);
     if (Math.abs(off)>70 && d>1.5) return start(s,Math.abs(off)>135?"turn_180":off>0?"turn_right":"turn_left");
     if (!s.engaged) { s.engaged=true; return start(s,"aggro"); }
-    if (statsOf(a) || /^(grab|block)_/.test(a)) return start(s,"combat_idle",BEAT);
+    if (statsOf(a) || /^(grab|block)_/.test(a) || SPELL.test(a)) return start(s,"combat_idle",BEAT);
     const dy=s.target.location.y-b.location.y;
+    if (d>VOID.from && b.isOnGround && system.currentTick>=s.voidReady && Math.random()<VOID.far && cast(s,d)) return;
     if (system.currentTick>=s.warpReady && a!=="run_start" && (s.jam>25 || Math.abs(dy)>3 || Math.random()<(d>REACH.run?WARP.far:WARP.near)) && blink(s)) return;
     // A rival out of reach and somebody small within it: ammunition.
     if (d>THROW.from && a!=="run_start" && Math.random()<GRAB.snatch && snatch(s,true)) return;
@@ -883,15 +1126,17 @@ function tickBoss(s) {
     if (b.getProperty("infected:reset")) {
         b.setProperty("infected:reset",false);
         Object.assign(s,{target:null,engaged:false,queue:[],demo:null,jam:0,closest:Infinity});
+        dismiss(s);
         start(s,"idle");
     }
+    if (s.minions.length && getDuelPartner(b.id)) dismiss(s);
     const intro=s.action==="spawn" || s.action==="spawn_roar";
-    if (s.target && lost(s)) s.target=null;
+    if (s.target && lost(s)) s.target=SPELL.test(s.action) && !s.demo?acquire(s):null; // a spell goes on with the next victim
     if (!s.demo && !intro && !s.action.startsWith("teleport_") && now%(s.target?20:6)===0) {
         s.target=acquire(s);
         if (s.target && !s.engaged && CALM.has(s.action)) { s.queue=[]; s.duration=s.age; }
     }
-    if (!s.target && s.engaged && loops.has(s.action) && !AIR.has(s.action) && !statsOf(s.action)) s.duration=s.age;
+    if (!s.target && s.engaged && loops.has(s.action) && !AIR.has(s.action) && !statsOf(s.action) && !SPELL.test(s.action)) s.duration=s.age;
     const d=s.target?hdist(s.target.location,b.location):0;
     if (/^(run|run_start|combat_walk)$/.test(s.action) && s.target && d<REACH.start-.8) s.duration=s.age;
     airborne(s);
@@ -907,6 +1152,7 @@ function tickBoss(s) {
     carry(s);
     if (s.age===t) gripBeat(s,t);
     if (s.age===t) blockBeat(s,t);
+    if (s.age===t) castBeat(s,t);
     if (t>=s.duration) decide(s,d);
 }
 
@@ -914,7 +1160,7 @@ export function endermen() { return Array.from(states.values(),s=>s.boss); }
 export function endermanLabel(id) { return (states.get(id)?.action ?? "idle").replace(/_(left|right)$/,"").replace(/^(quad_barrage)_.*/,"$1").replaceAll("_"," "); }
 function adopt(b) {
     const fresh=b.getProperty("infected:emerging");
-    const s={boss:b,grudge:new Map(),action:"",age:0,duration:1,queue:[],struck:new Set(),target:null,engaged:false,demo:null,jam:0,closest:Infinity,air:0,drop:-Infinity,walked:0,warpReady:0,dodgeReady:0,grabReady:0,blockReady:0,blocks:0,look:0,sore:0,braced:false,aim:null,burden:0,grab:null,prey:null,mark:null,visited:new Set()};
+    const s={boss:b,grudge:new Map(),action:"",age:0,duration:1,queue:[],struck:new Set(),target:null,engaged:false,demo:null,jam:0,closest:Infinity,air:0,drop:-Infinity,walked:0,warpReady:0,dodgeReady:0,grabReady:0,blockReady:0,voidReady:0,spell:null,well:null,minions:[],burnt:new Map(),blocks:0,look:0,sore:0,braced:false,aim:null,burden:0,grab:null,prey:null,mark:null,visited:new Set()};
     states.set(b.id,s);
     b.setProperty("infected:blocks",0); // a reload can catch it with full hands
     if (fresh) applyBossScaling(b);
@@ -933,7 +1179,7 @@ world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage,damageSource:source
 world.afterEvents.entityDie.subscribe(({deadEntity:b})=>{
     const s=states.get(b?.id);
     if (!s) return;
-    release(s);
+    release(s); dismiss(s);
     states.delete(b.id);
     handleDuelDeath(b);
 });
@@ -965,12 +1211,13 @@ system.runInterval(()=>{
         }
     }
     for (const [id,s] of states) {
-        if (!seen.has(id)) { release(s); states.delete(id); }
+        if (!seen.has(id)) { release(s); dismiss(s); states.delete(id); }
         else if (system.currentTick%200===0) for (const [foe,t] of s.grudge) if (system.currentTick-t>FOE.memory) s.grudge.delete(foe);
     }
     updateLaunches();
     updateThrown();
     updateRocks();
+    updateBolts();
     healHoles();
     flushPools();
 },1);

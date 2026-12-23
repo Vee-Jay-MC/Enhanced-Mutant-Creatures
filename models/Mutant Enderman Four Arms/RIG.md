@@ -181,6 +181,30 @@ lower right, lower left) and `infected:block_look`.
 These times live in `TOSSES` in the exporter, block looks in `LOOKS`. Check with `python scripts/check_melee.py block`.
 Saving leaves out keyframe ids, which Blockbench recreates, to stay under Blocksmith's file size limit.
 
+## Ender and void library
+
+`python scripts/void.py --save` rebuilds these 15 clips. Run it after `melee.py`. Effects are particles; the clips only pose.
+
+| Clip | Seconds | Starts / ends on | Effect at |
+|---|---:|---|---|
+| ender_charge_start | 0.90 | stance / charge | gathers from 0.40 |
+| ender_charge_loop | 0.60 loop | charge / charge | |
+| ender_blast | 1.80 | charge / stance | orb leaves at 0.37 |
+| ender_barrage | 2.50 | charge / stance | 8 bolts, every 0.20 from 0.30 |
+| void_beam_start | 1.20 | stance / beam | mouth open and aimed at 1.07 |
+| void_beam_loop | 1.00 loop | beam / beam | beam all the time |
+| void_beam_end | 1.90 | beam / stance | none (opening) |
+| gravity_pull | 2.10 | stance / stance | drags 0.47 to 1.37 |
+| gravity_push | 1.80 | stance / stance | 0.57 |
+| void_vortex_start | 1.20 | stance / vortex | opens at 0.83 |
+| void_vortex_loop | 1.20 loop | vortex / vortex | drags all the time |
+| void_vortex_end | 1.90 | vortex / stance | collapses at 0.43 |
+| summon_minions | 2.30 | stance / stance | 1.10 |
+| ender_scream | 2.40 | stance / stance | 0.70, 1.20, 1.70 |
+| void_explosion | 3.00 | stance / stance | 1.50 |
+
+These times and the energy points live in `CASTS` in the exporter. Check with `python scripts/check_melee.py void`.
+
 ## Minecraft export
 
 From the repository root, after changing the model or clips:

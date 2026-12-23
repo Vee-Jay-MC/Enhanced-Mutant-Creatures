@@ -14,4 +14,5 @@ item.spawn_egg.entity.infected:mutant_iron_golem.name=Mutant Iron Golem
 entity.infected:mutant_iron_golem_shell.name=Golem Cannon Shell
 entity.infected:mutant_iron_golem_round.name=Golem Turret Round
 entity.infected:mutant_enderman.name=Mutant Enderman
+entity.infected:ender_minion.name=Infected Enderman
 item.spawn_egg.entity.infected:mutant_enderman.name=Mutant Enderman
