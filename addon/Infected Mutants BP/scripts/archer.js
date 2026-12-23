@@ -1,3 +1,4 @@
+import { combat } from "./battle_sense.js";
 import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath } from "./battle_tools.js";
@@ -16,6 +17,7 @@ const TNT = "infected:mutant_charge";
 export const BOMB = { charges:2, ragedCharges:3, spread:1.3, hop:8, fuse:50, gap:3, hold:50, power:4 };
 // Real explosion; the Skeleton's damage_sensor ignores blasts it sourced itself.
 function tntBlast(owner,dim,at,power) {
+    if (combat.teams.has(owner.id)) return explode(owner,dim,at,{radius:power+2,core:power*11,edge:5,push:2,lift:.38});
     const opts={breaksBlocks:arenaState.griefingEnabled,causesFire:false,allowUnderwater:true};
     try { if (owner.isValid()) opts.source=owner; } catch {}
     dim.createExplosion(at,power,opts);
@@ -143,7 +145,7 @@ function accessible(dim,p) {
     }
 }
 function hostile(e,owner) {
-    if (!e?.isValid() || e.id===owner.id || e.typeId===ARCHER || e.typeId===ARROW ||
+    if (!e?.isValid() || e.id===owner.id || !combat.allowed(owner,e) || (e.typeId===ARCHER && !combat.mirror(owner,e)) || e.typeId===ARROW ||
         e.typeId===HARPOON || e.typeId===CHAIN || e.typeId===TNT ||
         e.typeId==="infected:crystal_projectile" || e.getProperty("infected:dying")) return false;
     if (e.typeId==="minecraft:player" && [GameMode.creative,GameMode.spectator].includes(e.getGameMode())) return false;
@@ -152,8 +154,14 @@ function hostile(e,owner) {
 }
 function acquire(b) {
     const duel = getDuelPartner(b.id);
+    if (combat.teams.has(b.id)) {
+        const foe=combat.rival(b);
+        return foe && accessible(b.dimension,foe.location)?foe:null;
+    }
+    const partner=duel && world.getEntity?.(duel);
+    if (partner && hostile(partner,b) && partner.dimension.id===b.dimension.id && hdist(partner.location,b.location)<96 && accessible(b.dimension,partner.location)) return partner;
     let best, low=Infinity;
-    for (const e of b.dimension.getEntities({location:b.location,maxDistance:48,excludeFamilies:["inanimate","mutant_skeleton_archer"]})) {
+    for (const e of b.dimension.getEntities({location:b.location,maxDistance:48,excludeFamilies:["inanimate"]})) {
         if (!hostile(e,b)) continue;
         const score = scoreTarget(b,e,duel);
         if (score<low && accessible(b.dimension,e.location)) { low=score; best=e; }
@@ -256,13 +264,13 @@ function damage(owner,target,power,arrow,cause=EntityDamageCause.entityAttack) {
     const live=owner.isValid();
     const amount = power*arenaState.damageMultiplier*(live && owner.getProperty("infected:enraged")?1.25:1);
     // Bedrock infers projectile damage from damagingProjectile and rejects an explicit projectile cause.
-    target.applyDamage(amount,arrow
+    combat.strike(owner,target,amount,arrow
         ? {damagingEntity:owner,damagingProjectile:arrow}
         : live ? {damagingEntity:owner,cause} : {cause});
 }
 // The Mutant Iron Golem is too heavy to launch or haul: it only rocks.
-const HEAVY="infected:mutant_iron_golem";
 function shove(e,x,z,lift) {
+    if (combat.push(e,x,z,lift)) return;
     try {
         if (e.typeId===HEAVY) return e.applyImpulse({x:x*.08,y:0,z:z*.08});
         if (e.typeId!=="minecraft:player") return e.applyImpulse({x,y:lift,z});
@@ -286,6 +294,7 @@ function explode(owner,dim,at,cfg={radius:BLAST.radius,core:BLAST.core,edge:BLAS
         push(e,at,cfg.push*(.45+.55*k),cfg.lift);
     }
 }
+const HEAVY="infected:mutant_iron_golem";
 function hdist(a,b) { return Math.hypot(a.x-b.x,a.z-b.z); }
 function ringVolley(s) {
     const {boss:b,target,ring}=s;
@@ -299,7 +308,7 @@ function ringVolley(s) {
     for (let k=0;k<RING.perRelease && ring.next<RING.arrows;k++) {
         const angle=ring.offset+ring.next++*Math.PI*2/RING.arrows;
         const point={x:ring.center.x+Math.cos(angle)*RING.radius,y:ring.center.y,z:ring.center.z+Math.sin(angle)*RING.radius};
-        const bolt=b.dimension.spawnEntity(ARROW,p);
+        const bolt=combat.fired(b.dimension.spawnEntity(ARROW,p),b);
         const shot={created:system.currentTick,...trajectory(diff(point,p),true),bolt,owner:b,p,age:0,power:22,
             ring,angle,hitIds:new Set()};
         bolts.set(bolt.id,shot);
@@ -468,8 +477,8 @@ function launch(s,f,opts={}) {
         lead=rain?32:length(diff(ahead,p))/speed;
         if (i) Object.assign(aim,ahead);
     }
-    const bolt=b.dimension.spawnEntity(ARROW,p);
-    const shot={created:system.currentTick,...trajectory(diff(aim,p),rain,speed,gravity),bolt,owner:b,p,age:0,
+    const bolt=combat.fired(b.dimension.spawnEntity(ARROW,p),b);
+    const shot={bank:!tnt && !rain && !charged && combat.contest(b,s.target),created:system.currentTick,...trajectory(diff(aim,p),rain,speed,gravity),bolt,owner:b,p,age:0,
         power:opts.power ?? (charged?62:rain?22:action==="multi_shot"?18:32),
         tnt, pierce:charged?PIERCE.targets:0, pin:!tnt && !charged, hitIds:new Set()};
     if (tnt) shot.power*=.5; // The blast carries most of a TNT arrow's damage.
@@ -500,8 +509,8 @@ function stormShot(s) {
     aim.x+=vel.x*lead+(Math.random()*2-1)*STORM.spread;
     aim.z+=vel.z*lead+(Math.random()*2-1)*STORM.spread;
     aim.y+=Math.random()*.8-.4;
-    const bolt=b.dimension.spawnEntity(ARROW,p);
-    const shot={created:system.currentTick,...trajectory(diff(aim,p),false,STORM.speed),bolt,owner:b,p,age:0,
+    const bolt=combat.fired(b.dimension.spawnEntity(ARROW,p),b);
+    const shot={bank:combat.contest(b,s.target),created:system.currentTick,...trajectory(diff(aim,p),false,STORM.speed),bolt,owner:b,p,age:0,
         power:STORM.power,embed:STORM.embed,pin:true};
     bolts.set(bolt.id,shot);
     orient(bolt,shot.v);
@@ -546,7 +555,7 @@ function fireDeadeye(s,point) {
     const p=point?{...b.location,y:rail.y}:clearMuzzle(b,rail);
     const delta=diff(point?centre(s.target):eye.aim,p);
     const dir=length(delta)<.01?s.forward:scale(delta,1/length(delta));
-    const bolt=dim.spawnEntity(ARROW,p), v=scale(dir,DEADEYE.speed);
+    const bolt=combat.fired(dim.spawnEntity(ARROW,p),b), v=scale(dir,DEADEYE.speed);
     bolts.set(bolt.id,{bolt,owner:b,p,v,age:0,created:system.currentTick,deadeye:true,
         power:s.raged?DEADEYE.ragedPower:DEADEYE.power,through:new Set()});
     orient(bolt,v);
@@ -594,7 +603,7 @@ function advanceDeadeye(shot,dir,distance,next) {
         fxAt(dim,"minecraft:huge_explosion_emitter",at);
         soundAt(dim,"random.explode",at,.75,3);
         if (victim && stop===undefined) {
-            victim.applyDamage(shot.power*arenaState.damageMultiplier,{damagingEntity:owner,damagingProjectile:bolt});
+            combat.strike(owner,victim,shot.power*arenaState.damageMultiplier,{damagingEntity:owner,damagingProjectile:bolt});
             const h=Math.hypot(dir.x,dir.z)||1;
             shove(victim,dir.x/h*2,dir.z/h*2,.65);
             gloat(owner,"cackle",1);
@@ -701,6 +710,19 @@ function advance(shot) {
         sound(victim,"random.bowhit",.76);
         if (shot.pierce) gloat(owner,"chuckle",.55);
         return false;
+    }
+    if (contact && shot.bank && block.face) {
+        const axis=({North:"z",South:"z",East:"x",West:"x",Up:"y",Down:"y"})[block.face];
+        if (axis && Math.abs(dir[axis])<.82) {
+            shot.bank=false;
+            shot.power*=.78;
+            v[axis]*=-1;
+            shot.p=add(contact,scale(v,.06));
+            bolt.teleport(shot.p);
+            sound(bolt,"random.anvil_land",1.8,.6);
+            fxAt(dim,"infected:bolt_impact",contact,true);
+            return true;
+        }
     }
     if (contact) {
         bolt.teleport(contact);
@@ -824,6 +846,7 @@ function flyHarpoon(s) {
 }
 // Drive an entity's velocity toward a goal velocity; impulses ignore knockback resistance.
 function steer(e,goal) {
+    if (combat.push(e,goal.x,goal.z,goal.y)) return;
     if (e.typeId===HEAVY) return;
     if (e.typeId==="minecraft:player") return shove(e,goal.x,goal.z,Math.max(0,goal.y));
     const v=e.getVelocity();
@@ -832,7 +855,7 @@ function steer(e,goal) {
 function updateHarpoon(s,a,t) {
     const h=s.harpoon, b=s.boss;
     if (!h?.bolt) return;
-    if (!h.bolt.isValid() || (h.hooked && !h.hooked.isValid())) return dropHarpoon(s);
+    if (!h.bolt.isValid() || (h.hooked && (!h.hooked.isValid() || !combat.allowed(b,h.hooked) || h.hooked.dimension.id!==b.dimension.id))) return dropHarpoon(s);
     if (h.flying && h.created!==system.currentTick) flyHarpoon(s); // Render at the rail on the release tick.
     if (!s.harpoon) return;
     const {shot,reel,yank}=HARPOON_CFG;
@@ -848,6 +871,7 @@ function updateHarpoon(s,a,t) {
         h.dir=scale(line,1/(length(line)||1));
         orient(h.bolt,line);
         if (a==="harpoon_reel") {
+            if (combat.external(e) && !combat.mass(e)) { s.duration=t; return dropHarpoon(s); }
             if (t%5===0) sound(b,"armor.equip_chain",.7,1.3);
             if (t%10===5) sound(b,"infected.mutant.effort",1.25,.9);
             const d=diff(b.location,e.location), flat=Math.hypot(d.x,d.z)||1;
@@ -874,12 +898,38 @@ function plantCharges(s,victim) {
     soundAt(dim,"random.fuse",base,1,2.2);
     s.bombed=true;
 }
+// Proximity charges expire harmlessly if the pursuit breaks off.
+function layMines(s) {
+    const b=s.boss, dim=b.dimension, f=s.forward, now=system.currentTick;
+    if (now<(s.mineAt??0) || !b.isOnGround || !f) return;
+    s.mineAt=now+360;
+    for (const offset of [-1,1]) {
+        const at=add(b.location,{x:f.x*2+f.z*offset,y:0,z:f.z*2-f.x*offset});
+        if (!accessible(dim,at)) continue;
+        const e=dim.spawnEntity(TNT,at);
+        charges.add({mine:true,e,owner:b,dim,born:now});
+        fxAt(dim,"infected:bolt_impact",at,true);
+    }
+    sound(b,"random.fuse",1.35,1.2);
+}
 function updateCharges() {
     const now=system.currentTick;
     for (const c of charges) {
         try {
             if (!c.e.isValid()) { charges.delete(c); continue; }
             const age=now-c.born;
+            if (c.mine) {
+                const at=c.e.location;
+                if (age>66 || !c.owner.isValid() || c.owner.getProperty("infected:dying") || c.owner.dimension.id!==c.dim.id) {
+                    charges.delete(c); c.e.remove(); continue;
+                }
+                if (age%5===0) fxAt(c.dim,"minecraft:basic_flame_particle",at,true);
+                if (age>=10 && age%2===0 && c.dim.getEntities({location:at,maxDistance:2.1}).some(e=>hostile(e,c.owner))) {
+                    charges.delete(c); c.e.remove();
+                    explode(c.owner,c.dim,at,{radius:3.8,core:16,edge:5,push:1,lift:.3});
+                }
+                continue;
+            }
             if (age<=BOMB.hop) {
                 const k=age/BOMB.hop;
                 c.e.teleport({x:c.from.x+(c.to.x-c.from.x)*k,y:c.to.y+(c.from.y-c.to.y)*(1-k)+Math.sin(k*Math.PI)*.9,z:c.from.z+(c.to.z-c.from.z)*k});
@@ -1039,8 +1089,9 @@ function decide(s,d) {
     }
     if (s.action==="enrage") return start(s,"roar");
     if (s.action==="aggro") return start(s,"combat_idle",3);
+    if (d>=5 && d<=42 && combat.finishable(b,s.target)) return beginDeadeye(s);
     // Taunt: out of reach and nothing pressing, it cracks its neck and cackles.
-    if (s.target && !s.unloaded && d>=VOICE.tauntRange && d<=VOICE.tauntMax && s.action!=="idle_bone_crack" &&
+    if (s.target && !combat.external(s.target) && !combat.teams.has(b.id) && !s.unloaded && d>=VOICE.tauntRange && d<=VOICE.tauntMax && s.action!=="idle_bone_crack" &&
         system.currentTick>=(s.tauntAt??0) && Math.random()<VOICE.tauntChance) {
         s.tauntAt=system.currentTick+(s.raged?VOICE.ragedTauntCooldown:VOICE.tauntCooldown);
         start(s,"idle_bone_crack");
@@ -1090,7 +1141,7 @@ function decide(s,d) {
         if (move==="walk_backward" && clearance(b,away,KITE.backClear)<KITE.backClear) move=openSide(s);
         return start(s,move,s.raged?KITE.ragedStepTicks:KITE.stepTicks);
     }
-    const flyer=airborne(b,s.target);
+    const profile=combat.observe(b,s.target), flyer=profile?.flying || airborne(b,s.target);
     // Flyers get fast flat shots; lobbed rain and the storm would miss them.
     // Basic shots: mostly fired on the move, sometimes a snap shot standing.
     const options=flyer ? ["move_fire","move_fire","shoot_quick","shoot_quick","multi_shot","multi_shot","charged_shot","charged_shot"]
@@ -1102,8 +1153,19 @@ function decide(s,d) {
     if (!blocked && d>=6 && system.currentTick>=(s.tntAt??0)) options.push("tnt","tnt");
     if (!flyer && d>=RING.minRange && d<=RING.maxRange && system.currentTick>=(s.ringAt??0)) options.push("death_ring","death_ring");
     // Harpoon: the answer to flyers, and a way to drag distant rivals into its kill zone.
-    if (!blocked && d>=7 && d<=HARPOON_CFG.range-2 && system.currentTick>=(s.harpoonAt??0)) {
+    if (!profile?.anchored && !blocked && d>=7 && d<=HARPOON_CFG.range-2 && system.currentTick>=(s.harpoonAt??0)) {
         options.push(...Array(flyer?7:4).fill("harpoon"));
+    }
+    if (profile?.mobile || profile?.healing) options.push("multi_shot","move_fire","shoot_quick","multi_shot");
+    if (profile?.armor || profile?.finish) options.push("charged_shot","charged_shot","charged_shot","charged_shot");
+    if (profile?.armor && options.includes("tnt")) options.push("tnt","tnt","tnt");
+    if (combat.contest(b,s.target)) {
+        if (!blocked && d>=7 && system.currentTick>=(s.tntAt??0) &&
+            b.dimension.getEntities({location:s.target.location,maxDistance:5}).filter(e=>hostile(e,b)).length>=3)
+            options.push(...Array(12).fill("tnt"));
+        if (profile?.anchored && !blocked) options.push("charged_shot","charged_shot");
+        if (d>9 && d<19 && !movement.includes(s.action) && !blocked && !profile?.mobile && Math.random()<.28)
+            return start(s,openSide(s),KITE.stepTicks);
     }
     const pick=blocked && d>6 && !flyer ? "arrow_rain" : choose(options);
     if (pick==="move_fire") return startMoveFire(s,d);
@@ -1170,7 +1232,7 @@ function tickBoss(s) {
     const unavailable=s.target?.isValid() && b.dimension.id===s.target.dimension.id &&
         !accessible(b.dimension,s.target.location);
     if (s.target && (unavailable || !hostile(s.target,b) || b.dimension.id!==s.target.dimension.id ||
-        length(diff(s.target.location,b.location))>60)) {
+        length(diff(s.target.location,b.location))>combat.leash(b,60))) {
         s.target=null;
         s.combo=false;
         s.ammo=null;
@@ -1205,11 +1267,18 @@ function tickBoss(s) {
             b.setRotation({x:0,y:yaw(f)});
             return tickDeadeye(s,a,t,d);
         }
-        const threat=readThreat(s,d) ?? (d<KITE.closeRange && system.currentTick>=(s.closeAt??0) ? "close" : undefined);
+        const projectile=DODGEABLE.has(a) && combat.incoming(b,s.target);
+        const threat=projectile?"projectile":readThreat(s,d) ?? (d<KITE.closeRange && system.currentTick>=(s.closeAt??0) ? "close" : undefined);
         const close=threat==="close";
         const sprinting=!!s.flee && (close || threat==="rush"); // already running away
         if (threat && !sprinting && DODGEABLE.has(a) && b.isOnGround && (close || system.currentTick>=(s.dodgeAt??0))) {
-            const away=scale(f,-1), teleport=threat==="infected:teleporting";
+            const away=scale(f,-1), teleport=threat==="infected:teleporting" || !!projectile;
+            if (projectile && projectile.eta<3 && !s.unloaded && !s.up) {
+                s.dodgeAt=system.currentTick+65;
+                combat.brace(b,s.target,65);
+                return start(s,"shoot_quick");
+            }
+            if (combat.contest(b,s.target) && (close || threat==="rush")) layMines(s);
             // Teleports are dodged by sprinting sideways; close rivals get a leap or a sprint.
             const run=(teleport || close && Math.random()<KITE.fleeChance) && pickRun(s,away,teleport);
             const escape=run ? null : pickEscape(s,away);
@@ -1219,6 +1288,7 @@ function tickBoss(s) {
                 s.combo=close;
                 s.quick=false;
                 s.dodged=!close || Math.random()<.35; // slipping a big move is worth a laugh
+                if (!close) combat.reaction(b,"dodge");
                 if (run) { flee(s,run); s.combo=close; return; }
                 sound(b,"infected.mutant.effort",1.35,1.1);
                 return leap(s,escape);
@@ -1358,10 +1428,11 @@ function tickBoss(s) {
 world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount})=>{
     const s=states.get(b.id);
     if (amount<=1 || !s || !b.isValid() || s.paused || b.getProperty("infected:dying")) return;
+    if (combat.protectedNow(b) || /^(hurt|knockback|stagger|recover)$/.test(s.action)) return;
     // Only a heavy hit breaks the storm; it then reloads after stagger.
-    if (s.action==="bolt_storm_loop" && amount>=30) return start(s,"stagger");
+    if (s.action==="bolt_storm_loop" && amount>=30 && combat.interrupt(b)) return start(s,"stagger");
     if (s.unloaded) return;
-    if (movement.includes(s.action) || s.action==="combat_idle" || s.action==="idle_bone_crack") start(s,amount>=30?"stagger":amount>=16?"knockback":"hurt");
+    if (movement.includes(s.action) || s.action==="combat_idle" || s.action==="idle_bone_crack") if (combat.interrupt(b)) start(s,amount>=30?"stagger":amount>=16?"knockback":"hurt");
 });
 // Kills earn the big cackle (the victory pose follows once the target is gone).
 world.afterEvents.entityDie?.subscribe(({deadEntity,damageSource})=>{

@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const source = ["runtime.js","slam.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
+const source = ["battle_sense.js","runtime.js","slam.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
 const jobs = [], sounds = [], particles = [];
 const system = {
     currentTick: 0,
@@ -15,7 +15,7 @@ function advance(to) {
     }
 }
 const {updateSlam, interruptSlam, scheduleRoarSlams, isSlamDamage} = Function("system", "GameMode", "EntityDamageCause",
-    source.replace(/^import .*;/, "").replaceAll("export function", "function") +
+    source.replace(/^import .*;/, "").replaceAll("export ","") +
     "\nreturn {updateSlam, interruptSlam, scheduleRoarSlams, isSlamDamage};")(system, {creative:"creative", spectator:"spectator"}, {entityAttack:"attack"});
 function target(id, x, z, y=0, typeId="minecraft:player") {
     return {

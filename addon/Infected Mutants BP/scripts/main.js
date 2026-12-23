@@ -1,6 +1,8 @@
-import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce } from "./runtime.js";
+import { berserk, rageHit, rageLabel, forgetRage, pruneRage, lastStand, grudge, heat, pounce, shield, isRageDamage } from "./berserker.js";
+import { combat } from "./battle_sense.js";
+import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, isPosing } from "./runtime.js";
 import { archerStats, archers, archerLabel } from "./archer.js";
-import { golemStats, golems, golemLabel } from "./golem.js";
+import { damagedParts, golemStats, golems, golemLabel } from "./golem.js";
 import { endermanStats, endermen, endermanLabel } from "./enderman.js";
 import { world, system, EntityDamageCause, GameMode } from "@minecraft/server";
 import { updateSlam, interruptSlam, isSlamDamage, isSlamActive, scheduleRoarSlams } from "./slam.js";
@@ -39,7 +41,7 @@ function syncBossResistance(boss, forceChanneling = false) {
                 amplifier: RESISTANCE.channelingAmp,
                 showParticles: false,
             });
-        } else if (boss.getProperty("infected:enraged")) {
+        } else if (boss.getProperty("infected:enraged") && !lastStand(boss.id)) {
             boss.addEffect("resistance", RESISTANCE.effectDuration, {
                 amplifier: RESISTANCE.enragedAmp,
                 showParticles: false,
@@ -81,6 +83,7 @@ function isValidTarget(entity) {
 }
 
 function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.28, impulseVertScale = 0.92, clearFirst = true) {
+    if (combat.push(entity,dx,dz,vert)) return;
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
@@ -161,7 +164,7 @@ function findThrowTarget(boss) {
         candidates = dim.getEntities({
             location: bLoc,
             maxDistance: 22,
-            excludeFamilies: ["mutant_zombie", "inanimate"],
+            excludeFamilies: ["inanimate"],
         });
     } catch {
         return null;
@@ -171,7 +174,7 @@ function findThrowTarget(boss) {
     let bestScore = Infinity;
 
     for (const e of candidates) {
-        if (!isValidTarget(e)) continue;
+        if (!combat.allowed(boss,e) || (!combat.mirror(boss,e) && !isValidTarget(e))) continue;
         const tLoc = e.location;
         const dx = tLoc.x - bLoc.x;
         const dy = tLoc.y - bLoc.y;
@@ -202,7 +205,7 @@ function findThrowTarget(boss) {
 function setSpecialBreather(boss, tick, durationTicks) {
     const enraged = Boolean(boss.getProperty?.("infected:enraged"));
     const gap = enraged ? 32 : 42; // 1.6s–2.1s melee breather after a special so Cleave & Uppercut land reliably
-    specialBreatherUntil.set(boss.id, Math.max(specialBreatherUntil.get(boss.id) ?? 0, tick + durationTicks + gap));
+    specialBreatherUntil.set(boss.id, Math.max(specialBreatherUntil.get(boss.id) ?? 0, tick + durationTicks + Math.round(gap * (1 - 0.4 * heat(boss.id)))));
 }
 
 function rotateMeleeVariant(boss, currentVariant, tick) {
@@ -311,7 +314,7 @@ function startCrystalThrow(boss, initialTarget, tick) {
             };
 
             const flyYaw = (-Math.atan2(velocity.x, velocity.z) * 180) / Math.PI;
-            const proj = dim.spawnEntity(PROJ_ID, spawnLoc);
+            const proj = dim.spawnEntity(combat.teams.has(boss.id)?"infected:arena_spike":PROJ_ID, spawnLoc);
             try {
                 proj.setRotation({ x: 0, y: flyYaw });
                 proj.setProperty("infected:fly_yaw", Math.max(-180, Math.min(180, flyYaw)));
@@ -378,17 +381,27 @@ function handleCrystalImpact(dim, hitLoc, projId, directHitEntityId) {
         nearby = dim.getEntities({
             location: hitLoc,
             maxDistance: 3.0,
-            excludeFamilies: ["mutant_zombie", "inanimate"],
+            excludeFamilies: ["inanimate"],
         });
     } catch {
         return;
     }
 
+    if (owner && combat.teams.has(owner.id) && directHitEntityId) {
+        const direct=world.getEntity(directHitEntityId);
+        if (direct?.isValid() && combat.allowed(owner,direct)) {
+            // Bedrock infers the projectile cause from damagingProjectile and rejects an explicit one.
+            const spike=world.getEntity(projId);
+            crystalSplashTargets.set(direct.id,system.currentTick);
+            combat.strike(owner,direct,11*(arenaState?.damageMultiplier ?? 1),spike?.isValid() ? {damagingEntity:owner,damagingProjectile:spike}
+                : {cause:EntityDamageCause.entityAttack,damagingEntity:owner});
+        }
+    }
     const baseSplash = meta?.enraged ? 7 : 5;
     const splashDmg = Math.max(1, Math.round(baseSplash * (arenaState?.damageMultiplier ?? 1.0)));
     const pushQueue = [];
     for (const e of nearby) {
-        if (!isValidTarget(e)) continue;
+        if (!combat.allowed(owner,e) || (!combat.mirror(owner,e) && !isValidTarget(e))) continue;
         const eLoc = e.location;
         const dx = eLoc.x - hitLoc.x;
         const dz = eLoc.z - hitLoc.z;
@@ -405,7 +418,7 @@ function handleCrystalImpact(dim, hitLoc, projId, directHitEntityId) {
                     owner && owner.isValid()
                         ? { cause: EntityDamageCause.entityAttack, damagingEntity: owner }
                         : { cause: EntityDamageCause.magic };
-                e.applyDamage(splashDmg, dmgOpts);
+                combat.strike(owner,e,splashDmg,dmgOpts);
             } catch {}
         }
 
@@ -521,7 +534,7 @@ function findTeleportCandidate(boss) {
         candidates = dim.getEntities({
             location: bLoc,
             maxDistance: 24,
-            excludeFamilies: ["mutant_zombie", "inanimate"],
+            excludeFamilies: ["inanimate"],
         });
     } catch {
         return null;
@@ -531,7 +544,7 @@ function findTeleportCandidate(boss) {
     let bestScore = Infinity;
 
     for (const e of candidates) {
-        if (!isValidTarget(e)) continue;
+        if (!combat.allowed(boss,e) || (!combat.mirror(boss,e) && !isValidTarget(e))) continue;
         const tLoc = e.location;
         const dx = tLoc.x - bLoc.x;
         const dy = tLoc.y - bLoc.y;
@@ -566,11 +579,14 @@ function startBehindTeleport(boss, target, initialSpot, tick) {
     }
     const enraged = Boolean(boss.getProperty("infected:enraged"));
     const baseCd = enraged ? 160 : 300; // 8s enraged, 15s normal
-    const cooldownTicks = Math.max(50, Math.round(baseCd * getCooldownScale(boss)));
+    // A rival that keeps its distance is hunted down: shorter waits, and a blow right after the blink.
+    const hunt = combat.contest(boss,target) && Math.hypot(boss.location.x-target.location.x,boss.location.z-target.location.z)>=12;
+    const cooldownTicks = Math.max(50, Math.round(baseCd * getCooldownScale(boss) * (hunt ? 0.35 : 1)));
 
     activeTeleports.add(bossId);
     teleportCooldownUntil.set(bossId, tick + cooldownTicks);
-    setSpecialBreather(boss, tick, 29);
+    if (hunt) specialBreatherUntil.set(bossId, tick + 29);
+    else setSpecialBreather(boss, tick, 29);
     recordMove(bossId, "teleport", "Ambush Blink");
     // Short breather so it doesn't immediately throw right after blinking
     throwCooldownUntil.set(bossId, Math.max(throwCooldownUntil.get(bossId) ?? 0, tick + 60));
@@ -651,6 +667,7 @@ function startBehindTeleport(boss, target, initialSpot, tick) {
             if (!boss.isValid()) return;
             if (boss.getProperty("infected:teleporting")) {
                 boss.triggerEvent("infected:finish_teleport");
+                if (hunt) pounce(boss);
             }
         } catch {}
     }, 29);
@@ -683,9 +700,14 @@ const barrageHelpers = {
 };
 
 registerBattleToolEvents({
+    moveLabel:e=>e.typeId===BOSS_ID?getActiveMoveLabel(e.id):
+        e.typeId==="infected:mutant_skeleton_archer"?archerLabel(e.id):
+        e.typeId==="infected:mutant_iron_golem"?golemLabel(e.id):
+        e.typeId==="infected:mutant_enderman"?endermanLabel(e.id):undefined,
     diagnostics:()=>`crystals ${activeProjectiles.size}, ${archerStats()}, ${golemStats()}, ${endermanStats()}`,
     triggerOverdrive: (boss) => triggerOverdrive(boss, combatHelpers),
     resetBossState(boss) {
+        forgetRage(boss.id);
         resetOverdrive(boss.id);
         clearBrainState(boss.id);
         throwCooldownUntil.delete(boss.id);
@@ -716,6 +738,7 @@ system.runInterval(() => {
         if (tick - splashTick > 10) crystalSplashTargets.delete(id);
     }
 
+    if (tick%100===0) pruneRage(tick);
     maintainActiveDuels(tick);
     const liveBosses = [];
 
@@ -752,6 +775,8 @@ system.runInterval(() => {
             // Contact is tick 12 of a 32-tick melee clip in both phases.
             if (tick - (recentMeleeStrike.get(boss.id)?.tick ?? -Infinity) < 20) continue;
 
+            if (isPosing(boss)) continue; // a rage move owns the whole body
+
             // Safety recovery if world reloaded mid-throw, mid-teleport, mid-vortex, mid-slam, or mid-barrage
             if (boss.getProperty("infected:throwing")) {
                 if (!activeThrows.has(boss.id)) {
@@ -782,7 +807,7 @@ system.runInterval(() => {
                 recordMove(boss.id, null, "Rampage Roar");
                 continue;
             }
-            if (!boss.getProperty("infected:chasing")) {
+            if (!boss.getProperty("infected:chasing") && !combat.teams.has(boss.id) && !getDuelPartner(boss.id)) {
                 recordMove(boss.id, null, "Stalking");
                 continue;
             }
@@ -790,11 +815,34 @@ system.runInterval(() => {
 
             // Priority target selection (Duel partner > high-HP rival bosses > players > mobs)
             const partnerId = getDuelPartner(boss.id);
-            const priorityTarget = findBossTarget(boss, 48.0, partnerId);
+            const priorityTarget = partnerId ? world.getEntity(partnerId) : combat.teams.has(boss.id) ? combat.rival(boss) : findBossTarget(boss, 48.0, grudge(boss.id));
+            if (combat.teams.has(boss.id) && !priorityTarget) continue;
+            if (partnerId && (!priorityTarget?.isValid() || priorityTarget.dimension.id!==boss.dimension.id)) continue;
+            const profile=combat.observe(boss,priorityTarget);
             const inBreather = tick < (specialBreatherUntil.get(boss.id) ?? 0);
+            if (priorityTarget && !inBreather) {
+                const newMove=berserk(boss,priorityTarget,tick,combatHelpers.getDamageScale(boss));
+                if (newMove) {
+                    recordMove(boss.id,newMove,newMove);
+                    specialBreatherUntil.set(boss.id,tick+30);
+                    continue;
+                }
+            }
             const moveOrder = inBreather ? ["skydunk"] : chooseMoveOrder(boss, priorityTarget);
+            // Organised rivals flung out of its own sight range: only the blink closes that gap.
+            if (priorityTarget && (partnerId || combat.teams.has(boss.id)) &&
+                Math.hypot(boss.location.x-priorityTarget.location.x,boss.location.z-priorityTarget.location.z)>32) moveOrder.unshift("teleport");
 
             let started = false;
+            if (profile && !inBreather) {
+                const preferred=profile.flying ? (profile.anchored?"throw":"skydunk") :
+                    profile.ranged?"teleport":profile.mobile?"vortex":profile.armor || profile.healing?"barrage":"slam";
+                if (moveOrder.includes(preferred)) moveOrder.unshift(...moveOrder.splice(moveOrder.indexOf(preferred),1));
+            }
+            if (!inBreather && priorityTarget && combat.finishable(boss,priorityTarget)) {
+                const close=Math.hypot(boss.location.x-priorityTarget.location.x,boss.location.z-priorityTarget.location.z)<10;
+                moveOrder.unshift(close && !profile?.flying?"slam":"throw");
+            }
             for (const move of moveOrder) {
                 if (move === "skydunk") {
                     if (updateSkyDunk(boss, tick, priorityTarget, combatHelpers)) {
@@ -866,8 +914,19 @@ system.runInterval(() => {
         }
     }
 
-    if (arenaState.hudEnabled) updateSpectatorHud(liveBosses.concat(archers(), golems(), endermen()), { getActiveMoveLabel, archerLabel, golemLabel, endermanLabel });
+    if (arenaState.hudEnabled) updateSpectatorHud(liveBosses.concat(archers(), golems(), endermen()), { getActiveMoveLabel, archerLabel, golemLabel, endermanLabel, damagedParts, rageLabel });
 }, 10);
+
+// Shots cross the arena faster than the director looks, so it watches for them on its own clock.
+system.runInterval(() => {
+    for (const boss of loadedBosses(BOSS_ID)) {
+        try {
+            if (boss.isValid() && !boss.getProperty("infected:dying") && !boss.getProperty("infected:emerging")) shield(boss);
+        } catch (error) {
+            warnOnce("Mutant Zombie guard",error);
+        }
+    }
+}, 3);
 
 // 2. Obsidian spike projectile impact splash + embed in ground for 60s
 world.afterEvents.projectileHitBlock.subscribe((ev) => {
@@ -986,7 +1045,7 @@ function launchMelee(target, dx, dz, uppercut, enraged) {
     } else {
         safeKnockback(target, nx, nz, enraged ? 10.5 : 9.0, enraged ? 0.82 : 0.72, 0.30, 1.0);
     }
-    if (target.typeId === "infected:mutant_iron_golem") return;
+    if (combat.external(target) || target.typeId === "infected:mutant_iron_golem") return;
     const token = {};
     meleeLaunches.set(id, token);
     let step = 0;
@@ -1045,6 +1104,16 @@ function flushPendingMeleeHits() {
             }
 
             const dim = target.dimension;
+            // It cannot launch a colossus, so the blow leaves shards in the armor that burst once the hit has settled.
+            if (combat.contest(boss,target) && combat.mass(target) === 0) system.runTimeout(() => {
+                try {
+                    if (!boss.isValid() || !target.isValid() || target.dimension.id !== boss.dimension.id) return;
+                    const at = target.location;
+                    crystalSplashTargets.set(target.id, system.currentTick);
+                    dim.spawnParticle("infected:slam_fist_impact", { x: at.x, y: at.y + 2, z: at.z });
+                    combat.strike(boss, target, 12 * combatHelpers.getDamageScale(boss), { cause: EntityDamageCause.entityAttack, damagingEntity: boss });
+                } catch {}
+            }, 11);
             // Ensure melee variant alternates cleanly (Cleave <-> Uppercut) even if on_melee_hit arrived late
             rotateMeleeVariant(boss, strike.variant, tick);
             if (strike.variant === 1) {
@@ -1091,6 +1160,7 @@ world.afterEvents.dataDrivenEntityTrigger.subscribe((ev) => {
         const boss = ev.entity;
         if (!boss || !boss.isValid() || boss.typeId !== BOSS_ID) return;
         if (ev.eventId === "infected:start_dying") {
+            handleDuelDeath(boss);
             cancelSkyDunk(boss);
             cancelVortex(boss);
             cancelBarrage(boss);
@@ -1158,9 +1228,13 @@ world.afterEvents.entityHurt.subscribe((ev) => {
         if (!hurt || !hurt.isValid()) return;
         const attacker = ev.damageSource?.damagingEntity;
 
+        if (attacker?.isValid?.()) {
+            if (hurt.typeId===BOSS_ID) rageHit(hurt,attacker,ev.damage,true);
+            if (attacker.typeId===BOSS_ID) rageHit(attacker,hurt,ev.damage,false);
+        }
         // Mid-fight persistence lock + Crystal Hide single-hit burst cap + Phase 3 check
         if (hurt.typeId === BOSS_ID) {
-            if (!isSkyDunkActive(hurt.id)) interruptSlam(hurt);
+            if (!isSkyDunkActive(hurt.id) && combat.interrupt(hurt)) interruptSlam(hurt);
             if (!hurt.getProperty("infected:dying")) {
                 const cause = ev.damageSource?.cause;
                 const dmg = Number(ev.damage ?? 0);
@@ -1190,7 +1264,7 @@ world.afterEvents.entityHurt.subscribe((ev) => {
                 }
                 checkOverdrive(hurt, combatHelpers);
             }
-            return;
+            if (!combat.mirror(attacker,hurt)) return;
         }
 
         // Variant-specific melee launch effects (excludes projectiles & crystal splash)
@@ -1204,6 +1278,7 @@ world.afterEvents.entityHurt.subscribe((ev) => {
             isVortexDamage(attacker, hurt, tick) ||
             isSkyDunkDamage(attacker, hurt, tick) ||
             isOverdriveDamage(attacker, hurt, tick) ||
+            isRageDamage(attacker, hurt, tick) ||
             crystalSplashTargets.get(hurt.id) === tick
         ) {
             return;

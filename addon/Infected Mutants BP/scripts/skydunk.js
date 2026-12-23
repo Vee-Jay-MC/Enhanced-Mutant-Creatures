@@ -1,3 +1,4 @@
+import { combat } from "./battle_sense.js";
 import { cameraShake, blockAt, supportsFeet } from "./runtime.js";
 import { system, EntityDamageCause, GameMode } from "@minecraft/server";
 
@@ -35,7 +36,9 @@ export function isSkyDunkDamage(boss, target, tick) {
     return hit?.boss === boss.id && hit.tick === tick;
 }
 
-function eligible(target) {
+function eligible(target,boss) {
+    if (!combat.allowed(boss,target)) return false;
+    if (combat.mirror(boss,target)) return true;
     if (!target || target.typeId === "infected:mutant_zombie" || target.typeId === "infected:crystal_projectile") {
         return false;
     }
@@ -52,6 +55,7 @@ function eligible(target) {
 }
 
 function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.28, impulseVertScale = 0.95) {
+    if (combat.push(entity,dx,dz,vert)) return;
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
@@ -221,7 +225,7 @@ function detonateCrater(boss, primaryTarget, groundLoc, helpers) {
 
     for (const target of candidates) {
         try {
-            if (!target || seen.has(target.id) || !eligible(target)) continue;
+            if (!target || seen.has(target.id) || !eligible(target,boss)) continue;
             const p = target.location;
             const dx = p.x - groundLoc.x;
             const dz = p.z - groundLoc.z;
@@ -236,7 +240,7 @@ function detonateCrater(boss, primaryTarget, groundLoc, helpers) {
             hits.set(tid, { boss: boss.id, tick: system.currentTick });
             system.runTimeout(() => hits.delete(tid), 2);
 
-            const dealt = target.applyDamage(dmg, {
+            const dealt = combat.strike(boss,target,dmg, {
                 cause: EntityDamageCause.entityAttack,
                 damagingEntity: boss,
             });
@@ -303,7 +307,7 @@ export function updateSkyDunk(boss, tick, target, helpers = {}) {
     if (active.has(id)) return true;
 
     if (!boss.getProperty("infected:chasing")) return false;
-    if (target?.typeId === "infected:mutant_iron_golem") return false; // too heavy to dunk out of its own leap
+    if (target?.typeId === "infected:mutant_iron_golem" || combat.external(target) && combat.mass(target)<=.22) return false; // too heavy to dunk out of its own leap
     if (
         ["roaring", "throwing", "teleporting", "emerging", "dying", "slamming", "vortexing", "barraging", "roar_ready"].some(
             (s) => boss.getProperty("infected:" + s)
@@ -312,7 +316,7 @@ export function updateSkyDunk(boss, tick, target, helpers = {}) {
         return false;
     }
     if (tick < (cooldown.get(id) ?? 0)) return false;
-    if (!target || !eligible(target)) return false;
+    if (!target || !eligible(target,boss)) return false;
 
     const bLoc = boss.location;
     const tLoc = target.location;

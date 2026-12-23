@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.join(__dirname, "../addon/Infected Mutants BP/scripts");
-const source = ["runtime.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
+const source = ["battle_sense.js","runtime.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
 let block, hits=[], arrows=[], damage=[], effects=[], particles=[], sounds=[], mobs=[];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const dim={

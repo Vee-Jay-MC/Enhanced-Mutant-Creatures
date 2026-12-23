@@ -30,8 +30,15 @@
         "throw_barrage": "animation.mutant_zombie.throw_barrage",
         "enrage_aura": "animation.mutant_zombie.enrage_aura",
         "overdrive_aura": "animation.mutant_zombie.overdrive_aura",
+        "rage_counter": "animation.mutant_zombie.rage_counter",
+        "rage_eruption": "animation.mutant_zombie.rage_eruption",
+        "rage_rush": "animation.mutant_zombie.rage_rush",
+        "rage_pursuit": "animation.mutant_zombie.rage_pursuit",
+        "rage_grapple": "animation.mutant_zombie.rage_grapple",
+        "victory": "animation.mutant_zombie.victory",
         "move_controller": "controller.animation.mutant_zombie.move",
-        "hurt_controller": "controller.animation.mutant_zombie.hurt"
+        "hurt_controller": "controller.animation.mutant_zombie.hurt",
+        "look_controller": "controller.animation.mutant_zombie.look"
       },
       "particle_effects": {
         "enrage_smoke": "infected:enrage_aura_smoke",
@@ -41,9 +48,7 @@
       "scripts": {
         "scale": "1.05",
         "animate": [
-          {
-            "look_at_target": "!q.property('infected:dying') && !q.property('infected:emerging') && !q.property('infected:roaring') && !q.property('infected:teleporting') && !q.property('infected:slamming') && !q.property('infected:vortexing') && !q.property('infected:barraging')"
-          },
+          "look_controller",
           {
             "enrage_aura": "q.property('infected:enraged') && !q.property('infected:dying') && !q.property('infected:teleporting')"
           },

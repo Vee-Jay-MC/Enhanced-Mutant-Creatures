@@ -1,3 +1,4 @@
+import { combat } from "./battle_sense.js";
 import { cameraShake, blockAt } from "./runtime.js";
 import { system, GameMode } from "@minecraft/server";
 
@@ -32,7 +33,9 @@ const PROJ_ID = "infected:crystal_projectile";
 const active = new Map();
 const cooldown = new Map();
 
-function eligible(target) {
+function eligible(target,boss) {
+    if (!combat.allowed(boss,target)) return false;
+    if (combat.mirror(boss,target)) return true;
     if (!target || target.typeId === "infected:mutant_zombie" || target.typeId === PROJ_ID) {
         return false;
     }
@@ -119,7 +122,7 @@ function findBarrageTarget(boss, maxRange) {
         candidates = dim.getEntities({
             location: bLoc,
             maxDistance: maxRange,
-            excludeFamilies: ["mutant_zombie", "inanimate"],
+            excludeFamilies: ["inanimate"],
         });
     } catch {
         return null;
@@ -128,7 +131,7 @@ function findBarrageTarget(boss, maxRange) {
     let best = null;
     let bestScore = Infinity;
     for (const e of candidates) {
-        if (!e || e.id === boss.id || !eligible(e)) continue;
+        if (!e || e.id === boss.id || !eligible(e,boss)) continue;
         const p = e.location;
         const dy = Math.abs(p.y - bLoc.y);
         if (dy > BARRAGE.triggerMaxHeight + 3.0) continue;
@@ -181,7 +184,7 @@ function spawnPluckFeedback(boss, target, hand, index, helpers) {
 function fireBarrageSpike(boss, primaryTarget, shot, index, helpers) {
     try {
         const target =
-            primaryTarget && primaryTarget.isValid() && eligible(primaryTarget)
+            primaryTarget && primaryTarget.isValid() && eligible(primaryTarget,boss)
                 ? primaryTarget
                 : findBarrageTarget(boss, 40.0);
         if (!target || !target.isValid()) return;
@@ -235,7 +238,7 @@ function fireBarrageSpike(boss, primaryTarget, shot, index, helpers) {
         };
 
         const flyYaw = (-Math.atan2(velocity.x, velocity.z) * 180) / Math.PI;
-        const proj = dim.spawnEntity(PROJ_ID, spawnLoc);
+        const proj = dim.spawnEntity(combat.teams.has(boss.id)?"infected:arena_spike":PROJ_ID, spawnLoc);
         try {
             proj.setRotation({ x: 0, y: flyYaw });
             proj.setProperty("infected:fly_yaw", Math.max(-180, Math.min(180, flyYaw)));

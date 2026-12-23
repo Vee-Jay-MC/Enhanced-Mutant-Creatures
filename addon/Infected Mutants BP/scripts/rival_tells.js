@@ -25,6 +25,7 @@ export const TELLS={
 const ZOMBIE={
     slamming:[threat("slamming","blow",16,12),open("slamming",36)],
     vortexing:[{...threat("vortexing","blast",36,13),last:9},open("vortexing",52)],
+    teleporting:[threat("teleporting","blow",34,7),open("teleporting",30)], // it comes out of the blink swinging
     barraging:[threat("barraging","shot",69,40),open("barraging",85)],
 };
 // {key, tell(age)} of the pose a rival is in right now, or null for mobs that give nothing away.

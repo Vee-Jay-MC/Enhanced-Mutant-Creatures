@@ -1,3 +1,4 @@
+import { combat } from "./battle_sense.js";
 import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath, held } from "./battle_tools.js";
@@ -112,11 +113,11 @@ function groundAt(dim,p) {
     return null;
 }
 function hostile(e,owner) {
-    if (!e?.isValid() || e.id===owner.id || e.typeId===GOLEM || e.typeId==="minecraft:tnt" || e.getProperty?.("infected:dying")) return false;
+    if (!e?.isValid() || e.id===owner.id || !combat.allowed(owner,e) || (e.typeId===GOLEM && !combat.mirror(owner,e)) || e.typeId==="minecraft:tnt" || e.getProperty?.("infected:dying")) return false;
     if (e.typeId==="minecraft:player" && [GameMode.creative,GameMode.spectator].includes(e.getGameMode())) return false;
     return !e.getComponent("minecraft:type_family")?.hasTypeFamily("inanimate") && e.getComponent("minecraft:health")?.currentValue>0;
 }
-const near=(owner,dim,at,r)=>dim.getEntities({location:at,maxDistance:r,excludeFamilies:["inanimate","mutant_iron_golem"]}).filter(e=>hostile(e,owner));
+const near=(owner,dim,at,r)=>dim.getEntities({location:at,maxDistance:r,excludeFamilies:["inanimate"]}).filter(e=>hostile(e,owner));
 // Mobs before players, whoever is in arm's reach before a rival across the arena, fauna last.
 function appeal(s,e,duel) {
     if (e.id===duel) return -1000;
@@ -131,6 +132,12 @@ function inReach(b,e) {
 }
 function acquire(s) {
     const b=s.boss, duel=getDuelPartner(b.id);
+    if (combat.teams.has(b.id)) {
+        const foe=combat.rival(b);
+        return foe && accessible(b.dimension,foe.location)?foe:null;
+    }
+    const partner=duel && world.getEntity?.(duel);
+    if (partner && hostile(partner,b) && partner.dimension.id===b.dimension.id && hdist(partner.location,b.location)<96 && accessible(b.dimension,partner.location)) return partner;
     let best, low=Infinity;
     for (const e of near(b,b.dimension,b.location,48)) {
         const score=appeal(s,e,duel);
@@ -142,8 +149,10 @@ function acquire(s) {
 // --- damage --------------------------------------------------------------------------------
 function hit(owner,target,power,cause) {
     const live=owner.isValid(), rank=states.get(owner.id)?.phase ?? 0;
-    const amount=power*arenaState.damageMultiplier*PHASE.damage[rank];
-    target.applyDamage(amount,live?{damagingEntity:owner,cause}:{cause});
+    const state=states.get(owner.id);
+    const saw=state?.action.startsWith("saw") && broken(state,1);
+    const amount=power*arenaState.damageMultiplier*PHASE.damage[rank]*(saw ? .72 : 1)*(broken(state,4)?1.12:1);
+    combat.strike(owner,target,amount,live?{damagingEntity:owner,cause}:{cause});
 }
 // Bedrock drops weaker hits for ~10 ticks after damage. Turret rounds, saw teeth and splash
 // are pooled per victim across that window. Heavy blows land at once and take the pool along.
@@ -173,6 +182,7 @@ function flushPools() {
 // the whole distance in collision-checked steps.
 const launches=new Map();
 function launch(e,x,z,travel,lift) {
+    if (combat.push(e,x,z,lift)) return;
     if (held.has(e.id)) return;
     const n=Math.hypot(x,z), old=launches.get(e.id);
     if (old && old.travel-old.step*old.stride>travel) return;
@@ -207,6 +217,7 @@ function updateLaunches() {
     }
 }
 function shove(e,x,z,lift) {
+    if (combat.push(e,x,z,lift)) return;
     try {
         if (e.typeId!=="minecraft:player") return e.applyImpulse({x,y:lift,z});
         try { e.applyKnockback({x,z},lift); }
@@ -357,14 +368,14 @@ function fireRound(s,layered) {
     const b=s.boss, g=s.gun, target=s.action==="barrage_fire_loop"?s.target:g.target;
     if (!target?.isValid()) return;
     const p=gunMuzzle(s), aim=centre(target), v=target.getVelocity?.() ?? {x:0,y:0,z:0};
-    const lead=Math.min(14,length(diff(aim,p))/GUN.speed), r=()=>(Math.random()*2-1)*GUN.spread;
+    const lead=Math.min(14,length(diff(aim,p))/GUN.speed), r=()=>(Math.random()*2-1)*GUN.spread*(broken(s,5)?2.4:1);
     const d=add(diff(aim,p),{x:v.x*lead+r(),y:r()*.6,z:v.z*lead+r()}), n=length(d)||1;
     if (!accessible(b.dimension,p)) return;
     spawnShot(b,ROUND,p,scale(d,GUN.speed/n),{power:GUN.power,life:24,gravity:0});
     if (layered==="single") layer(s,"shot",s.layers.shot.clip==="turret_fire"?"turret_kick":"turret_fire");
     fx(b.dimension,"golem_flash",p);
     cry(s,"golem_turret",1,1.1);
-    g.heat++;
+    g.heat+=broken(s,4)?2:1;
 }
 function tickGun(s) {
     const g=s.gun, b=s.boss, off=GUN_OFF.test(s.action);
@@ -413,7 +424,7 @@ function tickGun(s) {
     if (g.heat>=GUN.heat[s.phase]) return gunMode(s,s.phase && Math.random()<.5?"overheat":"reload");
     if (s.target && inReach(b,s.target)) { g.wait=Math.max(g.wait,12); return; } // fists first
     if (--g.wait>0 || Math.abs(dy)>turn+4 || !sees(b,target)) return;
-    g.wait=GUN.gap[s.phase];
+    g.wait=GUN.gap[s.phase]+(broken(s,5)?4:0);
     g.burst=Math.random()<.6;
     if (g.burst) layer(s,"shot","turret_burst","none",ticks.turret_burst);
     g.volley=(g.burst?CUES.turret_burst:[0,5,10,15]).map(t=>g.age+t);
@@ -427,7 +438,7 @@ function orient(e,v) {
     e.setProperty("infected:pitch",Math.atan2(-v.y,Math.hypot(v.x,v.z))*DEG);
 }
 function spawnShot(owner,type,p,v,data) {
-    const body=owner.dimension.spawnEntity(type,p);
+    const body=combat.fired(owner.dimension.spawnEntity(type,p),owner);
     const shot={body,owner,p,v,age:0,...data};
     shots.set(body.id,shot);
     orient(body,v);
@@ -443,6 +454,10 @@ function clearMuzzle(b,at) {
 function fireShell(s,at,cfg,spread=0) {
     const b=s.boss, target=s.target;
     if (!target?.isValid()) return;
+    if (broken(s,0)) {
+        spread+=.85;
+        if (++s.faults%4===0) { vent(s,true); return; }
+    }
     const raw=bodyPoint(b,at);
     if (!accessible(b.dimension,raw)) return;
     const p=clearMuzzle(b,raw), aim=cfg.flight?{...target.location}:centre(target), v=target.getVelocity?.() ?? {x:0,y:0,z:0};
@@ -570,6 +585,7 @@ function chargedShot(s) {
 
 // --- hydraulic grab ------------------------------------------------------------------------
 function grabbable(e) {
+    if (combat.external(e) && combat.mass(e)<1) return false;
     if (held.has(e.id) || /wither|dragon|warden|ravager|golem|elder_guardian|^infected:/.test(e.typeId)) return false;
     try { if (e.getComponent("minecraft:riding")) return false; } catch {}
     return e.typeId==="minecraft:player" || e.getComponent("minecraft:health").effectiveMax<=GRAB.maxHp;
@@ -602,7 +618,12 @@ function carry(s) {
     const track=POINTS.palm[s.action], i=loops.has(s.action)?s.age%(track.length-1):Math.min(s.age,track.length-1);
     const palm=clearMuzzle(b,bodyPoint(b,track[i])), tall=e.getHeadLocation().y-e.location.y;
     const at={x:palm.x,y:Math.max(b.location.y,palm.y-tall*.6),z:palm.z};
-    if (accessible(b.dimension,at)) e.teleport(at);
+    if (accessible(b.dimension,at)) {
+        if (!combat.external(e)) e.teleport(at);
+        else if (!e.tryTeleport(at,{checkForBlocks:true})) {
+            release(s); s.queue=[]; start(s,"attack_interrupt");
+        }
+    }
 }
 
 // --- actions -------------------------------------------------------------------------------
@@ -729,7 +750,7 @@ function dropField(s) {
 }
 function candidates(b) {
     return near(b,b.dimension,b.location,11).filter(e=>e.typeId!=="minecraft:player" &&
-        !held.has(e.id) && !e.getComponent("minecraft:riding") && sees(b,e))
+        !combat.external(e) && !held.has(e.id) && !e.getComponent("minecraft:riding") && sees(b,e))
         .sort((a,c)=>hdist(a.location,b.location)-hdist(c.location,b.location)).slice(0,6);
 }
 function lockFacing(s) {
@@ -1061,7 +1082,7 @@ function footfalls(s,stride) {
 function rampage(s,t) {
     const b=s.boss, dim=b.dimension;
     if (s.target) face(s,yaw(diff(s.target.location,b.location)),RAMPAGE.steer);
-    const f=heading(b), speed=RAMPAGE.speed[s.phase];
+    const f=heading(b), speed=RAMPAGE.speed[s.phase]*(broken(s,3) ? .7 : 1);
     const stop=clip=>{ drive(b,0,0); run(s,clip,"rampage_recover"); };
     if (clearance(b,f,2.4)<2.2) return stop("rampage_wall_crash");
     if (groundAt(dim,add(b.location,scale(f,1.9)))===null) return stop("rampage_impact"); // digs in at a ledge
@@ -1240,9 +1261,16 @@ const MOVES={
     },
 };
 export function options(s,d) {
-    const b=s.boss, dy=s.target.location.y-b.location.y, flyer=dy>4 && !launches.has(s.target.id), p=s.phase, clear=sees(b,s.target);
+    const b=s.boss, profile=combat.observe(b,s.target), dy=s.target.location.y-b.location.y, flyer=profile?.flying || dy>4 && !launches.has(s.target.id), p=s.phase, clear=sees(b,s.target);
     const list=[], stuck=(s.jam ?? 0)>8; // no way through on foot
-    const offer=(name,weight)=>{ if (ready(s,name)) list.push([name,name===s.move && name!=="chase" && name!=="melee"?weight*.25:weight]); };
+    const offer=(name,weight)=>{
+        if (!ready(s,name)) return;
+        if (profile?.anchored && /juggle|grab/.test(name)) return;
+        if ((profile?.armor || profile?.finish) && /charged|ray|overload/.test(name)) weight*=4;
+        if ((profile?.mobile || profile?.healing) && /barrage|saw/.test(name)) weight*=3;
+        if (profile?.ranged && name==="rampage") weight*=3;
+        list.push([name,name===s.move && name!=="chase" && name!=="melee"?weight*.25:weight]);
+    };
     if (d<=11 && ready(s,"magnet")) { // best on a crowd, but a lone rival gets it too
         const mobs=candidates(b);
         if (mobs.length>1) offer("magnet",10);
@@ -1252,7 +1280,7 @@ export function options(s,d) {
     s.cool.standoff ??= system.currentTick+STANDOFF.first;
     const urge=ready(s,"standoff") && !flyer ? Math.min(12,4+(system.currentTick-s.cool.standoff)/20) : 0;
     if (urge && d<STANDOFF.snipe && retreatSpot(s)) offer("retreat_jet",urge);
-    if (inReach(b,s.target)) {
+    if (!flyer && inReach(b,s.target)) {
         offer("melee",7); offer("saw",4);
         offer("cyclone",near(b,b.dimension,b.location,6).length>1?10:3+p);
         if (ready(s,"crusher") && clear) offer("juggle",5+p);
@@ -1313,6 +1341,10 @@ function decide(s,d) {
     // Recoveries already return to the combat stance. Chain directly out of them.
     if (!STANCE.includes(a) && !GAIT[a] && !a.startsWith("turn_") && !a.endsWith("_recover")) return stance(s,PHASE.beat[s.phase]);
     const list=options(s,d);
+    if (d<5 && ready(s,"melee") && combat.finishable(b,s.target)) {
+        contact(s);
+        return run(s,"punch_heavy","ground_slam");
+    }
     let roll=Math.random()*list.reduce((n,[,w])=>n+w,0);
     const pick=(list.find(([,w])=>(roll-=w)<0) ?? list[0])[0];
     s.move=pick;
@@ -1400,6 +1432,7 @@ function tickBoss(s) {
     if (b.getProperty("infected:dying")) return tickDeath(s);
     if (b.getProperty("infected:reset")) {
         b.setProperty("infected:reset",false);
+        s.wear=null; s.broken=0; s.faults=0; b.setProperty("infected:broken",0);
         release(s);
         Object.assign(s,{phase:0,target:null,engaged:false,queue:[],leap:null,after:null,cool:{},standoff:0,rushed:false,lastContact:null,boostUntil:0,poise:0});
         gunMode(s,"none");
@@ -1411,10 +1444,15 @@ function tickBoss(s) {
     if (s.action!=="spawn" && hp.currentValue<=full*PHASE.critical && !b.getProperty("infected:critical")) b.setProperty("infected:critical",true);
     s.poise=Math.max(0,s.poise-POISE.decay);
 
-    if (s.target && (!hostile(s.target,b) || s.target.dimension.id!==b.dimension.id || hdist(s.target.location,b.location)>60 ||
+    if (s.target && (!hostile(s.target,b) || s.target.dimension.id!==b.dimension.id || hdist(s.target.location,b.location)>combat.leash(b,60) ||
         !accessible(b.dimension,s.target.location))) {
         s.target=acquire(s) ?? null;
         if (!s.target && !AIRBORNE.test(s.action) && (loops.has(s.action) || KNEEL.test(s.action))) { s.queue=[]; s.engaged=false; start(s,"disengage"); }
+    }
+    if (s.target && !s.dead && now%3===0 && combat.brace(b,s.target,90)) {
+        s.gun.wait=0;
+        s.steady=Math.max(s.steady??0,now+15);
+        vent(s);
     }
     if (!s.target && s.action!=="spawn" && now%6===0) {
         s.target=acquire(s) ?? null;
@@ -1468,6 +1506,29 @@ function tickBoss(s) {
 }
 
 // --- taking damage -------------------------------------------------------------------------
+// Bedrock gives the attacker, not a struck bone. Exposed hardware takes
+// priority, then the incoming bearing determines which side absorbs the blow.
+const PARTS=["cannon","saw","armor","legs","furnace","optics"];
+function broken(s,index) { return !!(s?.broken & (1<<index)); }
+function wear(s,amount,source) {
+    const b=s.boss, foe=source?.damagingEntity;
+    if (s.action==="spawn" || !foe?.isValid() || foe.typeId==="minecraft:player" || amount<3) return;
+    const side=wrap(yaw(diff(foe.location,b.location))-b.getRotation().y);
+    const primary=/^cannon|^barrage/.test(s.action)?0:/^saw/.test(s.action)?1:
+        /^(run|rampage|crusher)/.test(s.action)?3:/overload|vent/.test(s.action)?4:
+        Math.abs(side)>125?4:Math.abs(side)>50?(side<0?0:1):source.damagingProjectile?5:2;
+    const index=[primary,2,3,5,4,0,1].find(i=>!broken(s,i));
+    if (index===undefined) return;
+    s.wear??=Array(6).fill(0);
+    s.wear[index]+=amount;
+    if (s.wear[index]<fullHealth(b.getComponent("minecraft:health"))*.115) return;
+    s.broken=(s.broken??0)|(1<<index);
+    b.setProperty("infected:broken",s.broken);
+    const at=add(b.location,{x:0,y:[2.6,2.4,3.5,1,3,4.6][index],z:0});
+    fx(b.dimension,"golem_sparks",at);
+    fx(b.dimension,"golem_steam_burst",at);
+    sound(b.dimension,"random.anvil_land",at,.65,1.7);
+}
 function flinch(s,amount,source) {
     const b=s.boss, from=source?.damagingEntity?.isValid() ? source.damagingEntity.location : null;
     if (s.layers.hurt.clip!=="none") return;
@@ -1486,7 +1547,7 @@ world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount,damageSource
     const foe=source?.damagingEntity;
     if (s && foe) s.grudge.set(foe.id,system.currentTick);
     if (!s || amount<=1 || s.paused || s.dead || !b.isValid() || b.getProperty("infected:dying")) return;
-    const weak=WEAK[s.action] ?? 1, h=b.getComponent("minecraft:health");
+    const weak=(WEAK[s.action] ?? 1)+(broken(s,2) ? .10 : 0), h=b.getComponent("minecraft:health");
     if (weak>1 && h?.currentValue>1) {
         // Kept above zero so the killing blow always goes through the shutdown sequence.
         h.setCurrentValue(Math.max(1,h.currentValue-amount*(weak-1)));
@@ -1494,11 +1555,12 @@ world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount,damageSource
         cry(s,"golem_clang",1.5,.9);
     }
     if (s.action==="spawn") return;
+    wear(s,amount,source);
     flinch(s,amount,source);
     s.burden=(s.burden ?? 0)+amount;
     if (s.action==="overload_charge" && s.burden>=OVERLOAD.breakAt) return stun(s,3); // backfires: long weak window
     if (s.grab && s.burden>=GRAB.breakFree) { s.queue=[]; return start(s,"stagger_light"); }
-    if (system.currentTick<(s.steady ?? 0)) return;
+    if (system.currentTick<(s.steady ?? 0) || combat.protectedNow(b)) return;
     s.poise+=amount;
     if (!FLINCHES.test(s.action)) return; // blows, once started, always land
     const blast=/explosion/i.test(source?.cause ?? "");
@@ -1534,6 +1596,7 @@ function pause(id) {
 function adopt(b) {
     const s={boss:b,grudge:new Map(),action:"idle",age:0,duration:1,queue:[],layers:{},shown:{},cool:{},phase:0,poise:0,air:0,drop:0,target:null,engaged:false,
         motor:{mode:"none",age:0,want:false},gun:{mode:"none",age:0,yaw:LOCK[0],pitch:LOCK[1],heat:0,wait:0,volley:[],target:null,seen:0}};
+    s.broken=b.getProperty("infected:broken") ?? 0; s.faults=0;
     restLayers(s);
     states.set(b.id,s);
     if (b.getProperty("infected:dying")) { // reloaded mid-shutdown: the entity timer still removes it
@@ -1579,4 +1642,5 @@ system.runInterval(()=>{
     flushPools();
 },1);
 
+export function damagedParts(id) { return PARTS.filter((part,i)=>broken(states.get(id),i)); }
 export function golemStats() { return `rounds ${shots.size}, waves ${waves.size}`; }

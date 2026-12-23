@@ -1,0 +1,28 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "infected:ender_echo",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/mutant_enderman_void"
+      },
+      "geometry": {
+        "default": "geometry.infected_mutant_enderman"
+      },
+      "render_controllers": [
+        "controller.render.mutant_skeleton_arrow"
+      ],
+      "animations": {
+        "feint": "animation.infected_mutant_enderman.ender_charge_start"
+      },
+      "scripts": {
+        "animate": [
+          "feint"
+        ]
+      }
+    }
+  }
+}

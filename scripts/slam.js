@@ -1,3 +1,4 @@
+import { combat } from "./battle_sense.js";
 import { cameraShake, blockAt, supportsFeet } from "./runtime.js";
 import { system, EntityDamageCause, GameMode } from "@minecraft/server";
 
@@ -17,7 +18,9 @@ export function isSlamDamage(boss, target, tick) {
     return hit?.boss === boss.id && hit.tick === tick;
 }
 
-function eligible(target) {
+function eligible(target,boss) {
+    if (!combat.allowed(boss,target)) return false;
+    if (combat.mirror(boss,target)) return true;
     if (!target || target.typeId === "infected:mutant_zombie" || target.typeId === "infected:crystal_projectile") {
         return false;
     }
@@ -34,6 +37,7 @@ function eligible(target) {
 }
 
 function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.32, impulseVertScale = 0.95) {
+    if (combat.push(entity,dx,dz,vert)) return;
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
@@ -98,7 +102,7 @@ function launchHeavy(target, dx, dz, horiz, vert, travelBlocks) {
     const nx = dist > 0.01 ? dx / dist : 0;
     const nz = dist > 0.01 ? dz / dist : 1;
     safeKnockback(target, nx, nz, horiz, vert, 0.30, 1.0);
-    if (target.typeId === "infected:mutant_iron_golem") return;
+    if (combat.external(target) || target.typeId === "infected:mutant_iron_golem") return;
     if (!travelBlocks || travelBlocks <= 0 || typeof target.tryTeleport !== "function") return;
 
     const start = target.location;
@@ -175,7 +179,7 @@ export function scheduleRoarSlams(boss, helpers = {}) {
             const pushQueue = [];
             for (const target of dim.getEntities({location: origin, maxDistance: Math.hypot(radius, 2)})) {
                 try {
-                    if (seen.has(target.id) || !eligible(target)) continue;
+                    if (seen.has(target.id) || !eligible(target,boss)) continue;
                     const p = target.location;
                     const dx = p.x - origin.x, dz = p.z - origin.z;
                     if (Math.abs(p.y - origin.y) > 2 || Math.hypot(dx, dz) > radius) continue;
@@ -212,7 +216,7 @@ export function scheduleRoarSlams(boss, helpers = {}) {
         const seen = new Set([boss.id]);
         for (const target of dim.getEntities({ location: origin, maxDistance: Math.hypot(screamRadius, 4) })) {
             try {
-                if (seen.has(target.id) || !eligible(target)) continue;
+                if (seen.has(target.id) || !eligible(target,boss)) continue;
                 const p = target.location;
                 const dx = p.x - origin.x, dz = p.z - origin.z;
                 if (Math.abs(p.y - origin.y) > 4 || Math.hypot(dx, dz) > screamRadius) continue;
@@ -230,7 +234,7 @@ function applySlamDamage(boss, target, amount) {
     const hit = {boss: boss.id, tick: system.currentTick};
     hits.set(id, hit);
     system.runTimeout(() => { if (hits.get(id) === hit) hits.delete(id); }, 2);
-    return target.applyDamage(amount, {cause: EntityDamageCause.entityAttack, damagingEntity: boss});
+    return combat.strike(boss,target,amount, {cause: EntityDamageCause.entityAttack, damagingEntity: boss});
 }
 
 function impact(boss, helpers = {}) {
@@ -268,7 +272,7 @@ function impact(boss, helpers = {}) {
     const maxDistance = Math.hypot(SLAM.range, SLAM.height) + 0.1;
     for (const target of dim.getEntities({location: origin, maxDistance})) {
         try {
-            if (seen.has(target.id) || !eligible(target)) continue;
+            if (seen.has(target.id) || !eligible(target,boss)) continue;
             const p = target.location;
             if (!inWedge(origin, yaw, p)) continue;
             seen.add(target.id);
@@ -331,7 +335,7 @@ export function updateSlam(boss, tick, helpers = {}) {
             state => boss.getProperty("infected:" + state)) || tick < (cooldown.get(id) ?? 0)) return false;
     const origin = boss.location, yaw = boss.getRotation().y * radians;
     if (!boss.dimension.getEntities({location: origin, maxDistance: Math.hypot(SLAM.range, SLAM.height) + 0.1}).some(
-        t => eligible(t) && inWedge(origin, yaw, t.location))) return false;
+        t => eligible(t,boss) && inWedge(origin, yaw, t.location))) return false;
 
     const swing = {cancelled: false, landed: false};
     boss.triggerEvent("infected:start_slam");

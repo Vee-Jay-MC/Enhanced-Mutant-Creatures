@@ -35,6 +35,24 @@
               "attacking_slam": "q.property('infected:slamming')"
             },
             {
+              "rage_counter": "q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "q.property('infected:rage_move') == 6"
+            },
+            {
               "attacking_cleave": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 1)"
             },
             {
@@ -76,6 +94,24 @@
               "attacking_slam": "q.property('infected:slamming')"
             },
             {
+              "rage_counter": "q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "q.property('infected:rage_move') == 6"
+            },
+            {
               "attacking_cleave": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 1)"
             },
             {
@@ -85,7 +121,7 @@
               "run": "q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
             },
             {
-              "default": "!(q.modified_move_speed > 0.08)"
+              "default": "!(q.modified_move_speed > 0.04)"
             }
           ]
         },
@@ -117,6 +153,24 @@
               "attacking_slam": "q.property('infected:slamming')"
             },
             {
+              "rage_counter": "q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "q.property('infected:rage_move') == 6"
+            },
+            {
               "attacking_cleave": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 1)"
             },
             {
@@ -126,7 +180,7 @@
               "walk": "q.modified_move_speed > 0.08 && !(q.property('infected:chasing') || q.property('infected:enraged'))"
             },
             {
-              "default": "!(q.modified_move_speed > 0.08)"
+              "default": "!(q.modified_move_speed > 0.04)"
             }
           ]
         },
@@ -148,7 +202,7 @@
           "animations": [
             "roar"
           ],
-          "blend_transition": 0.15,
+          "blend_transition": 0.2,
           "transitions": [
             {
               "dying": "q.property('infected:dying')"
@@ -167,6 +221,24 @@
             },
             {
               "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "rage_counter": "!q.property('infected:roaring') && q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "!q.property('infected:roaring') && q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "!q.property('infected:roaring') && q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "!q.property('infected:roaring') && q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "!q.property('infected:roaring') && q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "!q.property('infected:roaring') && q.property('infected:rage_move') == 6"
             },
             {
               "attacking_cleave": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 1)"
@@ -189,13 +261,31 @@
           "animations": [
             "vortex"
           ],
-          "blend_transition": 0.12,
+          "blend_transition": 0.2,
           "transitions": [
             {
               "dying": "q.property('infected:dying')"
             },
             {
               "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "rage_counter": "!q.property('infected:vortexing') && q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "!q.property('infected:vortexing') && q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "!q.property('infected:vortexing') && q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "!q.property('infected:vortexing') && q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "!q.property('infected:vortexing') && q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "!q.property('infected:vortexing') && q.property('infected:rage_move') == 6"
             },
             {
               "attacking_cleave": "!q.property('infected:vortexing') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
@@ -218,7 +308,7 @@
           "animations": [
             "throw_barrage"
           ],
-          "blend_transition": 0.08,
+          "blend_transition": 0.2,
           "transitions": [
             {
               "dying": "q.property('infected:dying')"
@@ -228,6 +318,24 @@
             },
             {
               "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "rage_counter": "!q.property('infected:barraging') && q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "!q.property('infected:barraging') && q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "!q.property('infected:barraging') && q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "!q.property('infected:barraging') && q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "!q.property('infected:barraging') && q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "!q.property('infected:barraging') && q.property('infected:rage_move') == 6"
             },
             {
               "attacking_cleave": "!q.property('infected:barraging') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
@@ -250,7 +358,7 @@
           "animations": [
             "teleport"
           ],
-          "blend_transition": 0.08,
+          "blend_transition": 0.2,
           "transitions": [
             {
               "dying": "q.property('infected:dying')"
@@ -266,6 +374,24 @@
             },
             {
               "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "rage_counter": "!q.property('infected:teleporting') && q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "!q.property('infected:teleporting') && q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "!q.property('infected:teleporting') && q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "!q.property('infected:teleporting') && q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "!q.property('infected:teleporting') && q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "!q.property('infected:teleporting') && q.property('infected:rage_move') == 6"
             },
             {
               "attacking_cleave": "!q.property('infected:teleporting') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
@@ -288,7 +414,7 @@
           "animations": [
             "throw"
           ],
-          "blend_transition": 0.12,
+          "blend_transition": 0.2,
           "transitions": [
             {
               "dying": "q.property('infected:dying')"
@@ -304,6 +430,24 @@
             },
             {
               "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "rage_counter": "!q.property('infected:throwing') && q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "!q.property('infected:throwing') && q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "!q.property('infected:throwing') && q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "!q.property('infected:throwing') && q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "!q.property('infected:throwing') && q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "!q.property('infected:throwing') && q.property('infected:rage_move') == 6"
             },
             {
               "attacking_cleave": "!q.property('infected:throwing') && q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
@@ -326,7 +470,7 @@
           "animations": [
             "attack"
           ],
-          "blend_transition": 0.1,
+          "blend_transition": 0.2,
           "transitions": [
             {
               "dying": "q.property('infected:dying')"
@@ -339,6 +483,24 @@
             },
             {
               "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "rage_counter": "!q.property('infected:slamming') && q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "!q.property('infected:slamming') && q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "!q.property('infected:slamming') && q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "!q.property('infected:slamming') && q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "!q.property('infected:slamming') && q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "!q.property('infected:slamming') && q.property('infected:rage_move') == 6"
             },
             {
               "attacking_cleave": "!q.property('infected:slamming') && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
@@ -355,7 +517,7 @@
           "animations": [
             "attack_cleave"
           ],
-          "blend_transition": 0.1,
+          "blend_transition": 0.2,
           "transitions": [
             {
               "vortexing": "q.property('infected:vortexing')"
@@ -377,6 +539,24 @@
             },
             {
               "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "rage_counter": "q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "q.property('infected:rage_move') == 6"
             },
             {
               "attacking_uppercut": "q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 2"
@@ -396,7 +576,7 @@
           "animations": [
             "attack_uppercut"
           ],
-          "blend_transition": 0.1,
+          "blend_transition": 0.2,
           "transitions": [
             {
               "vortexing": "q.property('infected:vortexing')"
@@ -420,6 +600,24 @@
               "throwing": "q.property('infected:throwing')"
             },
             {
+              "rage_counter": "q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "q.property('infected:rage_move') == 6"
+            },
+            {
               "attacking_cleave": "q.all_animations_finished && q.is_delayed_attacking && q.property('infected:attack_variant') == 1"
             },
             {
@@ -430,6 +628,324 @@
             },
             {
               "default": "!q.is_delayed_attacking && q.all_animations_finished"
+            }
+          ]
+        },
+        "rage_counter": {
+          "animations": [
+            "rage_counter"
+          ],
+          "blend_transition": 0.15,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "rage_eruption": "q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "q.property('infected:rage_move') == 6"
+            },
+            {
+              "run": "q.property('infected:rage_move') != 1 && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "q.property('infected:rage_move') != 1 && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "q.property('infected:rage_move') != 1 && q.all_animations_finished"
+            }
+          ]
+        },
+        "rage_eruption": {
+          "animations": [
+            "rage_eruption"
+          ],
+          "blend_transition": 0.15,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "rage_counter": "q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_rush": "q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "q.property('infected:rage_move') == 6"
+            },
+            {
+              "run": "q.property('infected:rage_move') != 2 && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "q.property('infected:rage_move') != 2 && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "q.property('infected:rage_move') != 2 && q.all_animations_finished"
+            }
+          ]
+        },
+        "rage_rush": {
+          "animations": [
+            "rage_rush"
+          ],
+          "blend_transition": 0.15,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "rage_counter": "q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_pursuit": "q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "q.property('infected:rage_move') == 6"
+            },
+            {
+              "run": "q.property('infected:rage_move') != 3 && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "q.property('infected:rage_move') != 3 && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "q.property('infected:rage_move') != 3 && q.all_animations_finished"
+            }
+          ]
+        },
+        "rage_pursuit": {
+          "animations": [
+            "rage_pursuit"
+          ],
+          "blend_transition": 0.15,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "rage_counter": "q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_grapple": "q.property('infected:rage_move') == 5"
+            },
+            {
+              "victory": "q.property('infected:rage_move') == 6"
+            },
+            {
+              "run": "q.property('infected:rage_move') != 4 && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "q.property('infected:rage_move') != 4 && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "q.property('infected:rage_move') != 4 && q.all_animations_finished"
+            }
+          ]
+        },
+        "rage_grapple": {
+          "animations": [
+            "rage_grapple"
+          ],
+          "blend_transition": 0.15,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "rage_counter": "q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "q.property('infected:rage_move') == 4"
+            },
+            {
+              "victory": "q.property('infected:rage_move') == 6"
+            },
+            {
+              "run": "q.property('infected:rage_move') != 5 && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "q.property('infected:rage_move') != 5 && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "q.property('infected:rage_move') != 5 && q.all_animations_finished"
+            }
+          ]
+        },
+        "victory": {
+          "animations": [
+            "victory"
+          ],
+          "blend_transition": 0.15,
+          "transitions": [
+            {
+              "dying": "q.property('infected:dying')"
+            },
+            {
+              "roaring": "q.property('infected:roaring')"
+            },
+            {
+              "vortexing": "q.property('infected:vortexing')"
+            },
+            {
+              "barraging": "q.property('infected:barraging')"
+            },
+            {
+              "teleporting": "q.property('infected:teleporting')"
+            },
+            {
+              "throwing": "q.property('infected:throwing')"
+            },
+            {
+              "attacking_slam": "q.property('infected:slamming')"
+            },
+            {
+              "rage_counter": "q.property('infected:rage_move') == 1"
+            },
+            {
+              "rage_eruption": "q.property('infected:rage_move') == 2"
+            },
+            {
+              "rage_rush": "q.property('infected:rage_move') == 3"
+            },
+            {
+              "rage_pursuit": "q.property('infected:rage_move') == 4"
+            },
+            {
+              "rage_grapple": "q.property('infected:rage_move') == 5"
+            },
+            {
+              "run": "q.property('infected:rage_move') != 6 && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "q.property('infected:rage_move') != 6 && q.all_animations_finished && q.modified_move_speed > 0.08"
+            },
+            {
+              "default": "q.property('infected:rage_move') != 6 && q.all_animations_finished"
             }
           ]
         },
@@ -447,7 +963,7 @@
         "default": {
           "transitions": [
             {
-              "flinch": "q.hurt_time > 0 && !q.property('infected:dying') && !q.property('infected:emerging') && !q.property('infected:teleporting') && !q.property('infected:roaring') && !q.property('infected:vortexing') && !q.property('infected:barraging')"
+              "flinch": "q.hurt_time > 0 && !(q.property('infected:dying') || q.property('infected:emerging') || q.property('infected:teleporting') || q.property('infected:roaring') || q.property('infected:vortexing') || q.property('infected:barraging') || q.property('infected:slamming') || q.property('infected:throwing') || q.property('infected:rage_move') != 0 || q.is_delayed_attacking)"
             }
           ]
         },
@@ -458,7 +974,31 @@
           "blend_transition": 0.04,
           "transitions": [
             {
-              "default": "q.property('infected:dying') || q.property('infected:teleporting') || q.property('infected:roaring') || q.property('infected:vortexing') || q.property('infected:barraging') || (q.all_animations_finished && q.hurt_time == 0)"
+              "default": "q.property('infected:dying') || q.property('infected:emerging') || q.property('infected:teleporting') || q.property('infected:roaring') || q.property('infected:vortexing') || q.property('infected:barraging') || q.property('infected:slamming') || q.property('infected:throwing') || q.property('infected:rage_move') != 0 || q.is_delayed_attacking || (q.all_animations_finished && q.hurt_time == 0)"
+            }
+          ]
+        }
+      }
+    },
+    "controller.animation.mutant_zombie.look": {
+      "initial_state": "default",
+      "states": {
+        "default": {
+          "animations": [
+            "look_at_target"
+          ],
+          "blend_transition": 0.2,
+          "transitions": [
+            {
+              "away": "!(!q.property('infected:dying') && !q.property('infected:emerging') && !q.property('infected:roaring') && !q.property('infected:teleporting') && !q.property('infected:slamming') && !q.property('infected:vortexing') && !q.property('infected:barraging') && q.property('infected:rage_move') == 0)"
+            }
+          ]
+        },
+        "away": {
+          "blend_transition": 0.2,
+          "transitions": [
+            {
+              "default": "!q.property('infected:dying') && !q.property('infected:emerging') && !q.property('infected:roaring') && !q.property('infected:teleporting') && !q.property('infected:slamming') && !q.property('infected:vortexing') && !q.property('infected:barraging') && q.property('infected:rage_move') == 0"
             }
           ]
         }

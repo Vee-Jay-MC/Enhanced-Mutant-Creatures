@@ -159,6 +159,7 @@ def validate_packs() -> int:
     validate_skeleton()
     validate_golem()
     validate_enderman()
+    validate_battles()
     return json_count
 
 
@@ -347,7 +348,12 @@ def validate_enderman():
     health = server["components"]["minecraft:health"]
     assert health["value"] == health["max"] == int(re.search(r"\[ENDERMAN\]: (\d+)", (BP_DIR / "scripts/battle_tools.js").read_text(encoding="utf-8")).group(1))
     particles = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
-    assert set(re.findall(r'"(infected:(?:slam|ender)_\w+)"', script)) - {"infected:ender_minion"} <= particles
+    echo = read_json(BP_DIR / "entities/ender_echo.json")["minecraft:entity"]
+    client_echo = read_json(RP_DIR / "entity/ender_echo.entity.json")["minecraft:client_entity"]["description"]
+    assert echo["description"]["identifier"] == client_echo["identifier"] == "infected:ender_echo"
+    assert echo["components"]["minecraft:timer"]["time"] < 1
+    assert client_echo["animations"]["feint"] in read_json(RP_DIR / "animations/mutant_enderman.animation.json")["animations"]
+    assert set(re.findall(r'"(infected:(?:slam|ender)_\w+)"', script)) - {"infected:ender_minion", "infected:ender_echo"} <= particles
     assert "minecraft:timer" in read_json(BP_DIR / "entities/ender_minion.json")["minecraft:entity"]["components"]
     lang = (RP_DIR / "texts/en_US.lang").read_text(encoding="utf-8")
     assert f"item.spawn_egg.entity.infected:{name}.name=" in lang and f"entity.infected:{name}.name=" in lang
@@ -435,6 +441,36 @@ def validate_skeleton():
             else:
                 assert first == action
             assert state["transitions"] == [{a: f"q.property('infected:pose') == {i}"} for i, a in enumerate(ticks) if a != action]
+
+
+def validate_battles():
+    """Team-battle spikes hurt nobody on their own, and every Zombie rage move uses art that exists."""
+    spike = read_json(BP_DIR / "entities/arena_spike.json")["minecraft:entity"]
+    client = read_json(RP_DIR / "entity/arena_spike.entity.json")["minecraft:client_entity"]["description"]
+    original = read_json(RP_DIR / "entity/crystal_projectile.entity.json")["minecraft:client_entity"]["description"]
+    assert spike["description"]["identifier"] == client["identifier"] == "infected:arena_spike"
+    assert all(client[k] == original[k] for k in ("textures", "geometry", "animations", "render_controllers"))
+    assert spike["components"]["minecraft:projectile"]["on_hit"]["impact_damage"]["damage"] == 0, "arena spikes are scripted"
+    rage = (BP_DIR / "scripts/berserker.js").read_text(encoding="utf-8")
+    clips = read_json(RP_DIR / "animations/mutant_zombie.animation.json")["animations"]
+    used = re.findall(r'commit\("[^"]+",\d+,"(\w+)"\)', rage)
+    poses = {name: (int(move), int(ticks)) for name, move, ticks in
+             re.findall(r"(\w+):\[(\d+),(\d+)\]", re.search(r"RAGE_CLIPS=\{(.*?)\}", (BP_DIR / "scripts/runtime.js").read_text(encoding="utf-8"))[1])}
+    assert len(used) == rage.count("return commit(") and set(used) | {"victory"} == set(poses), used
+    # Full-body clips must come from the controller: playAnimation() adds them to whatever pose is already playing.
+    assert "playAnimation" not in rage
+    states = read_json(RP_DIR / "animation_controllers/mutant_zombie.animation_controllers.json")["animation_controllers"]["controller.animation.mutant_zombie.move"]["states"]
+    move_range = read_json(BP_DIR / "entities/mutant_zombie.json")["minecraft:entity"]["description"]["properties"]["infected:rage_move"]["range"]
+    assert sorted(move for move, _ in poses.values()) == list(range(1, move_range[1] + 1))
+    for name, (move, ticks) in poses.items():
+        assert round(clips["animation.mutant_zombie." + name]["animation_length"] * 20) == ticks, name
+        assert states[name]["animations"] == [name]
+        for state in ("default", "walk", "run", "attacking_cleave", "attacking_uppercut"):
+            assert {name: f"q.property('infected:rage_move') == {move}"} in states[state]["transitions"], (state, name)
+    import export_zombie
+    assert not export_zombie.differences(), "run export_zombie.py"
+    particles = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
+    assert set(re.findall(r'spawnParticle\("(infected:\w+)"', rage)) <= particles
 
 
 def check_js_and_tests(bp_root: pathlib.Path, label: str) -> None:

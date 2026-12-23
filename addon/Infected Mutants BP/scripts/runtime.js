@@ -106,3 +106,27 @@ export function decorativeFx(mode,dim,name,p) {
     emitted++;
     return true;
 }
+
+// The Zombie's whole-body clips, played by its animation controller: infected:rage_move value, length in ticks.
+// playAnimation() would add them on top of the run or idle pose and bend the body twice. The Zombie neither walks nor
+// swings until one is over.
+export const RAGE_CLIPS={rage_counter:[1,19],rage_eruption:[2,22],rage_rush:[3,23],rage_pursuit:[4,26],rage_grapple:[5,28],victory:[6,56]};
+const posing=new Map();
+export function strikePose(b,name) {
+    const [move,length]=RAGE_CLIPS[name], until=system.currentTick+length;
+    posing.set(b.id,until);
+    b.triggerEvent("infected:start_rage");
+    b.setProperty("infected:rage_move",move);
+    system.runTimeout(()=>{
+        if (posing.get(b.id)!==until) return;
+        posing.delete(b.id);
+        try { if (b.isValid() && b.getProperty("infected:rage_move")) b.triggerEvent("infected:finish_rage"); } catch (err) { warnOnce("Zombie pose",err); }
+    },length);
+}
+// Also ends a pose whose timer was lost to a reload.
+export function isPosing(b) {
+    if (!b.getProperty("infected:rage_move")) return false;
+    if ((posing.get(b.id) ?? 0)>system.currentTick) return true;
+    b.triggerEvent("infected:finish_rage");
+    return false;
+}

@@ -65,7 +65,7 @@ assert(!closeMoves.includes("vortex"), "Should not waste Vortex on a target alre
 assert(closeMoves.includes("slam"));
 
 // Part B: Battle Tools tests (Duel Wand, /scriptevent Arena Controls, Catalyst Summon, Spectator HUD)
-const toolsSrc = ["runtime.js","battle_tools.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
+const toolsSrc = ["battle_sense.js","runtime.js","battle_tools.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
 const messages = [];
 const actionBars = [];
 const spawned = [];

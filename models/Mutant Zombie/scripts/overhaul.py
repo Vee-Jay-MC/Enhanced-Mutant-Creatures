@@ -957,6 +957,126 @@ def throw_barrage():
     secondary(c,.7,drool_gain=1.1)
     return c
 
+# ---------------- rage moves and victory: whole-body clips that start and end in the idle hunch ----------------
+# The hit times are the script's: berserker.js deals its damage on tick 5, 7, 13, 8 and 7/19 after the move starts.
+RAGE={'rage_counter','rage_eruption','rage_rush','rage_pursuit','rage_grapple','victory'}
+HUNCH=(-2.2,0,0,0,-14,0,11)      # hips height, advance, pitch, yaw, chest pitch, yaw, head pitch
+HANG=(14,9,22,12)                # shoulder pitch, flare, elbow, wrist
+def reach(trunk,s,target):
+    """Shoulder pitch, flare and elbow that put one fist on a spot of ground, for one trunk pose."""
+    from scipy.optimize import least_squares
+    y,fw,hp,hy,cx,cy,_=trunk
+    hips,chest,shoulder,elbow,knuckle=(np.array(G[n]['origin']) for n in ('Hips','Chest','Right shoulder','Right elbow','Right finger 2'))
+    H,C=fk.mat([hp,s*hy,0]),fk.mat([cx,s*cy,0])
+    goal=C.T@(H.T@(np.array(target,float)-hips-[0,y,-fw])-(chest-hips))-(shoulder-chest)
+    err=lambda q:fk.mat([q[0],0,q[1]])@(elbow-shoulder+fk.mat([q[2],0,0])@(knuckle-elbow))-goal
+    fit=min((least_squares(err,g,bounds=([-60,-35,0],[150,80,120])) for g in ([60,10,20],[30,20,40],[90,0,10])),key=lambda f:f.cost)
+    assert fit.cost<4,('out of reach',target,trunk,fit.cost);return tuple(fit.x)
+def track(rows):
+    from scipy.interpolate import PchipInterpolator
+    a=np.array([[r[0],*r[1]] for r in rows],float);return PchipInterpolator(a[:,0],a[:,1:])
+def rage(name,L,trunk,arms,hits,curl,foot={},spread=4,extra=None,legs_fn=None,drool=None,head_yaw=.75):
+    c=Clip(name,L,'hold');TR=track(trunk);AR={s:track(arms[s]) for s in arms}
+    still=lambda t:(0,0)
+    for f,t in c.frames():
+        y,fw,hp,hy,cx,cy,hx=TR(t)
+        shock=sum(shiver(t,i,.3,k,8) for i,k in hits)
+        body(c,f,y,fw,sway=0,pitch=hp,yaw=hy)
+        if legs_fn:legs_fn(c,f,t,y,fw)
+        else:legs(c,f,y,fw,R=foot.get(1,still)(t),L=foot.get(-1,still)(t),spread=spread)
+        fl=extra(t) if extra else 0
+        v=fl*sin(2*pi*11*t)
+        c.k('Chest',f,[cx+.5*shock+1.2*v,cy,0])
+        c.k('Head',f,[hx-.6*shock+1.5*v,-head_yaw*(hy+cy),1.5*v])
+        c.k('Exposed rib cage',f,[0,0,.05*shock-.6*fl],'position')
+        for side,s in SIDES:
+            sx,sz,ex,wx=AR[s](t)
+            c.k(side+'shoulder',f,[sx+2*v,0,s*sz]);c.k(side+'elbow',f,[ex,0,0]);c.k(side+'wrist',f,[wx,0,0])
+            fingers(c,f,t,side,lambda u:float(curl(max(0,u))))
+            c.k(side+'crown',f,[-12*fl+shock,0,s*(-8*fl+.6*shock)]);c.k(side+'spines',f,[-10*fl+shock,0,s*(-14*fl+.8*shock)])
+            drool_once(c,f,t,side,drool or hits[0][0]+.03)
+        c.k('Spinal growth',f,[10*fl-shock,0,0]);c.k('Central crystal',f,[.8*shock,0,0])
+        c.k('Central crystal',f,[1+.28*fl]*3,'scale')
+    secondary(c,.55);return c
+def stride(*k):
+    """(leave, plant, amount, leave again, home) -> foot(t) = (advance, lift)"""
+    a,b,d,e,g=k;ff=T([(0,0),(a,0),(b,d),(e,d),(g,0)]);l=T([(0,0),(a,0),((a+b)/2,2.6),(b,0),(e,0),((e+g)/2,2.2),(g,0)])
+    return lambda t:(ff(t),l(t))
+FIST=T([(0,8),(.12,20),(9,20)])
+@clip
+def rage_counter():
+    """Guard with the left, punch straight through with the right. Hit .25."""
+    return rage('rage_counter',.95,
+        [(0,HUNCH),(.11,(-4.2,-1.4,0,-15,-9,-24,8)),(.25,(-5.4,5.2,-6,20,-15,20,16)),(.34,(-5.6,5.6,-7,23,-17,25,18)),(.52,(-5,4.6,-5,18,-16,18,16)),(.95,HUNCH)],
+        {1:[(0,HANG),(.11,(-34,26,84,-10)),(.25,(84,0,8,-6)),(.34,(86,-10,8,4)),(.52,(70,-8,22,8)),(.95,HANG)],
+         -1:[(0,HANG),(.09,(62,-6,86,10)),(.25,(-12,26,64,0)),(.36,(-24,28,58,0)),(.55,(-10,20,42,6)),(.95,HANG)]},
+        [(.25,7)],FIST,{-1:stride(.05,.22,7,.52,.80)})
+@clip
+def rage_eruption():
+    """Both fists hammer the ground beside it and the crystals burst outward. Hit .35."""
+    low=(-9,2,-11,0,-26,0,30);a,b=reach(low,1,(38,8.5,-22)),reach((-8.4,2,-10,0,-24,0,32),1,(38,8.5,-22))
+    arm=[(0,HANG),(.10,(70,34,50,-8)),(.21,(142,34,34,-4)),(.35,(*a,0)),(.62,(*b,0)),(.82,(30,22,34,8)),(1.1,HANG)]
+    return rage('rage_eruption',1.1,
+        [(0,HUNCH),(.10,(-3.4,0,-2,0,-8,0,6)),(.21,(.6,-1,5,0,10,0,-6)),(.35,low),(.62,(-8.4,2,-10,0,-24,0,32)),(.82,(-5,1,-4,0,-18,0,18)),(1.1,HUNCH)],
+        {1:arm,-1:arm},[(.35,9)],FIST,extra=T([(0,0),(.32,0,'lin'),(.39,1,'out3'),(.60,.8),(.95,0),(1.1,0)]))
+@clip
+def rage_rush():
+    """Sprints in with both arms cocked back, then drops a double hammer. Hit .65."""
+    low=(-8.6,4,-14,0,-28,0,32);a=reach(low,1,(29,8.5,-45))
+    arm=[(0,HANG),(.12,(-30,24,62,-8)),(.36,(-44,28,74,-12)),(.52,(132,16,40,-8)),(.55,(136,14,38,-6)),(.65,(*a,0)),(.82,(*a,4)),(1.0,(24,14,28,10)),(1.15,HANG)]
+    C=.44;ST=.4;F=8;amp=T([(0,0),(.08,1),(.42,1),(.58,0),(9,0)])
+    def gait(q):
+        q%=1
+        if q<ST:return F*(1-2*q/ST),0
+        u=(q-ST)/(1-ST);return -F+2*F*EASE['io'](u),7*sin(pi*u)**.8
+    def run_legs(c,f,t,y,fw):
+        k=amp(t);R,L=gait(t/C),gait(t/C+.5)
+        legs(c,f,y,fw,R=(k*R[0],k*R[1]),L=(k*L[0]+4*(1-amp(max(.42,t)))*T([(0,0),(.55,1),(.85,1),(1.1,0)])(t),k*L[1]),spread=3)
+    return rage('rage_rush',1.15,
+        [(0,HUNCH),(.12,(-4,0,-12,0,-18,0,26)),(.36,(-4,.6,-15,0,-20,0,31)),(.52,(-.8,0,2,0,8,0,-4)),(.55,(-.6,.4,1,0,7,0,-2)),(.65,low),(.82,(-8.2,3.8,-13,0,-27,0,33)),(1.0,(-4.6,1.4,-5,0,-18,0,18)),(1.15,HUNCH)],
+        {1:arm,-1:arm},[(.65,8)],FIST,legs_fn=run_legs)
+@clip
+def rage_pursuit():
+    """Drives the right fist into the ground and holds it there while the spikes run out. Hit .40."""
+    low=(-8.8,4,-12,8,-28,12,34);hold=(-8.4,4,-11,8,-26,12,36);spot=(22,8.5,-46)
+    a,b=reach(low,1,spot),reach(hold,1,spot)
+    return rage('rage_pursuit',1.3,
+        [(0,HUNCH),(.14,(-3.4,-1,0,-9,-4,-14,4)),(.27,(-.6,-1.4,4,-14,8,-22,-4)),(.40,low),(.60,hold),(.85,low),(1.05,(-5,2,-5,3,-19,5,20)),(1.3,HUNCH)],
+        {1:[(0,HANG),(.14,(66,24,66,-6)),(.27,(146,20,52,-6)),(.40,(*a,0)),(.60,(*b,0)),(.85,(*a,0)),(1.05,(28,12,28,8)),(1.3,HANG)],
+         -1:[(0,HANG),(.14,(34,16,46,4)),(.27,(40,22,40,0)),(.40,(-26,30,40,0)),(.85,(-22,30,42,0)),(1.05,(0,18,30,6)),(1.3,HANG)]},
+        [(.40,9),(.62,3)],FIST,{-1:stride(.12,.36,6,.88,1.15)},extra=T([(0,0),(.38,0,'lin'),(.46,.7),(.85,.6),(1.1,0),(1.3,0)]))
+@clip
+def rage_grapple():
+    """Snatches a small victim, slams it twice and lets it fly off the second one. Hits .35 and .95."""
+    low=(-8.6,3,-12,0,-28,0,32);a=reach(low,1,(28,8.5,-42));up=(142,2,26,-6);top=(-.4,-.6,4,0,10,0,-6)
+    arm=[(0,HANG),(.10,(84,-4,16,-12)),(.17,(96,-10,20,8)),(.25,up),(.35,(*a,0)),(.48,(*a,2)),(.76,up),(.82,up),(.95,(*a,0)),(1.06,(72,6,6,-14)),(1.18,(52,12,14,0)),(1.4,HANG)]
+    return rage('rage_grapple',1.4,
+        [(0,HUNCH),(.10,(-5,2.4,-7,0,-20,0,22)),(.17,(-4,1.8,-4,0,-12,0,14)),(.25,top),(.35,low),(.48,(-8.2,3,-11,0,-27,0,33)),(.76,top),(.82,(-.2,-.6,4,0,10,0,-6)),(.95,low),(1.06,(-6.6,4,-9,0,-22,0,30)),(1.18,(-4.6,2,-4,0,-17,0,18)),(1.4,HUNCH)],
+        {1:arm,-1:arm},[(.35,8),(.95,9)],T([(0,0),(.09,-14),(.17,20),(.96,20),(1.03,-16),(1.4,8)]))
+@clip
+def victory():
+    """Gathers itself, then roars with the arms thrown wide. 2.80 s."""
+    arm=[(0,HANG),(.40,(26,-2,66,14)),(.62,(-16,46,34,-8)),(1.2,(-12,44,38,-6)),(2.0,(-15,46,34,-8)),(2.35,(8,16,26,6)),(2.8,HANG)]
+    return rage('victory',2.8,
+        [(0,HUNCH),(.40,(-6.4,0,-6,0,-26,0,16)),(.62,(-1.2,.6,4,0,4,0,26)),(1.2,(-1.8,.6,4,0,2,0,24)),(2.0,(-1.4,.6,4,0,4,0,25)),(2.35,(-3.4,0,-2,0,-17,0,12)),(2.8,HUNCH)],
+        {1:arm,-1:arm},[(.62,5)],T([(0,8),(.40,20),(.62,-16),(2.0,-14),(2.5,8),(2.8,8)]),
+        extra=T([(0,0),(.50,0,'lin'),(.64,1,'out3'),(1.95,.9),(2.3,0),(2.8,0)]))
+
+# The attack clips are keyed from the upright bind pose. Idle and run are hunched, so without this the Zombie would
+# straighten up at both ends of every swing. Only the upper body, and only outside the wind-up and the recovery.
+SETTLED={'attack','attack_cleave','attack_uppercut','throw','teleport','roar','vortex','throw_barrage','spawn'}
+def slouch():
+    out={'Chest':(HUNCH[4],0,0),'Head':(HUNCH[6],0,0)}
+    for side,s in SIDES:
+        out.update({side+'shoulder':(HANG[0],0,s*HANG[1]),side+'elbow':(HANG[2],0,0),side+'wrist':(HANG[3],0,0)})
+        out.update({f'{side}finger {i}':(8,0,0) for i in (1,2,3)})
+    return out
+def settle(c,name,vals):
+    to=slouch().get(name)
+    if c.name not in SETTLED or not to:return vals
+    head=T([(0,0 if c.name=='spawn' else 1),(.16,0),(c.L-.35,0),(c.L,1)])
+    return [[v+head(i/FPS)*o for v,o in zip(row,to)] for i,row in enumerate(vals)]
+
 def tol(ch):return {'rotation':.05,'position':.01,'scale':.002}[ch]
 def reduce(vals,eps):
     """Keep only the keys linear interpolation can't reproduce (always keeps the ends)."""
@@ -973,12 +1093,14 @@ def reduce(vals,eps):
 def build(c):
     a=dict(name=c.name,loop=c.loop,override=False,length=c.L,snapping=FPS,
            uuid=str(uuid.uuid5(uuid.NAMESPACE_DNS,'mutant-zombie.'+c.name)),animators={})
+    if c.name in SETTLED:
+        for b in slouch():c.tr.setdefault((b,'rotation'),[[0.,0.,0.] for _ in range(c.N+1)])
     for (bone,ch),vals in c.tr.items():
         assert all(v is not None for v in vals),(c.name,bone,ch)
         if c.loop=='loop':
             assert np.abs(np.array(vals[0])-np.array(vals[-1])).max()<2e-3,('seam',c.name,bone,ch,vals[0],vals[-1])
             vals[-1]=vals[0]
-        else:   # fade tiny lag residue (<0.5) so clips start/end exactly at rest
+        elif c.name not in RAGE:   # fade tiny lag residue (<0.5) so clips start/end exactly at rest
             rest=np.array([1.,1,1] if ch=='scale' else [0.,0,0]);V=np.array(vals);n=6
             ends=([0] if c.name!='spawn' else [])+([len(V)-1] if c.loop=='once' else [])
             for e in ends:
@@ -986,23 +1108,25 @@ def build(c):
                 for i in range(n):
                     j=e+i if e==0 else e-i;V[j]-=r*(1-i/n)
             vals=[list(v) for v in V]
+            if ch=='rotation':vals=settle(c,bone,vals)
         ks=a['animators'].setdefault(G[bone]['uuid'],dict(name=bone,type='bone',keyframes=[]))['keyframes']
         for i in reduce(vals,tol(ch)):
             ks.append(dict(channel=ch,time=round(i/FPS,4),uuid=str(uuid.uuid4()),interpolation='linear',
                            data_points=[dict(zip('xyz',[str(round(x,3)+0.0) for x in vals[i]]))]))
     return a
 def check(c,a):
-    rest=lambda ch:1. if ch=='scale' else 0.
     for an in a['animators'].values():
+        base=slouch().get(an['name'],(0.,0.,0.)) if c.name in SETTLED else (0.,0.,0.)
+        at=lambda ch,v:all(abs(x-r)<1e-3 for x,r in zip(v,(1.,1.,1.) if ch=='scale' else base if ch=='rotation' else (0.,0.,0.)))
         for ch in {k['channel'] for k in an['keyframes']}:
             ks=sorted([k for k in an['keyframes'] if k['channel']==ch],key=lambda k:k['time'])
             assert ks[0]['time']==0 and abs(ks[-1]['time']-c.L)<1e-6
             v=lambda k:[float(x) for x in k['data_points'][0].values()]
             if c.loop=='loop':assert v(ks[0])==v(ks[-1])
-            if c.name!='spawn' and c.loop!='loop':assert all(abs(x-rest(ch))<1e-3 for x in v(ks[0])),(c.name,an['name'],ch,v(ks[0]))
-            if c.loop=='once':assert all(abs(x-rest(ch))<1e-3 for x in v(ks[-1])),(c.name,an['name'],ch,v(ks[-1]))
+            if c.name not in RAGE|{'spawn'} and c.loop!='loop':assert at(ch,v(ks[0])),(c.name,an['name'],ch,v(ks[0]))
+            if c.loop=='once' and c.name not in RAGE:assert at(ch,v(ks[-1])),(c.name,an['name'],ch,v(ks[-1]))
 
-ORDER=['idle','walk','run','attack','attack_cleave','attack_uppercut','throw','teleport','roar','hurt','look_at_target','spawn','death','vortex','throw_barrage']
+ORDER=['idle','walk','run','attack','attack_cleave','attack_uppercut','throw','teleport','roar','hurt','look_at_target','spawn','death','vortex','throw_barrage','rage_counter','rage_eruption','rage_rush','rage_pursuit','rage_grapple','victory']
 args=[x for x in sys.argv[1:] if x!='--write'];WRITE='--write' in sys.argv or not args
 only=args or list(CLIPS)
 frozen={x['name']:json.dumps(x,sort_keys=True) for x in m['animations'] if x['name'] not in only}

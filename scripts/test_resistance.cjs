@@ -37,7 +37,7 @@ assert.equal(triggers.at(-1).cause, "all", "catch-all multiplier must be last tr
 assert.equal(triggers.at(-1).damage_multiplier, 0.75);
 
 // 2. Test dynamic Resistance I/II and single-hit damage cap in main.js
-const source = ["runtime.js","main.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replaceAll("export ","");
+const source = ["battle_sense.js","runtime.js","berserker.js","main.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replaceAll("export ","");
 const handlers = {};
 const intervals = [];
 const effects = [];

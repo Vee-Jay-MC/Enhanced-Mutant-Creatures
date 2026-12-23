@@ -20,3 +20,5 @@ entity.infected:mutant_charge.name=Mutant Charge
 item.infected:marrow_catalyst.name=Marrow Catalyst (Skeleton)
 item.infected:forged_catalyst.name=Forged Catalyst (Iron Golem)
 item.infected:void_catalyst.name=Void Catalyst (Enderman)
+entity.infected:ender_echo.name=Void Echo
+entity.infected:arena_spike.name=Arena Spike

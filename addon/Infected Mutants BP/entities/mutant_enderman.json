@@ -58,6 +58,10 @@
           "type": "bool",
           "default": false,
           "client_sync": true
+        },
+        "infected:mirror": {
+          "type": "bool",
+          "default": false
         }
       }
     },
@@ -167,9 +171,19 @@
           {
             "on_damage": {
               "filters": {
-                "test": "is_family",
-                "subject": "other",
-                "value": "mutant_enderman"
+                "all_of": [
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "mutant_enderman"
+                  },
+                  {
+                    "test": "bool_property",
+                    "subject": "self",
+                    "domain": "infected:mirror",
+                    "value": false
+                  }
+                ]
               }
             },
             "deals_damage": "no"

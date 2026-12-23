@@ -4,7 +4,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "../addon/Infected Mutants BP/");
 const read = f=>fs.readFileSync(path.join(root,f),"utf8");
 const json = f=>JSON.parse(read(f));
-const source = ["runtime","battle_tools"].map(f=>read("scripts/"+f+".js")).join("\n")
+const source = ["battle_sense","runtime","battle_tools"].map(f=>read("scripts/"+f+".js")).join("\n")
     .replace(/^import .*;/gm,"").replaceAll("export ","");
 const load = Function("world","system","GameMode","EquipmentSlot",source+
     "\nreturn {loadedBosses,blockAt,terrainRay,decorativeFx,arenaState,handleScriptEvent,restoreSettings,checkNewBoss,maintainBosses,protectCombat,handleCatalystUse,registerBattleToolEvents,held};");
@@ -20,7 +20,7 @@ const dim = {id:"overworld", heightRange:{min:-64,max:320},
         assert(p.y+d.y*o.maxDistance>=-64 && p.y+d.y*o.maxDistance<320);
         return {block:{location:{y:0}}};
     },spawnParticle(){},playSound(){}};
-const world = {afterEvents:{},beforeEvents:{},getDimension:()=>({getEntities(){scans++;return [];}}),
+const world = {afterEvents:{},beforeEvents:{},getDimension:()=>({getEntities(q){if(!q.tags) scans++;return [];}}),
     gameRules:{mobGriefing:true}, getAbsoluteTime:()=>tick,
     getDynamicProperty:k=>data.get(k),setDynamicProperty:(k,v)=>data.set(k,v),
     getAllPlayers:()=>[{isValid:()=>true,dimension:dim,location:{x:0,y:0,z:0}}],sendMessage(){}};

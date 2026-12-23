@@ -1,6 +1,7 @@
+import { combat } from "./battle_sense.js";
 import { world, system, EntityDamageCause, GameMode, EquipmentSlot } from "@minecraft/server";
 
-import { loadedBosses, blockAt, terrainRay, supportsFeet, setEffectPreset, warnOnce } from "./runtime.js";
+import { loadedBosses, blockAt, terrainRay, supportsFeet, setEffectPreset, strikePose, warnOnce } from "./runtime.js";
 
 // Victims in some boss's hand: victim id -> boss id. Shared, so two bosses never hold the same one.
 export const held = new Map();
@@ -62,8 +63,9 @@ function maintainBosses() {
     for (const b of getAllLoadedBosses()) {
         try {
             syncTerrain(b);
+            if (!teams.has(b.id) && !duelPartners.has(b.id) && b.getProperty("infected:mirror")) b.setProperty("infected:mirror",false);
             if (!natural(b) || b.getProperty("infected:dying")) continue;
-            const lock=!!b.nameTag || duelPartners.has(b.id) || (b.getDynamicProperty(graceKey) ?? 0)>now;
+            const lock=!!b.nameTag || duelPartners.has(b.id) || teams.has(b.id) || (b.getDynamicProperty(graceKey) ?? 0)>now;
             if (lock!==b.getProperty("infected:persistent_locked"))
                 b.triggerEvent(lock ? "infected:lock_persistence" : "infected:allow_despawn");
         } catch (error) { warnOnce("Boss persistence",error); }
@@ -83,7 +85,7 @@ function checkNewBoss(b) {
 }
 
 const pendingFighter = new Map();  // playerId -> { entity, id, name }
-const duelPartners = new Map();    // entityId -> partnerEntityId
+const duelPartners = combat.pairs;    // entityId -> partnerEntityId
 const activeDuels = new Map();     // pairKey -> { a, b, nameA, nameB, lastNudgeTick }
 
 function formatMobName(entity) {
@@ -109,6 +111,12 @@ export function getDuelPartner(entityId) {
 
 export function clearDuelFor(entityId) {
     const partnerId = duelPartners.get(entityId);
+    const old=activeDuels.get(pairKey(entityId,partnerId));
+    if (old) for (const e of [old.a,old.b]) {
+        combat.reset(e.id);
+        clearColors(e);
+        if (e.isValid() && combat.own(e)) e.setProperty?.("infected:mirror",false);
+    }
     duelPartners.delete(entityId);
     if (partnerId) {
         if (duelPartners.get(partnerId) === entityId) duelPartners.delete(partnerId);
@@ -156,6 +164,22 @@ export function applyBossScaling(boss) {
     } catch {}
 }
 
+function nudge(victim, attacker) {
+    try {
+        const health = victim.getComponent?.("minecraft:health");
+        const before = Number(health?.currentValue ?? 0);
+        if (health && before <= 2) return; // Don't accidentally kill a 1-HP mob during aggro nudge
+        victim.applyDamage(1, {
+            cause: EntityDamageCause.entityAttack,
+            damagingEntity: attacker,
+        });
+        if (health && before > 0) {
+            const maxHp = Number(health.effectiveMax ?? before);
+            health.setCurrentValue(Math.min(maxHp, before));
+        }
+    } catch {}
+}
+
 export function provokeMutualAggro(entityA, entityB) {
     if (!entityA || !entityB) return false;
     if (entityA.id === entityB.id) return false;
@@ -164,33 +188,194 @@ export function provokeMutualAggro(entityA, entityB) {
         return false;
     }
 
-    const nudge = (victim, attacker) => {
-        try {
-            const health = victim.getComponent?.("minecraft:health");
-            const before = Number(health?.currentValue ?? 0);
-            if (health && before <= 2) return; // Don't accidentally kill a 1-HP mob during aggro nudge
-            victim.applyDamage(1, {
-                cause: EntityDamageCause.entityAttack,
-                damagingEntity: attacker,
-            });
-            if (health && before > 0) {
-                const maxHp = Number(health.effectiveMax ?? before);
-                health.setCurrentValue(Math.min(maxHp, before));
-            }
-        } catch {}
-    };
-
-    nudge(entityA, entityB);
-    nudge(entityB, entityA);
+    if (!combat.external(entityA)) nudge(entityA, entityB);
+    if (!combat.external(entityB)) nudge(entityB, entityA);
     return true;
 }
 
+// Launches and long chases can carry two fighters out of each other's sight for good. Bring one of ours back into the ring.
+const APART=64, regrouped=new Map(); // fighter id -> tick
+function regroup(e, foe) {
+    if (!combat.own(e) || !e.isValid() || !foe?.isValid() || held.has(e.id) || e.dimension.id!==foe.dimension.id) return false;
+    const p=e.location, q=foe.location, dim=e.dimension, now=system.currentTick, gap=Math.hypot(p.x-q.x,p.z-q.z);
+    if (gap<=APART || now-(regrouped.get(e.id) ?? -1e4)<60) return false;
+    regrouped.set(e.id,now);
+    const heading=Math.atan2(p.z-q.z,p.x-q.x);
+    for (const turn of [0,.6,-.6,1.2,-1.2,2.2,-2.2,3.1]) for (const up of [0,1,-1,2,-2]) {
+        const spot={x:q.x+Math.cos(heading+turn)*16,y:Math.floor(q.y)+up,z:q.z+Math.sin(heading+turn)*16};
+        try {
+            if (!supportsFeet(blockAt(dim,{...spot,y:spot.y-1})) || !e.tryTeleport(spot,{checkForBlocks:true})) continue;
+            dim.spawnParticle("infected:teleport_afterimage",p);
+            dim.playSound("mob.endermen.portal",spot,{volume:1.6,pitch:.7});
+            return true;
+        } catch {} // unloaded ground: try the next spot
+    }
+    return false;
+}
+
+// One world-wide roster. Selection belongs to each referee, not to the wand item.
+const brushes=new Map(), colors=["red","blue","green","gold"];
+const {teams,match}=combat;
+const badges=[...colors,"bench"].map(name=>"im_"+name); // the Zombie's own targeting reads these tags
+const TEAM_HELP="Team options: red, blue, green, gold, remove, duel, start, gauntlet, tournament, stats, clear";
+let restore=null; // set by registerBattleToolEvents
+function clearColors(e) {
+    if (!e?.isValid()) return;
+    for (const tag of badges) if (e.hasTag?.(tag)) e.removeTag(tag);
+    if (combat.own(e) && !duelPartners.has(e.id)) e.setProperty?.("infected:mirror",false);
+}
+const tally=()=>({damage:0,taken:0,kills:0,peak:0,hits:0,moves:new Map()});
+function removeMember(e) {
+    clearColors(e);
+    combat.reset(e.id);
+    teams.delete(e.id);
+}
+// Waiting fighters neither attack nor can be attacked by our bosses.
+function bench(row) {
+    row.bench=true;
+    clearColors(row.entity);
+    if (row.entity.isValid()) row.entity.addTag("im_bench");
+}
+function enter(row) {
+    const e=row.entity;
+    clearColors(e);
+    row.bench=false; row.last=null; row.lastSwing=-1e4;
+    e.addTag("im_"+row.side);
+    if (combat.own(e)) e.setProperty("infected:mirror",true);
+}
+function enroll(e,side) {
+    if (match.running || !e?.isValid() || e.typeId==="minecraft:player" || !e.getComponent("minecraft:health")) return false;
+    if (side==="remove") { removeMember(e); return true; }
+    if (!colors.includes(side)) return false;
+    clearDuelFor(e.id);
+    removeMember(e);
+    const row={entity:e,side,name:formatMobName(e),out:false,...tally()};
+    teams.set(e.id,row);
+    bench(row);
+    return true;
+}
+function scoreboard() {
+    const lines=[...teams.values()].sort((a,b)=>b.damage-a.damage).map(r=>{
+        const best=[...r.moves].sort((a,b)=>b[1]-a[1])[0];
+        const stats=combat.result(r.entity);
+        return `[${r.side}] ${r.name}${r.out?" (out)":""} | ${r.kills} KO | ${Math.round(r.damage)} dealt / ${Math.round(r.taken)} taken | ${r.hits} hits | peak ${Math.round(r.peak)} | ${stats.dodges} dodges / ${stats.counters} counters${best?" | "+best[0]:""}`;
+    });
+    return [match.running?`${((system.currentTick-match.started)/20).toFixed(1)}s | ${match.clashes} clashes`:"Team roster",...lines].join("\n");
+}
+// Survivors stay on the roster and stand down, so teammates do not turn on each other after a win.
+function endTeams(reason,winners=[]) {
+    notifyAllPlayers(reason+"\n"+scoreboard());
+    Object.assign(match,{running:false,mode:null,queue:[],bout:null});
+    match.focus.clear();
+    for (const row of [...teams.values()]) {
+        if (row.out || !row.entity.isValid()) removeMember(row.entity);
+        else bench(row);
+    }
+    for (const {entity:e} of winners) try { celebrate(e); } catch (error) { warnOnce("Victory",error); }
+}
+function clearTeams() {
+    for (const {entity} of [...teams.values()]) removeMember(entity);
+    Object.assign(match,{running:false,mode:null,queue:[],bout:null});
+    match.focus.clear();
+    brushes.clear();
+}
+// Bracket order: winners rest, then wait behind everyone who has not fought yet.
+function nextBout() {
+    match.queue=match.queue.filter(r=>!r.out);
+    if (match.queue.length<2) return endTeams(match.queue.length?match.queue[0].name+" wins the tournament!":"Draw",match.queue);
+    match.bout=match.queue.splice(0,2);
+    match.bout.forEach((row,i)=>{ row.side=colors[i]; enter(row); });
+    notifyAllPlayers(match.bout.map(r=>r.name).join(" vs "));
+}
+function tickBracket() {
+    if (!match.bout) { if (system.currentTick>=match.next) nextBout(); return; }
+    if (!match.bout.some(r=>r.out)) return;
+    for (const row of match.bout) if (!row.out) {
+        bench(row);
+        match.queue.push(row);
+        if (match.queue.length>1) try { restore?.(row.entity); } catch (error) { warnOnce("Tournament",error); }
+    }
+    match.bout=null;
+    match.next=system.currentTick+60;
+}
+function teamCommand(source,msg) {
+    const reply=text=>source?.typeId==="minecraft:player"?source.sendMessage(text):notifyAllPlayers(text);
+    if (msg==="stats") { reply(scoreboard()); return true; }
+    if (msg==="clear") { clearTeams(); reply("Team battle cleared"); return true; }
+    if (msg==="duel" && source) { brushes.delete(source.id); reply("Duel Wand restored"); return true; }
+    if (match.running) { reply("Finish the current battle or use team clear."); return false; }
+    if (["start","gauntlet","tournament"].includes(msg)) {
+        const list=[...teams.values()], bracket=msg==="tournament", sides=new Set(list.map(r=>r.side));
+        if ((bracket?list.length:sides.size)<2 || list.some(r=>!r.entity.isValid() || r.entity.dimension.id!==list[0].entity.dimension.id)) {
+            reply(bracket?"Select two or more fighters in the same dimension.":"Select two or more sides in the same dimension."); return false;
+        }
+        Object.assign(match,{running:true,mode:msg,started:system.currentTick,clashes:0,dimension:list[0].entity.dimension.id,queue:[],bout:null,next:0});
+        for (const row of list) { Object.assign(row,tally()); combat.reset(row.entity.id); }
+        brushes.clear();
+        if (bracket) {
+            for (let i=list.length-1;i>0;i--) { const k=Math.floor(Math.random()*(i+1)); [list[i],list[k]]=[list[k],list[i]]; }
+            match.queue=list;
+            nextBout();
+            return true;
+        }
+        for (const side of sides) for (const row of list.filter(r=>r.side===side).slice(0,msg==="gauntlet"?1:undefined)) enter(row);
+        notifyAllPlayers("Team battle started with "+list.length+" fighters.");
+        return true;
+    }
+    if (!source || ![...colors,"remove"].includes(msg)) { reply(TEAM_HELP); return false; }
+    if (source.typeId!=="minecraft:player") return enroll(source,msg);
+    pendingFighter.delete(source.id);
+    brushes.set(source.id,msg);
+    reply("Duel Wand selection: "+msg);
+    return true;
+}
+function maintainTeams() {
+    if (!teams.size) return;
+    const now=system.currentTick;
+    for (const r of [...teams.values()]) {
+        if (r.out) continue;
+        const e=r.entity;
+        if (!e.isValid() || match.running && e.dimension.id!==match.dimension) {
+            if (match.running) return endTeams("Battle stopped: fighter unloaded or changed dimension.");
+            removeMember(e);
+        } else if (combat.own(e)) {
+            if (e.getProperty("infected:dying")) eliminate(e);
+            else if (match.running && !r.bench) regroup(e,combat.rival(e,1e4));
+        }
+        else if (match.running && !r.bench && !combat.external(e) && now-r.lastSwing>=80 && now-(r.nudgeAt??-1e4)>=80) {
+            const foe=combat.rival(e); // vanilla mobs only fight back once something hurts them
+            if (foe) { r.nudgeAt=now; nudge(e,foe); }
+        }
+    }
+    if (!match.running) return;
+    if (match.mode==="tournament") return tickBracket();
+    const sides=new Set([...teams.values()].filter(r=>!r.out).map(r=>r.side));
+    if (sides.size<=1) endTeams(sides.size?[...sides][0]+" wins!":"Draw",[...teams.values()].filter(r=>!r.out));
+}
+function eliminate(e) {
+    const row=teams.get(e.id);
+    if (!row || row.out) return;
+    if (!match.running) return removeMember(e);
+    row.out=true;
+    const killer=teams.get(row.last);
+    if (killer) killer.kills++; // whoever hurt it last: the fatal blow itself raises no hurt event
+    const next=match.mode==="gauntlet" && [...teams.values()].find(r=>r.side===row.side && r.bench && !r.out && r.entity.isValid());
+    if (next) { enter(next); notifyAllPlayers(`[${next.side}] ${next.name} enters`); }
+}
+
 export function handleDuelWandHit(player, target) {
-    if (!player || !target || target.typeId === "minecraft:player") return false;
+    if (!player || !target?.isValid() || !target.getComponent?.("minecraft:health") || target.typeId === "minecraft:player") return false;
     const tf = target.getComponent?.("minecraft:type_family");
     if (tf?.hasTypeFamily("inanimate")) return false;
 
     const pId = player.id;
+    const side=brushes.get(pId);
+    if (side) {
+        const ok=enroll(target,side);
+        player.sendMessage?.(ok?formatMobName(target)+" / "+side:"Team assignment unavailable.");
+        return ok;
+    }
+    if (teams.has(target.id)) return false;
     const targetName = formatMobName(target);
     const prev = pendingFighter.get(pId);
 
@@ -208,9 +393,20 @@ export function handleDuelWandHit(player, target) {
     pendingFighter.delete(pId);
     const fighterA = prev.entity;
     const fighterB = target;
+    if (fighterA.dimension.id!==fighterB.dimension.id) {
+        player.sendMessage?.("Both fighters must be in the same dimension.");
+        return false;
+    }
     clearDuelFor(fighterA.id);
     clearDuelFor(fighterB.id);
 
+    for (const e of [fighterA,fighterB]) {
+        combat.reset(e.id);
+        if (combat.own(e)) e.setProperty?.("infected:mirror",fighterA.typeId===fighterB.typeId);
+    }
+    // Opposite sides, so the Zombie's own targeting stays on its rival instead of the nearest animal or spectator.
+    fighterA.addTag?.("im_red");
+    fighterB.addTag?.("im_blue");
     duelPartners.set(fighterA.id, fighterB.id);
     duelPartners.set(fighterB.id, fighterA.id);
     activeDuels.set(pairKey(fighterA.id, fighterB.id), {
@@ -218,7 +414,8 @@ export function handleDuelWandHit(player, target) {
         b: fighterB,
         nameA: prev.name,
         nameB: targetName,
-        lastNudgeTick: system.currentTick,
+        lastNudgeTick: system.currentTick, started:system.currentTick, clashes:0,
+        scores:new Map([fighterA,fighterB].map(e=>[e.id,{damage:0,peak:0,hits:0,moves:new Map()}])),
     });
 
     provokeMutualAggro(fighterA, fighterB);
@@ -235,13 +432,16 @@ export function handleDuelWandHit(player, target) {
 }
 
 export function maintainActiveDuels(tick) {
+    maintainTeams();
+    if (tick%100===0) {
+        combat.prune();
+        for (const [id,at] of regrouped) if (tick-at>200) regrouped.delete(id);
+    }
     for (const [key, duel] of activeDuels) {
         const aValid = duel.a && (typeof duel.a.isValid !== "function" || duel.a.isValid());
         const bValid = duel.b && (typeof duel.b.isValid !== "function" || duel.b.isValid());
         if (!aValid || !bValid || duel.a.dimension?.id!==duel.b.dimension?.id) {
-            duelPartners.delete(duel.a?.id);
-            duelPartners.delete(duel.b?.id);
-            activeDuels.delete(key);
+            clearDuelFor(duel.a.id);
             continue;
         }
         if (tick - duel.lastNudgeTick >= 80) {
@@ -249,6 +449,7 @@ export function maintainActiveDuels(tick) {
                 const aLoc = duel.a.location;
                 const bLoc = duel.b.location;
                 const dist = Math.hypot(aLoc.x - bLoc.x, aLoc.y - bLoc.y, aLoc.z - bLoc.z);
+                if (dist > APART) regroup(duel.a, duel.b) || regroup(duel.b, duel.a);
                 if (dist <= 64) {
                     duel.lastNudgeTick = tick;
                     provokeMutualAggro(duel.a, duel.b);
@@ -258,17 +459,86 @@ export function maintainActiveDuels(tick) {
     }
 }
 
+const displays={
+    [BOSS_ID]:["victory","infected:crystal_nova_ring","mob.ravager.roar"],
+    [ARCHER]:["animation.mutant_skeleton_archer.victory","infected:bolt_impact","infected.mutant.cackle"],
+    [GOLEM]:["animation.infected_mutant_iron_golem.idle_vent","infected:golem_steam_burst","infected.mutant.golem_steam"],
+    [ENDERMAN]:["animation.infected_mutant_enderman.spawn_roar","infected:ender_warp","infected.mutant.ender_roar"],
+};
+function celebrate(winner,at,finisher) {
+    const show=displays[winner.typeId];
+    if (!show || !winner.isValid() || winner.getProperty("infected:dying")) return;
+    const [clip,particle,sound]=show,dim=winner.dimension;
+    if (finisher && at) {
+        dim.spawnParticle(particle,at);
+        dim.playSound(sound,at,{volume:1.5,pitch:.7});
+    }
+    const pose=tries=>system.runTimeout(()=>{
+        if (!winner.isValid() || duelPartners.has(winner.id) || winner.getProperty("infected:dying")) return;
+        // The Zombie finishes a slam or throw first, and its idle hunch would add to a layered clip.
+        if (winner.typeId===BOSS_ID && ["slamming","throwing","teleporting","vortexing","barraging","roaring"].some(k=>winner.getProperty("infected:"+k))) {
+            if (tries) pose(tries-1);
+            return;
+        }
+        if (winner.typeId===BOSS_ID) strikePose(winner,clip);
+        else winner.playAnimation?.(clip,{blendOutTime:.2,stopExpression:"q.any_animation_finished || q.anim_time > 2.6"});
+        winner.dimension.spawnParticle(particle,winner.location);
+        winner.dimension.playSound(sound,winner.location,{volume:1.6,pitch:1});
+    },12);
+    pose(8);
+}
+function scoreHit(ev,helpers) {
+    const b=ev.hurtEntity, source=ev.damageSource, a=source?.damagingEntity;
+    if (!a?.isValid() || !b?.isValid() || ev.damage<=0) return;
+    const duel=activeDuels.size ? activeDuels.get(pairKey(a.id,b.id)) : null;
+    if (duel && ev.damage===1 && system.currentTick===duel.lastNudgeTick) return;
+    if (ev.damage===1 && teams.get(b.id)?.nudgeAt===system.currentTick) return;
+    const clash=combat.contact(a,b,ev.damage,source);
+    if (match.running && teams.has(a.id) && teams.has(b.id) && combat.allowed(a,b)) {
+        const row=teams.get(a.id), victim=teams.get(b.id);
+        row.damage+=ev.damage; row.hits++; row.lastSwing=system.currentTick; row.peak=Math.max(row.peak,ev.damage);
+        victim.taken+=ev.damage; victim.last=a.id;
+        match.focus.set(victim.side,{id:a.id,until:system.currentTick+60});
+        const move=helpers.moveLabel?.(a) ?? source.cause ?? "hit";
+        row.moves.set(move,(row.moves.get(move)??0)+1);
+        if (clash) match.clashes++;
+    }
+    if (!duel) return;
+    if (clash) duel.clashes++;
+    const score=duel.scores.get(a.id);
+    score.damage+=ev.damage; score.hits++;
+    score.peak=Math.max(score.peak,ev.damage);
+    const move=helpers.moveLabel?.(a) ?? source.cause ?? "hit";
+    score.moves.set(move,(score.moves.get(move)??0)+1);
+    duel.lastHit={id:a.id,tick:system.currentTick,move};
+}
 export function handleDuelDeath(deadEntity) {
     if (!deadEntity) return;
+    eliminate(deadEntity);
     const partnerId = duelPartners.get(deadEntity.id);
     if (!partnerId) return;
     const key = pairKey(deadEntity.id, partnerId);
     const duel = activeDuels.get(key);
+    const results=new Map();
+    if (duel) for (const e of [duel.a,duel.b]) results.set(e.id,combat.result(e));
     clearDuelFor(deadEntity.id);
     if (!duel) return;
     const loserName = deadEntity.id === duel.a?.id ? duel.nameA : duel.nameB;
     const winnerName = deadEntity.id === duel.a?.id ? duel.nameB : duel.nameA;
-    notifyAllPlayers(`§d[Mob Battle] §a${winnerName} §fdefeated §c${loserName}§f!`);
+    const winner=duel.a.id===partnerId?duel.a:duel.b;
+    if (!winner.isValid()) return;
+    const hp=winner.getComponent("minecraft:health")?.currentValue;
+    const summary=(e,name)=>{
+        const r=duel.scores.get(e.id);
+        const tracked=results.get(e.id);
+        const top=[...r.moves].sort((a,b)=>b[1]-a[1])[0];
+        return name+" "+Math.round(r.damage)+" damage, "+r.hits+" hits, peak "+Math.round(r.peak)+(top?" / "+top[0]:"")+
+            (combat.own(e)?" / "+tracked.dodges+" dodges, "+tracked.counters+" counters":"");
+    };
+    const final=results.get(partnerId).finishing && duel.lastHit?.id===partnerId && system.currentTick-duel.lastHit.tick<=20 && combat.finisher(winner);
+    notifyAllPlayers(`[Mob Battle] ${winnerName} defeated ${loserName} / ${Math.round(hp??0)} HP / ${((system.currentTick-duel.started)/20).toFixed(1)}s / ${duel.clashes} clashes`+
+        (final?" / "+final:"")+"\n"+summary(duel.a,duel.nameA)+"\n"+summary(duel.b,duel.nameB));
+    try { celebrate(winner,deadEntity.location,final); } catch (error) { warnOnce("Victory",error); }
 }
 
 const lastSummon = new Map();
@@ -332,6 +602,7 @@ export function handleScriptEvent(ev, helpers = {}) {
     const msg = String(ev?.message ?? "").trim();
     if (!id.startsWith("infected:")) return false;
 
+    if (id === "infected:team") return teamCommand(ev.sourceEntity,msg.toLowerCase());
     if (id === "infected:effects") {
         if (!["performance","balanced","cinematic"].includes(msg)) return false;
         configure("effects",msg);
@@ -395,6 +666,7 @@ export function handleScriptEvent(ev, helpers = {}) {
 
     if (id === "infected:heal") {
         for (const b of bosses) {
+            combat.reset(b.id);
             try {
                 if (b.getProperty("infected:dying")) continue;
                 if (b.typeId === BOSS_ID) helpers.resetBossState?.(b);
@@ -471,7 +743,10 @@ export function updateSpectatorHud(bosses, helpers = {}) {
                   : "§aP1";
             const move = skeleton ? helpers.archerLabel(nearest.id) : golem ? helpers.golemLabel(nearest.id) : enderman ? helpers.endermanLabel(nearest.id) : helpers.getActiveMoveLabel?.(nearest.id) ?? "Combat";
 
-            let rivalText = "";
+            const rage=nearest.typeId===BOSS_ID?helpers.rageLabel?.(nearest.id):null;
+            const parts=golem ? helpers.damagedParts?.(nearest.id) : null;
+            let rivalText = parts?.length ? " | Damaged "+parts.join(", ") : "";
+            if (rage) rivalText+=" | "+rage;
             const partnerId = getDuelPartner(nearest.id);
             if (partnerId) {
                 try {
@@ -480,7 +755,7 @@ export function updateSpectatorHud(bosses, helpers = {}) {
                         const rh = rival.getComponent?.("minecraft:health");
                         const rCur = Math.max(0, Math.round(rh?.currentValue ?? 0));
                         const rMax = Math.max(1, Math.round(rh?.effectiveMax ?? rCur));
-                        rivalText = ` §8| §bvs ${formatMobName(rival)} §c${rCur}/${rMax}`;
+                        rivalText += ` §8| §bvs ${formatMobName(rival)} §c${rCur}/${rMax}`;
                     }
                 } catch {}
             }
@@ -493,17 +768,37 @@ export function updateSpectatorHud(bosses, helpers = {}) {
 }
 
 export function registerBattleToolEvents(helpers = {}) {
-    system.run(()=>{ restoreSettings(); maintainBosses(); });
+    restore=e=>{
+        if (!e.isValid()) return;
+        if (!combat.own(e)) { const h=e.getComponent("minecraft:health"); h.setCurrentValue(h.effectiveMax); return; }
+        if (e.typeId===BOSS_ID) helpers.resetBossState?.(e);
+        e.triggerEvent("infected:reset_boss");
+        applyBossScaling(e);
+    };
+    system.run(()=>{
+        restoreSettings();
+        for (const name of ["overworld","nether","the_end"]) for (const tag of badges)
+            for (const e of world.getDimension(name).getEntities({tags:[tag]})) if (!teams.has(e.id) && !duelPartners.has(e.id)) clearColors(e);
+        maintainBosses();
+    });
     system.runInterval(maintainBosses,20);
     world.afterEvents.gameRuleChange.subscribe(()=>{ for (const b of loadedBosses(BOSS_ID)) syncTerrain(b); });
+    world.afterEvents.entityLoad.subscribe(({entity})=>{
+        if (entity.isValid() && !teams.has(entity.id) && !duelPartners.has(entity.id) && entity.getTags?.().some(tag=>badges.includes(tag))) clearColors(entity);
+        if (entity.isValid() && combat.own(entity) && !teams.has(entity.id) && !duelPartners.has(entity.id) && entity.getProperty("infected:mirror"))
+            entity.setProperty("infected:mirror",false);
+    });
     world.afterEvents.entitySpawn.subscribe(({entity})=>{
         if (entity.isValid() && BASE_HP[entity.typeId]) system.run(()=>checkNewBoss(entity));
     });
-    world.afterEvents.entityHurt.subscribe(({hurtEntity,damageSource})=>{
+    world.afterEvents.entityHurt.subscribe(ev=>{
+        const {hurtEntity,damageSource}=ev;
+        scoreHit(ev,helpers);
         protectCombat(hurtEntity);
         protectCombat(damageSource.damagingEntity);
     });
     world.afterEvents.playerLeave.subscribe(({playerId})=>{
+        brushes.delete(playerId);
         pendingFighter.delete(playerId);
         lastSummon.delete(playerId);
         held.delete(playerId);

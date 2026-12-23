@@ -1,0 +1,269 @@
+import { system } from "@minecraft/server";
+
+// Per-encounter observations use entity IDs, never a global blacklist of mob types.
+export const combat = (() => {
+    const kinds = new Map([
+        ["infected:mutant_zombie","Crystal Rupture"],
+        ["infected:mutant_skeleton_archer","Last Bolt"],
+        ["infected:mutant_iron_golem","Foundry Crush"],
+        ["infected:mutant_enderman","Void Collapse"],
+    ]);
+    const pairs=new Map(), records=new Map(), guards=new Map(), forces=new Map();
+    const own=e=>kinds.has(e?.typeId);
+    const external=e=>!!e?.typeId && !own(e) && !e.typeId.startsWith("minecraft:") && !e.typeId.startsWith("infected:");
+    const hp=e=>e?.getComponent?.("minecraft:health");
+    const key=(a,b)=>a.id+"|"+b.id;
+    const now=()=>system.currentTick;
+    const teams=new Map();
+    // Arena tactics are for organised fights and unknown rivals.
+    const contest=(a,b)=>external(b) || teams.has(a.id) || pairs.has(a.id);
+    const match={running:false,started:0,clashes:0,focus:new Map()};
+    function allowed(a,b) {
+        if (pairs.has(a?.id)) return pairs.get(a.id)===b?.id;
+        const first=teams.get(a?.id), second=teams.get(b?.id);
+        if (!first && !second) return true;
+        return !!(match.running && first && second && !first.out && !second.out && !first.bench && !second.bench && first.side!==second.side);
+    }
+    function mirror(a,b) {
+        return a && b && a.typeId===b.typeId && (pairs.get(a.id)===b.id || teams.has(a.id) && allowed(a,b));
+    }
+    // How far apart organised fighters may drift before they lose each other.
+    const leash=(b,normal)=>teams.has(b.id) || pairs.has(b.id) ? Math.max(normal,96) : normal;
+    function rival(b,range=96) {
+        const row=teams.get(b.id);
+        if (!row || !match.running || row.out) return null;
+        const focus=match.focus.get(row.side), p=b.location;
+        let best=null, low=Infinity;
+        for (const {entity:e} of teams.values()) {
+            if (!allowed(b,e) || !e.isValid() || e.dimension.id!==b.dimension.id || hp(e)?.currentValue<=0) continue;
+            const q=e.location, gap=Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y);
+            if (gap>range) continue;
+            const score=gap-(focus?.id===e.id && focus.until>now()?12:0);
+            if (score<low) { best=e; low=score; }
+        }
+        return best;
+    }
+    // Short trajectory samples also cover script-driven projectiles with no velocity.
+    const flights=new Map(), shots=new Map();
+    // Bolts, shells and blocks of our own bosses carry no projectile component, so whoever fires one says so.
+    const fired=(e,owner)=>{ shots.set(e.id,{owner,at:now()}); return e; };
+    const sender=e=>shots.get(e?.id)?.owner;
+    function incoming(b,target) {
+        if (!target || !contest(b,target)) return null;
+        const t=now(), last=flights.get(b.id);
+        if (last && t-last.at<3) return last.threat;
+        const scan={at:t,points:new Map(),threat:null};
+        flights.set(b.id,scan);
+        const me=b.location, top=b.getHeadLocation().y;
+        let first=10;
+        for (const e of b.dimension.getEntities({location:me,maxDistance:20})) {
+            if (!e.isValid() || e.id===b.id || e.id===target.id) continue;
+            const proj=e.getComponent("minecraft:projectile");
+            if (!proj && !shots.has(e.id) && (hp(e) || !external(e))) continue;
+            const owner=proj?.owner ?? sender(e);
+            if (owner && (owner.id===b.id || !allowed(b,owner))) continue;
+            const p=e.location, old=last?.points.get(e.id), dt=t-(last?.at??t);
+            scan.points.set(e.id,p);
+            let v=e.getVelocity?.();
+            if (old && dt>0 && dt<=6) v={x:(p.x-old.x)/dt,y:(p.y-old.y)/dt,z:(p.z-old.z)/dt};
+            if (!v) continue;
+            const x=me.x-p.x,z=me.z-p.z,sq=v.x*v.x+v.z*v.z;
+            if (sq<.12 || sq>144) continue;
+            const eta=(x*v.x+z*v.z)/sq, y=p.y+v.y*eta;
+            if (eta<=0 || eta>=first || y<me.y-.5 || y>top+.65 || Math.hypot(x-v.x*eta,z-v.z*eta)>1.45) continue;
+            first=eta;
+            scan.threat={eta,owner,shot:e};
+            memory(b,owner??target).range=t;
+        }
+        return scan.threat;
+    }
+    // A guard changes only the defender. Foreign projectiles keep their own physics.
+    const responses=new Map();
+    function brace(b,target,rest=80) {
+        if (now()<(responses.get(b.id)??0)) return false;
+        const risk=incoming(b,target);
+        if (!risk || risk.eta>7) return false;
+        responses.set(b.id,now()+rest);
+        b.addEffect("resistance",10,{amplifier:2,showParticles:false});
+        b.dimension.spawnParticle("infected:crystal_guard_flare",b.getHeadLocation());
+        reaction(b,"counter");
+        return true;
+    }
+    function mass(e) {
+        if (!e?.isValid?.()) return 0;
+        if (!external(e)) return e?.typeId==="infected:mutant_iron_golem"?0:1;
+        const max=hp(e)?.effectiveMax ?? 0;
+        const height=(e.getHeadLocation?.()?.y ?? e.location.y)-e.location.y;
+        if (height>=6 || max>=1200 || (forces.get(e.id)?.until ?? 0)>now()) return 0;
+        if (height>=3.2 || max>=240) return .22;
+        return height>=2.2 || max>=70 ? .6 : 1;
+    }
+    // Only ask the engine for ordinary knockback on foreign entities. Measure
+    // displacement after the physics step and stop retrying failed pulls.
+    function push(e,x,z,y) {
+        if (!external(e)) return false;
+        if (!e.isValid()) return true;
+        const k=mass(e), n=Math.hypot(x,z);
+        if (!k || !n) return true;
+        const old=forces.get(e.id);
+        if (old?.pending) return true;
+        const f={pending:true,miss:old?.miss ?? 0,until:0,at:now()};
+        forces.set(e.id,f);
+        const p=e.location;
+        try { e.applyKnockback(x/n,z/n,Math.min(1.5,n)*k,Math.min(.55,y)*k); }
+        catch { f.until=now()+160; f.pending=false; return true; }
+        system.runTimeout(()=>{
+            if (forces.get(e.id)!==f) return;
+            f.pending=false;
+            if (!e.isValid()) { forces.delete(e.id); return; }
+            const q=e.location;
+            f.miss=((q.x-p.x)*x+(q.z-p.z)*z)/n<.06 ? f.miss+1 : 0;
+            if (f.miss>=2) { f.until=now()+160; f.miss=0; }
+        },4);
+        return true;
+    }
+    const finishAt=new Map(), reactions=new Map();
+    function reaction(a,kind) {
+        if (!pairs.has(a.id) && !teams.has(a.id)) return;
+        const r=reactions.get(a.id) ?? {dodges:0,counters:0,hit:-1};
+        reactions.set(a.id,r);
+        if (kind==="counter") { r.counter=now()+12; return; }
+        const start=now();
+        if (start<(r.next??0)) return;
+        r.next=start+12;
+        system.runTimeout(()=>{
+            if (reactions.get(a.id)===r && r.hit<start && a.isValid()) {
+                r.dodges++;
+                r.counter=now()+24;
+            }
+        },12);
+    }
+    function result(a) {
+        const r=reactions.get(a.id);
+        return {dodges:r?.dodges??0,counters:r?.counters??0,
+            finishing:(finishAt.get(a.id)??0)-now()>=40};
+    }
+    function finishable(a,b) {
+        if (!b?.isValid() || b.typeId==="minecraft:player" || !allowed(a,b) || (finishAt.get(a.id)??0)>now()) return false;
+        const h=hp(b);
+        if (!h || h.effectiveMax<60 || !(h.currentValue>0 && h.currentValue<=Math.min(36,h.effectiveMax*.10))) return false;
+        finishAt.set(a.id,now()+160);
+        return true;
+    }
+    function memory(a,b) {
+        const id=key(a,b);
+        let m=records.get(id);
+        if (!m || now()-m.at>240) {
+            m={at:now(),hit:-100,range:-100,blink:-100,regen:-100,air:0,blocked:0,damage:0};
+            records.set(id,m);
+        }
+        m.at=now();
+        return m;
+    }
+    function observe(a,b) {
+        if (!b?.isValid?.() || !external(b)) return null;
+        const m=memory(a,b), h=hp(b), p=b.location, t=now();
+        if (!h) return null;
+        if (t-(m.sample ?? -100)>=4) {
+            if (m.pos && t-m.sample<=25 && Math.hypot(p.x-m.pos.x,p.z-m.pos.z)>8) m.blink=t;
+            if (m.health<h.currentValue) m.regen=t;
+            m.air=b.isOnGround===false && p.y-a.location.y>2 ? m.air+1 : 0;
+            m.sample=t; m.pos=p; m.health=h.currentValue;
+        }
+        const v=b.getVelocity?.();
+        return {flying:m.air>=2 || p.y-a.location.y>4, anchored:mass(b)<=.22,
+            mobile:t-m.blink<100 || Math.hypot(v?.x??0,v?.z??0)>.38,
+            ranged:t-m.range<100, healing:t-m.regen<100, armor:m.blocked>=2,
+            finish:h.currentValue>0 && h.currentValue<=Math.min(45,h.effectiveMax*.12)};
+    }
+    // Scripted blows between our own bosses in duels and team fights, tuned with scripts/test_matchups.cjs so that every
+    // pairing can go either way. Against a foreign colossus the lighter two bite deeper, as they cannot shift it.
+    const edge={
+        "infected:mutant_zombie":{base:640,"infected:mutant_skeleton_archer":1.5,"infected:mutant_iron_golem":2.15,"infected:mutant_enderman":.73},
+        "infected:mutant_skeleton_archer":{base:480,"infected:mutant_iron_golem":2.35},
+    };
+    function bite(a,b) {
+        const rule=edge[a?.typeId];
+        if (!rule || !contest(a,b)) return 1;
+        if (own(b)) return rule[b.typeId] ?? 1;
+        return mass(b)>0 ? 1 : Math.max(1,Math.min(1.9,Math.sqrt((hp(b)?.effectiveMax ?? 0)/rule.base)));
+    }
+    function strike(a,b,power,options) {
+        if (!allowed(a,b)) return false;
+        power*=bite(a,b);
+        if (!external(b) || !a?.isValid()) return b.applyDamage(power,options);
+        const m=memory(a,b), before=hp(b)?.currentValue;
+        const ok=b.applyDamage(power,options);
+        // Multiple hits inside a vanilla hurt window are a single observation.
+        if (now()-(m.probe ?? -100)>=12) {
+            m.probe=now();
+            system.runTimeout(()=>{
+                if (!b.isValid() || !a.isValid()) return;
+                const after=hp(b)?.currentValue;
+                if (after!=null) m.blocked=Math.max(0,Math.min(4,m.blocked+(ok===false || before-after<power*.22?1:-1)));
+            },2);
+        }
+        return ok;
+    }
+    // Heavy repeated impacts give a short stabilization window. Only cancel
+    // excess lift on our own fighter, never an opponent's scripted motion.
+    const impacts=new Map();
+    function stabilize(b,a,damage) {
+        if (!own(b) || !external(a) || damage<4) return;
+        const t=now(), last=impacts.get(b.id);
+        const n=last && t-last.at<=20 ? last.n+1 : 1;
+        impacts.set(b.id,{at:t,n});
+        if (n<3) return;
+        const v=b.getVelocity();
+        if (v.y>.45) b.applyImpulse({x:0,y:.35-v.y,z:0});
+        if (n===3) guards.set(b.id,{at:t,rest:t+32});
+    }
+    function protectedNow(b) { return (guards.get(b.id)?.rest ?? 0)>now(); }
+    function interrupt(b) {
+        if (protectedNow(b)) return false;
+        const t=now(), old=guards.get(b.id);
+        const repeat=old && t-old.at<50;
+        guards.set(b.id,{at:t,rest:t+(repeat?55:12)});
+        return true;
+    }
+    function recoil(e,other) {
+        if (!own(e) || !e.isValid()) return;
+        const dx=e.location.x-other.location.x,dz=e.location.z-other.location.z;
+        const n=Math.hypot(dx,dz)||1, k=mass(e)===0 ? .12 : .42;
+        e.applyImpulse({x:dx*k/n,y:.08,z:dz*k/n});
+    }
+    function contact(a,b,amount,source) {
+        if (!a?.isValid() || !b?.isValid() || a.id===b.id || amount<=0 ||
+            (!own(a) && !own(b)) || !allowed(a,b) || !allowed(b,a) ||
+            a.typeId==="minecraft:player" || b.typeId==="minecraft:player" || a.dimension.id!==b.dimension.id) return false;
+        const m=memory(a,b), r=memory(b,a), t=now();
+        const d=Math.hypot(a.location.x-b.location.x,a.location.y-b.location.y,a.location.z-b.location.z);
+        m.damage+=amount; m.hit=t;
+        const defense=reactions.get(b.id), offense=reactions.get(a.id);
+        if (defense) defense.hit=t;
+        if (offense?.counter>=t) { offense.counters++; offense.counter=-1; }
+        if (source.damagingProjectile || d>7) r.range=t;
+        stabilize(b,a,amount);
+        if (amount<5 || d>6 || source.damagingProjectile || source.cause!=="entityAttack") return false;
+        m.melee=t;
+        if (t-(r.melee??-100)>3 || t-(m.clash??-100)<40) return false;
+        m.clash=r.clash=t;
+        const p={x:(a.location.x+b.location.x)/2,y:(a.location.y+b.location.y)/2+1.7,z:(a.location.z+b.location.z)/2};
+        a.dimension.spawnParticle("infected:golem_shockwave",p);
+        a.dimension.playSound("random.anvil_land",p,{volume:1.4,pitch:.75});
+        recoil(a,b); recoil(b,a);
+        return true;
+    }
+    function reset(id) {
+        flights.delete(id); responses.delete(id); impacts.delete(id); reactions.delete(id); finishAt.delete(id); guards.delete(id); forces.delete(id);
+        for (const k of records.keys()) if (k.startsWith(id+"|") || k.endsWith("|"+id)) records.delete(k);
+    }
+    function prune() {
+        for (const [id,t] of responses) if (t<=now()) responses.delete(id);
+        for (const [id,t] of finishAt) if (t<=now()) finishAt.delete(id);
+        for (const map of [guards,records,forces,impacts,flights,shots]) for (const [id,item] of map)
+            if (now()-item.at>240) map.delete(id);
+    }
+    return {teams,match,contest,leash,rival,incoming,fired,sender,brace,reaction,result,finishable,pairs,own,external,allowed,mirror,mass,push,observe,strike,protectedNow,interrupt,contact,reset,prune,
+        finisher:e=>kinds.get(e?.typeId)};
+})();

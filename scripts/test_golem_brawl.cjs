@@ -63,9 +63,9 @@ for (const [type,opts] of [["infected:mutant_zombie",{tall:3.5}],["minecraft:war
 // The other bosses' own knockback helpers leave it standing but still launch everything else.
 const text=f=>fs.readFileSync(path.join(dir,f),"utf8");
 for (const [file,re] of [["main.js",/function safeKnockback\([\s\S]*?\n\}/],["slam.js",/function safeKnockback\([\s\S]*?\n\}/],["vortex.js",/function safeKnockback\([\s\S]*?\n\}/],["overdrive.js",/function safeKnockback\([\s\S]*?\n\}/],["skydunk.js",/function safeKnockback\([\s\S]*?\n\}/]]) {
-  const knock=Function(text(file).match(re)[0]+"\nreturn safeKnockback;")(), sim=create(dir), g=sim.golem(), w=sim.spawn("minecraft:iron_golem",{x:3,y:0,z:3});
+  const knock=Function("combat",text(file).match(re)[0]+"\nreturn safeKnockback;")({push:()=>false}), sim=create(dir), g=sim.golem(), w=sim.spawn("minecraft:iron_golem",{x:3,y:0,z:3});
   g.vel={x:0,y:1,z:0}; knock(g,1,0,9,.8); knock(w,1,0,9,.8); assert(g.vel.x<.3 && g.vel.y===1,file+" cannot launch it"); assert(w.vel.x>1.5 && w.vel.y>.5,file+" still launches the rest"); }
-{ const src=text("archer.js"), get=n=>src.match(new RegExp("function "+n+"\\([\\s\\S]*?\\n\\}"))[0], {shove,steer}=Function('const HEAVY="infected:mutant_iron_golem";'+get("shove")+get("steer")+"return {shove,steer};")();
+{ const src=text("archer.js"), get=n=>src.match(new RegExp("function "+n+"\\([\\s\\S]*?\\n\\}"))[0], {shove,steer}=Function("combat",'const HEAVY="infected:mutant_iron_golem";'+get("shove")+get("steer")+"return {shove,steer};")({push:()=>false});
   const sim=create(dir), g=sim.golem(), w=sim.spawn("minecraft:warden",{x:3,y:0,z:3}); shove(g,2,0,.6); steer(g,{x:2,y:.7,z:0}); shove(w,2,0,.6); assert(g.vel.x<.2 && g.vel.y===0); assert.equal(w.vel.x,2); }
 
 // Faster clips: every scripted event still happens inside its clip, and blows come early.

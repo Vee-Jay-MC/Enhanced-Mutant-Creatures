@@ -94,6 +94,19 @@
         "infected:natural": {
           "type": "bool",
           "default": false
+        },
+        "infected:mirror": {
+          "type": "bool",
+          "default": false
+        },
+        "infected:rage_move": {
+          "type": "int",
+          "default": 0,
+          "range": [
+            0,
+            6
+          ],
+          "client_sync": true
         }
       }
     },
@@ -236,10 +249,186 @@
           "entity_types": [
             {
               "filters": {
-                "test": "is_family",
-                "subject": "other",
-                "operator": "!=",
-                "value": "mutant_zombie"
+                "any_of": [
+                  {
+                    "all_of": [
+                      {
+                        "any_of": [
+                          {
+                            "test": "is_family",
+                            "subject": "other",
+                            "operator": "!=",
+                            "value": "mutant_zombie"
+                          },
+                          {
+                            "test": "bool_property",
+                            "subject": "self",
+                            "domain": "infected:mirror",
+                            "value": true
+                          }
+                        ]
+                      },
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "!=",
+                        "value": "im_red"
+                      },
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "!=",
+                        "value": "im_blue"
+                      },
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "!=",
+                        "value": "im_green"
+                      },
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "!=",
+                        "value": "im_gold"
+                      },
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "!=",
+                        "value": "im_bench"
+                      }
+                    ]
+                  },
+                  {
+                    "all_of": [
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "==",
+                        "value": "im_red"
+                      },
+                      {
+                        "any_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_blue"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_green"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_gold"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "all_of": [
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "==",
+                        "value": "im_blue"
+                      },
+                      {
+                        "any_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_red"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_green"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_gold"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "all_of": [
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "==",
+                        "value": "im_green"
+                      },
+                      {
+                        "any_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_red"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_blue"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_gold"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "all_of": [
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "==",
+                        "value": "im_gold"
+                      },
+                      {
+                        "any_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_red"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_blue"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_green"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
               },
               "max_dist": 64
             }
@@ -254,32 +443,198 @@
           "entity_types": [
             {
               "filters": {
-                "all_of": [
+                "any_of": [
                   {
-                    "any_of": [
+                    "all_of": [
                       {
-                        "test": "is_family",
-                        "subject": "other",
-                        "value": "player"
+                        "all_of": [
+                          {
+                            "any_of": [
+                              {
+                                "test": "is_family",
+                                "subject": "other",
+                                "value": "player"
+                              },
+                              {
+                                "test": "is_family",
+                                "subject": "other",
+                                "value": "mob"
+                              }
+                            ]
+                          },
+                          {
+                            "test": "is_family",
+                            "subject": "other",
+                            "operator": "!=",
+                            "value": "mutant_zombie"
+                          },
+                          {
+                            "test": "is_family",
+                            "subject": "other",
+                            "operator": "!=",
+                            "value": "inanimate"
+                          }
+                        ]
                       },
                       {
-                        "test": "is_family",
-                        "subject": "other",
-                        "value": "mob"
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "!=",
+                        "value": "im_red"
+                      },
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "!=",
+                        "value": "im_blue"
+                      },
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "!=",
+                        "value": "im_green"
+                      },
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "!=",
+                        "value": "im_gold"
+                      },
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "!=",
+                        "value": "im_bench"
                       }
                     ]
                   },
                   {
-                    "test": "is_family",
-                    "subject": "other",
-                    "operator": "!=",
-                    "value": "mutant_zombie"
+                    "all_of": [
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "==",
+                        "value": "im_red"
+                      },
+                      {
+                        "any_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_blue"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_green"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_gold"
+                          }
+                        ]
+                      }
+                    ]
                   },
                   {
-                    "test": "is_family",
-                    "subject": "other",
-                    "operator": "!=",
-                    "value": "inanimate"
+                    "all_of": [
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "==",
+                        "value": "im_blue"
+                      },
+                      {
+                        "any_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_red"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_green"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_gold"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "all_of": [
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "==",
+                        "value": "im_green"
+                      },
+                      {
+                        "any_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_red"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_blue"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_gold"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "all_of": [
+                      {
+                        "test": "has_tag",
+                        "subject": "self",
+                        "operator": "==",
+                        "value": "im_gold"
+                      },
+                      {
+                        "any_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_red"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_blue"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "other",
+                            "operator": "==",
+                            "value": "im_green"
+                          }
+                        ]
+                      }
+                    ]
                   }
                 ]
               },
@@ -553,6 +908,11 @@
         "minecraft:movement": {
           "value": 0.0
         }
+      },
+      "infected:rage_active": {
+        "minecraft:movement": {
+          "value": 0.0
+        }
       }
     },
     "components": {
@@ -697,7 +1057,8 @@
             "infected:teleport_active",
             "infected:slam_active",
             "infected:vortex_active",
-            "infected:barrage_active"
+            "infected:barrage_active",
+            "infected:rage_active"
           ]
         },
         "add": {
@@ -714,7 +1075,8 @@
           "infected:slamming": false,
           "infected:vortexing": false,
           "infected:barraging": false,
-          "infected:roar_ready": true
+          "infected:roar_ready": true,
+          "infected:rage_move": 0
         }
       },
       "infected:lock_persistence": {
@@ -773,7 +1135,8 @@
             "infected:roar_cooldown",
             "infected:slam_active",
             "infected:vortex_active",
-            "infected:barrage_active"
+            "infected:barrage_active",
+            "infected:rage_active"
           ]
         },
         "add": {
@@ -788,16 +1151,17 @@
           "infected:roaring": true,
           "infected:throwing": false,
           "infected:teleporting": false,
-          "infected:roar_ready": false
+          "infected:roar_ready": false,
+          "infected:rage_move": 0
         }
       },
       "infected:roar_release": {
         "queue_command": {
           "command": [
-            "effect @e[family=mutant_zombie,r=18,rm=1] strength 10 0 true",
-            "effect @e[family=mutant_zombie,r=18,rm=1] speed 10 0 true",
+            "effect @e[tag=!im_red,tag=!im_blue,tag=!im_green,tag=!im_gold,tag=!im_bench,family=mutant_zombie,r=18,rm=1] strength 10 0 true",
+            "effect @e[tag=!im_red,tag=!im_blue,tag=!im_green,tag=!im_gold,tag=!im_bench,family=mutant_zombie,r=18,rm=1] speed 10 0 true",
             "effect @a[r=12] weakness 6 0",
-            "effect @e[family=mob,family=!mutant_zombie,family=!inanimate,r=12,rm=1] weakness 6 0",
+            "effect @e[tag=!im_red,tag=!im_blue,tag=!im_green,tag=!im_gold,tag=!im_bench,family=mob,family=!mutant_zombie,family=!inanimate,r=12,rm=1] weakness 6 0",
             "particle minecraft:mob_portal ~ ~3.0 ~",
             "camerashake add @a[r=14] 0.25 1.9 positional"
           ]
@@ -862,7 +1226,8 @@
             "infected:phase_normal",
             "infected:phase_enraged",
             "infected:teleport_active",
-            "infected:slam_active"
+            "infected:slam_active",
+            "infected:rage_active"
           ]
         },
         "add": {
@@ -873,7 +1238,8 @@
         "set_property": {
           "infected:slamming": false,
           "infected:throwing": true,
-          "infected:teleporting": false
+          "infected:teleporting": false,
+          "infected:rage_move": 0
         }
       },
       "infected:finish_throw": {
@@ -958,7 +1324,8 @@
             "infected:phase_normal",
             "infected:phase_enraged",
             "infected:throw_active",
-            "infected:slam_active"
+            "infected:slam_active",
+            "infected:rage_active"
           ]
         },
         "add": {
@@ -969,7 +1336,8 @@
         "set_property": {
           "infected:slamming": false,
           "infected:teleporting": true,
-          "infected:throwing": false
+          "infected:throwing": false,
+          "infected:rage_move": 0
         }
       },
       "infected:finish_teleport": {
@@ -1073,7 +1441,8 @@
           "component_groups": [
             "infected:phase_normal",
             "infected:phase_enraged",
-            "infected:vortex_active"
+            "infected:vortex_active",
+            "infected:rage_active"
           ]
         },
         "add": {
@@ -1083,7 +1452,8 @@
         },
         "set_property": {
           "infected:slamming": true,
-          "infected:vortexing": false
+          "infected:vortexing": false,
+          "infected:rage_move": 0
         }
       },
       "infected:finish_slam": {
@@ -1132,7 +1502,8 @@
             "infected:throw_active",
             "infected:teleport_active",
             "infected:slam_active",
-            "infected:barrage_active"
+            "infected:barrage_active",
+            "infected:rage_active"
           ]
         },
         "add": {
@@ -1145,7 +1516,8 @@
           "infected:barraging": false,
           "infected:slamming": false,
           "infected:throwing": false,
-          "infected:teleporting": false
+          "infected:teleporting": false,
+          "infected:rage_move": 0
         }
       },
       "infected:finish_vortex": {
@@ -1262,7 +1634,8 @@
             "infected:throw_active",
             "infected:teleport_active",
             "infected:slam_active",
-            "infected:vortex_active"
+            "infected:vortex_active",
+            "infected:rage_active"
           ]
         },
         "add": {
@@ -1275,7 +1648,8 @@
           "infected:vortexing": false,
           "infected:slamming": false,
           "infected:throwing": false,
-          "infected:teleporting": false
+          "infected:teleporting": false,
+          "infected:rage_move": 0
         }
       },
       "infected:finish_barrage": {
@@ -1401,7 +1775,8 @@
             "infected:teleport_active",
             "infected:slam_active",
             "infected:roar_active",
-            "infected:roar_cooldown"
+            "infected:roar_cooldown",
+            "infected:rage_active"
           ]
         },
         "add": {
@@ -1415,17 +1790,18 @@
           "infected:roaring": true,
           "infected:throwing": false,
           "infected:teleporting": false,
-          "infected:roar_ready": false
+          "infected:roar_ready": false,
+          "infected:rage_move": 0
         },
         "queue_command": {
           "command": [
             "playsound mob.warden.roar @a ~ ~ ~ 1.2 0.8",
             "particle infected:enrage_burst ~ ~2.0 ~",
             "particle minecraft:dragon_death_explosion_emitter ~ ~2.2 ~",
-            "effect @e[family=mutant_zombie,r=20,rm=1] strength 15 1 true",
-            "effect @e[family=mutant_zombie,r=20,rm=1] speed 15 0 true",
+            "effect @e[tag=!im_red,tag=!im_blue,tag=!im_green,tag=!im_gold,tag=!im_bench,family=mutant_zombie,r=20,rm=1] strength 15 1 true",
+            "effect @e[tag=!im_red,tag=!im_blue,tag=!im_green,tag=!im_gold,tag=!im_bench,family=mutant_zombie,r=20,rm=1] speed 15 0 true",
             "effect @a[r=14] weakness 8 0",
-            "effect @e[family=mob,family=!mutant_zombie,family=!inanimate,r=14,rm=1] weakness 8 0",
+            "effect @e[tag=!im_red,tag=!im_blue,tag=!im_green,tag=!im_gold,tag=!im_bench,family=mob,family=!mutant_zombie,family=!inanimate,r=14,rm=1] weakness 8 0",
             "camerashake add @a[r=16] 0.4 2.1 positional"
           ]
         }
@@ -1446,7 +1822,8 @@
             "infected:vortex_active",
             "infected:barrage_active",
             "infected:despawnable",
-            "infected:boss_persistent"
+            "infected:boss_persistent",
+            "infected:rage_active"
           ]
         },
         "add": {
@@ -1463,7 +1840,8 @@
           "infected:roaring": false,
           "infected:throwing": false,
           "infected:teleporting": false,
-          "infected:emerging": false
+          "infected:emerging": false,
+          "infected:rage_move": 0
         }
       },
       "infected:die": {
@@ -1530,6 +1908,135 @@
           {
             "set_property": {
               "infected:natural": true
+            }
+          }
+        ]
+      },
+      "infected:start_rage": {
+        "remove": {
+          "component_groups": [
+            "infected:phase_normal",
+            "infected:phase_enraged"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:rage_active"
+          ]
+        }
+      },
+      "infected:finish_rage": {
+        "sequence": [
+          {
+            "remove": {
+              "component_groups": [
+                "infected:rage_active"
+              ]
+            },
+            "set_property": {
+              "infected:rage_move": 0
+            }
+          },
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "bool_property",
+                  "domain": "infected:roaring",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:throwing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:teleporting",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:slamming",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:vortexing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:barraging",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:dying",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:enraged",
+                  "value": false
+                }
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_normal"
+              ]
+            }
+          },
+          {
+            "filters": {
+              "all_of": [
+                {
+                  "test": "bool_property",
+                  "domain": "infected:roaring",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:throwing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:teleporting",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:slamming",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:vortexing",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:barraging",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:dying",
+                  "value": false
+                },
+                {
+                  "test": "bool_property",
+                  "domain": "infected:enraged",
+                  "value": true
+                }
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_enraged"
+              ]
             }
           }
         ]

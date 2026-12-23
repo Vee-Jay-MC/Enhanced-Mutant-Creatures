@@ -165,6 +165,19 @@
         "infected:persistent_locked": {
           "type": "bool",
           "default": false
+        },
+        "infected:mirror": {
+          "type": "bool",
+          "default": false
+        },
+        "infected:broken": {
+          "type": "int",
+          "range": [
+            0,
+            63
+          ],
+          "default": 0,
+          "client_sync": true
         }
       }
     },
@@ -270,9 +283,19 @@
             {
               "on_damage": {
                 "filters": {
-                  "test": "is_family",
-                  "subject": "other",
-                  "value": "mutant_iron_golem"
+                  "all_of": [
+                    {
+                      "test": "is_family",
+                      "subject": "other",
+                      "value": "mutant_iron_golem"
+                    },
+                    {
+                      "test": "bool_property",
+                      "subject": "self",
+                      "domain": "infected:mirror",
+                      "value": false
+                    }
+                  ]
                 }
               },
               "deals_damage": "no"
@@ -372,7 +395,8 @@
         "set_property": {
           "infected:reset": true,
           "infected:enraged": false,
-          "infected:critical": false
+          "infected:critical": false,
+          "infected:broken": 0
         }
       },
       "infected:start_dying": {

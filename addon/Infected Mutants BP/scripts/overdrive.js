@@ -1,3 +1,4 @@
+import { combat } from "./battle_sense.js";
 import { cameraShake } from "./runtime.js";
 import { system, EntityDamageCause, GameMode } from "@minecraft/server";
 
@@ -53,7 +54,9 @@ export function getKnockbackScale(boss) {
     }
 }
 
-function eligible(target) {
+function eligible(target,boss) {
+    if (!combat.allowed(boss,target)) return false;
+    if (combat.mirror(boss,target)) return true;
     if (!target || target.typeId === "infected:mutant_zombie" || target.typeId === "infected:crystal_projectile") {
         return false;
     }
@@ -70,6 +73,7 @@ function eligible(target) {
 }
 
 function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.25, impulseVertScale = 0.98) {
+    if (combat.push(entity,dx,dz,vert)) return;
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
@@ -173,7 +177,7 @@ export function triggerOverdrive(boss, helpers = {}) {
 
     for (const target of candidates) {
         try {
-            if (!target || seen.has(target.id) || !eligible(target)) continue;
+            if (!target || seen.has(target.id) || !eligible(target,boss)) continue;
             const p = target.location;
             const dx = p.x - origin.x;
             const dz = p.z - origin.z;
@@ -186,7 +190,7 @@ export function triggerOverdrive(boss, helpers = {}) {
             hits.set(tid, { boss: boss.id, tick: system.currentTick });
             system.runTimeout(() => hits.delete(tid), 2);
 
-            target.applyDamage(dmg, {
+            combat.strike(boss,target,dmg, {
                 cause: EntityDamageCause.entityAttack,
                 damagingEntity: boss,
             });

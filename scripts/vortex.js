@@ -1,3 +1,4 @@
+import { combat } from "./battle_sense.js";
 import { cameraShake, blockAt, supportsFeet } from "./runtime.js";
 import { system, EntityDamageCause, GameMode } from "@minecraft/server";
 
@@ -41,7 +42,9 @@ export function isVortexDamage(boss, target, tick) {
     return hit?.boss === boss.id && hit.tick === tick;
 }
 
-function eligible(target) {
+function eligible(target,boss) {
+    if (!combat.allowed(boss,target)) return false;
+    if (combat.mirror(boss,target)) return true;
     if (!target || target.typeId === "infected:mutant_zombie" || target.typeId === "infected:crystal_projectile") {
         return false;
     }
@@ -58,6 +61,7 @@ function eligible(target) {
 }
 
 function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.20, impulseVertScale = 0.92, clearFirst = true) {
+    if (combat.push(entity,dx,dz,vert)) return;
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
@@ -175,7 +179,7 @@ function pullPulse(boss, stepIndex) {
     let streamsDrawn = 0;
     for (const target of candidates) {
         try {
-            if (!target || target.id === boss.id || !eligible(target)) continue;
+            if (!target || target.id === boss.id || !eligible(target,boss)) continue;
             const p = target.location;
             const dx = origin.x - p.x;
             const dz = origin.z - p.z;
@@ -269,7 +273,7 @@ function detonateNova(boss, helpers = {}) {
     const blastQueue = [];
     for (const target of candidates) {
         try {
-            if (!target || seen.has(target.id) || !eligible(target)) continue;
+            if (!target || seen.has(target.id) || !eligible(target,boss)) continue;
             const p = target.location;
             const dx = p.x - origin.x;
             const dz = p.z - origin.z;
@@ -289,7 +293,7 @@ function detonateNova(boss, helpers = {}) {
             hits.set(tid, { boss: boss.id, tick: system.currentTick });
             system.runTimeout(() => hits.delete(tid), 2);
 
-            const dealt = target.applyDamage(dmg, {
+            const dealt = combat.strike(boss,target,dmg, {
                 cause: EntityDamageCause.entityAttack,
                 damagingEntity: boss,
             });
@@ -352,7 +356,7 @@ export function updateVortex(boss, tick, helpers = {}) {
     let hasKiter = false;
     try {
         hasKiter = boss.dimension.getEntities({ location: origin, maxDistance: maxDist }).some((t) => {
-            if (!t || t.id === id || !eligible(t)) return false;
+            if (!t || t.id === id || !eligible(t,boss)) return false;
             const p = t.location;
             const horiz = Math.hypot(p.x - origin.x, p.z - origin.z);
             return (

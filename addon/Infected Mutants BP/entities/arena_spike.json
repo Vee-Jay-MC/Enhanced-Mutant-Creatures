@@ -1,0 +1,159 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "infected:arena_spike",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false,
+      "properties": {
+        "infected:stuck": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:fly_yaw": {
+          "type": "float",
+          "default": 0.0,
+          "range": [
+            -180.0,
+            180.0
+          ],
+          "client_sync": true
+        },
+        "infected:embed_pitch": {
+          "type": "float",
+          "default": 72.0,
+          "range": [
+            -88.0,
+            88.0
+          ],
+          "client_sync": true
+        }
+      }
+    },
+    "component_groups": {
+      "infected:proj_flying": {
+        "minecraft:timer": {
+          "time": 12.0,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:proj_despawn"
+          }
+        }
+      },
+      "infected:proj_stuck": {
+        "minecraft:timer": {
+          "time": 60.0,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:proj_despawn"
+          }
+        }
+      },
+      "infected:proj_dead": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "projectile",
+          "inanimate"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.35,
+        "height": 0.35
+      },
+      "minecraft:projectile": {
+        "on_hit": {
+          "impact_damage": {
+            "damage": 0,
+            "knockback": false,
+            "semi_random_diff_damage": false,
+            "destroy_on_hit": false
+          },
+          "stick_in_ground": {
+            "shake_time": 0.3
+          }
+        },
+        "power": 3.0,
+        "gravity": 0.025,
+        "inertia": 1.0,
+        "liquid_inertia": 0.9,
+        "uncertainty_base": 1.5,
+        "multiple_targets": false,
+        "stop_on_hurt": true,
+        "should_bounce": false,
+        "hit_sound": "block.amethyst_cluster.break",
+        "hit_ground_sound": "item.trident.hit_ground",
+        "offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": true
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:conditional_bandwidth_optimization": {
+        "default_values": {
+          "max_optimized_distance": 80.0,
+          "max_dropped_ticks": 5,
+          "use_motion_prediction_hints": true
+        }
+      }
+    },
+    "events": {
+      "minecraft:entity_spawned": {
+        "add": {
+          "component_groups": [
+            "infected:proj_flying"
+          ]
+        },
+        "set_property": {
+          "infected:stuck": false
+        }
+      },
+      "infected:embed_in_ground": {
+        "remove": {
+          "component_groups": [
+            "infected:proj_flying"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:proj_stuck"
+          ]
+        },
+        "set_property": {
+          "infected:stuck": true
+        }
+      },
+      "infected:proj_despawn": {
+        "remove": {
+          "component_groups": [
+            "infected:proj_flying",
+            "infected:proj_stuck"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:proj_dead"
+          ]
+        },
+        "queue_command": {
+          "command": [
+            "particle minecraft:mob_portal ~ ~0.25 ~"
+          ]
+        }
+      }
+    }
+  }
+}
