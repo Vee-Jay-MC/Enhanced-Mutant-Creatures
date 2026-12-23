@@ -1,0 +1,94 @@
+# Four-arm Mutant Enderman rig
+
+Limb bones follow the limb at rest, so **X is always the hinge**, Y twists and Z swings sideways.
+Angles below are what you type in Blockbench.
+
+| Joint | Bones | Use |
+|---|---|---|
+| Body | `Root > Pelvis > Spine > Chest > Neck > Head` | -X leans forward, +X leans back |
+| Mouth | `Jaw`, `MouthInterior` | Clenched snarl at rest. Animate both together as described below. |
+| Eyes | `EyeL/R` | scale Y to blink |
+| Arms (`Upper`/`Lower` + `L`/`R`) | `Clavicle* > Arm* > Forearm* > Hand*` | +X swings forward and bends the elbow |
+| Shoulder armor | `PauldronUpperL/R` | counter-rotate when an arm is raised |
+| Fingers | `Finger<arm><1-3> > ...Mid > ...Tip` | -X curls into a fist, Z on the first bone spreads |
+| Thumbs | `Thumb<arm> > ...Tip` | -X curls |
+| Legs | `Thigh* > Shin* > Foot* > Toe*` | +X lifts the thigh, -X bends the knee |
+| Loose armor | `ApronFront/Back`, `FauldL/R`, `TassetL/R`, `KneeguardL/R` | swing or counter-rotate |
+
+`rig_test` holds one extreme pose per second (rest, fists, claws, crouch, stride, roar). It is a check, not a game animation.
+
+`python scripts/build.py` regenerates the model and overwrites the `.bbmodel`, including animations added by hand,
+so keep new clips in their own animation file. `python scripts/flicker.py` audits for overlapping faces.
+
+## Idle and locomotion library
+
+Run `python scripts/animate.py --save` from this model folder after rebuilding geometry.
+It replaces the 30 named clips, keeps unrelated animations and uses NumPy and SciPy.
+Save edits to generated clips separately before regenerating. Run
+`python scripts/check_motion.py` to test the saved keyframes. The checker samples
+25 times per clip for ground clearance and reports cross-limb penetration in model
+units. It excludes the buried shoulder sockets and their covering plates. A positive
+depth is a geometric intersection, which can include hand contact with armor.
+It does not test all possible blends or detect in-game flicker.
+
+The animations are authored at 30 samples per second. All movement is in place.
+Use the entity controller for travel, vertical jump motion and yaw. Drive the
+gait clock by actual distance traveled to keep the supporting foot planted.
+
+| Loop | Seconds | Travel per cycle at scale 1 |
+|---|---:|---:|
+| walk | 1.6 | 1.75 blocks |
+| run | 0.8 | 3 blocks |
+| combat_walk | 1.2 | 1.5 blocks |
+| walk_backward | 1.6 | 1.375 blocks |
+| strafe_left / strafe_right | 1.4 | 0.875 blocks |
+
+Scale travel distances with the rendered model. For left and right turns, ease
+the entity through 90 degrees over 1.2 seconds. For turn_180, ease through two
+successive left turns of 90 degrees over one second each. Use smoothstep for
+each quarter turn. The root does not turn on its own.
+
+- Spawn ends at idle. Play spawn_roar after spawn for a longer entrance.
+- Start idle variations at the idle loop boundary. Aggro ends at combat_idle.
+  Disengage returns to idle.
+- Play walk_start or run_start into phase zero of the corresponding loop.
+  Enter walk_stop or run_stop at that same boundary.
+- Jump ends at the fall loop boundary. Either landing returns to idle.
+- One-shots hold their final pose. Transition out in the controller.
+- The preview reel shows selected clips at 20 fps. It uses a fixed camera
+  within each shot and contains cuts between actions.
+
+## Mouth controls
+
+The resting snarl uses zero rotation and translation. A narrow violet seam remains visible between the fangs. In Blockbench, a full roar
+moves Jaw by [0, -4.3, 0] and MouthInterior by [0, -4.9, -0.85] while rotating
+Jaw about -26 degrees on X. Interpolate both translations with the same
+opening fraction and return them to zero as the jaw shuts. Copy the tracks
+from spawn_roar or use offsets() in scripts/mouth.py. Aggro, spawn_roar and
+the melee clips open the mouth.
+
+## Basic melee library
+
+Left and right are the boss's own sides, matching the other bosses (`R` is +X in Blockbench).
+
+`python scripts/melee.py --save` rebuilds the 16 clips below and keeps the others. Run it after
+`animate.py`. Every clip starts and ends on the first frame of combat_idle, so attacks chain in any order.
+They are full-body clips and move the Pelvis: stop locomotion while one plays.
+
+| Clip | Seconds | Deal damage at |
+|---|---:|---:|
+| punch_upper_left / _right | 1.70 | 0.70 |
+| jab_lower_left / _right | 0.93 | 0.30 |
+| double_punch | 1.90 | 0.83 |
+| backhand_left / _right | 1.73 | 0.73 to 0.83 |
+| uppercut_left / _right | 1.80 | 0.77 to 0.87 |
+| claw_swipe_left / _right | 1.60 | 0.70 to 0.80 |
+| hammer_fist | 2.20 | 1.00 |
+| stomp_left / _right | 1.70 | 0.80 |
+| kick | 1.70 | 0.67 |
+| melee_recover | 2.40 | none (opening for the player) |
+
+The striking forearm or shin grows up to 1.5x at impact through a uniform scale track, then shrinks back.
+Edit the `k=` values in `melee.py` to change it. Some fast arm swings use split keyframes (a pre and a post
+value) where the rotation notation flips; an exporter must keep both values.
+`check_melee.py` tests ends, ground and limb contact. `check_melee_flicker.py` lists overlapping faces.
