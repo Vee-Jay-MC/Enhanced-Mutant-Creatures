@@ -53,8 +53,8 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
         const props={}, health={currentValue:hp,effectiveMax:hp,setCurrentValue(v){ this.currentValue=v; }};
         const e={id:typeId+"#"+ids++,typeId,location:{...location},dimension:dim,valid:true,tall,radius,families,still,props,health,effects:[],
             vel:{x:0,y:0,z:0},rot:{x:0,y:0},isOnGround:true,isInWater:false,isValid(){ return this.valid; },
-            getProperty:k=>props[k],setProperty(k,v){ if (Number.isNaN(v)||v===undefined) throw new Error("bad property "+k); props[k]=v; (e.writes??=[]).push([sim.system.currentTick,k,v]); },
-            getComponent:k=>k==="minecraft:health"?(hp?health:undefined):k==="minecraft:type_family"?{hasTypeFamily:f=>families.includes(f)}:undefined,
+            hasComponent(k){ return k==="minecraft:projectile" && !!e.projectile; },getProperty:k=>props[k],setProperty(k,v){ if (Number.isNaN(v)||v===undefined) throw new Error("bad property "+k); props[k]=v; (e.writes??=[]).push([sim.system.currentTick,k,v]); },
+            getComponent:k=>k==="minecraft:health"?(hp?health:undefined):k==="minecraft:type_family"?{hasTypeFamily:f=>families.includes(f)}:k==="minecraft:projectile" && e.projectile?e.projectile:undefined,
             getHeadLocation(){ return add(this.location,{x:0,y:tall*.9,z:0}); }, getRotation(){ return this.rot; }, setRotation(r){ this.rot=r; },
             getVelocity(){ return {...this.vel}; }, applyImpulse(v){ this.vel=add(this.vel,v); }, clearVelocity(){ this.vel={x:0,y:0,z:0}; },
             applyKnockback(v,lift){ this.vel={x:v.x,y:lift,z:v.z}; }, getGameMode:()=>e.mode, mode,
@@ -77,7 +77,7 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
         sim.damage.push({tick:now,target:e,amount:dealt,options});
         if (e.health.currentValue-dealt<=0 && !e.immortal) { e.fallen=true; (sim.fallen??=[]).push(e); if (e.typeId.startsWith("infected:mutant")) e.props["infected:dying"]=true; else e.valid=false; return; }
         e.health.currentValue-=dealt;
-        wounds.push({hurtEntity:e,damage:dealt,damageSource:{damagingEntity:from,cause:options?.cause ?? "entityAttack"}});
+        wounds.push({hurtEntity:e,damage:dealt,damageSource:{damagingEntity:from,damagingProjectile:options?.damagingProjectile,cause:options?.cause ?? "entityAttack"}});
     }
     sim.system={currentTick:100,runInterval:f=>loops.push(f),afterEvents:{scriptEventReceive:{subscribe:f=>calls.push(f)}}};
     sim.held=new Map(); sim.arena={griefingEnabled:true,damageMultiplier:1,hpMultiplier:1};

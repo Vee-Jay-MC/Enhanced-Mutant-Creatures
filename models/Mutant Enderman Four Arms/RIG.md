@@ -254,6 +254,16 @@ scripts/test_enderman_balance.cjs` prints win rates, times and damage per second
 `golem_duel`, `archer`, `archer_duel`, `zombie_boss` (a stand-in), `zombies_12`, `iron_golems_3`, `iron_golems_6`. The target
 is an even fight with the golem and a costly win over the smaller archer.
 
+## AI
+
+`foe_sense.js` reads any opponent of any add-on from outside: charges, leaps, a turned back, standing still, projectiles on
+their way, and the reach, power, rhythm, windup and recovery of its blows, learned per entity type from the hits it lands.
+`rival_tells.js` adds what the poses of our own bosses mean; a new boss of ours only needs a table there.
+`enderman.js` turns the resulting signs into `evade()` (blink, sidestep, parry) and `punish()` (blink in, heavy blows, spells);
+chances and reaction times are in `READ`. `pickBlow()` weighs damage against time, crowd, the opening and how often each
+clip has landed lately (`PICK`). `BLIND=1` in front of the balance sweep switches the reading off for comparison.
+`scripts/stranger_bosses.cjs` holds stand-ins for bosses of other add-ons, used by `scripts/test_enderman_ai.cjs`.
+
 ## Minecraft export
 
 From the repository root, after changing the model or clips:

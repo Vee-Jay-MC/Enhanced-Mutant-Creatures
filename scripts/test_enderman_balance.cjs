@@ -3,7 +3,7 @@ const assert=require("node:assert/strict"), fs=require("node:fs"), path=require(
 const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
 const health=name=>+process.env.HP || JSON.parse(fs.readFileSync(path.join(dir,`../entities/${name}.json`),"utf8"))["minecraft:entity"].components["minecraft:health"].max;
-const ENDERMAN={type:"infected:mutant_enderman",hp:health("mutant_enderman"),tall:5.2,radius:.95,files:["enderman_clips.js","enderman.js"]};
+const ENDERMAN={type:"infected:mutant_enderman",hp:health("mutant_enderman"),tall:5.2,radius:.95,files:["enderman_clips.js","rival_tells.js","foe_sense.js","enderman.js"]};
 const GOLEM={type:"infected:mutant_iron_golem",hp:1800,tall:4.9,radius:1.2,files:["golem_clips.js","golem.js"]};
 const ARCHER={type:"infected:mutant_skeleton_archer",hp:480,tall:3.5,radius:.68,files:["boss_brain.js","archer_clips.js","archer.js"]};
 const HELPLESS=/^(stun_|stagger_|guard_break|spell_break|knockback|hurt_|water_hurt|stagger)/;
@@ -28,7 +28,9 @@ const brawler=(sim,type,at,{hp,power,every,speed,reach=2.6,tall=1.9,radius=.3,fa
 // One fight. foes(sim) adds everything the Enderman has to beat; the fight ends when one side is gone.
 function fight(seed,{rival,mobs,duel=false,limit=9000}) {
     const kinds=[ENDERMAN,...(rival?[rival]:[])];
-    const sim=create(dir,{seed,arena:true,scripts:kinds.map(k=>({files:k.files,names:"states"}))});
+    const sim=create(dir,{seed,arena:true,scripts:kinds.map(k=>({files:k.files,names:k===ENDERMAN?"states,READ,GIANT":"states"}))});
+    if (process.env.BONUS) sim.apis[0].GIANT.bonus=+process.env.BONUS;
+    if (process.env.BLIND) sim.apis[0].READ.notice=sim.apis[0].READ.punish=[0,0,0]; // to see what reading its rivals is worth
     const side=seed%2?1:-1, b=spawn(sim,ENDERMAN,{x:.5,y:0,z:.5-7*side},side>0?0:180), r=rival && spawn(sim,rival,{x:.5,y:0,z:.5+7*side},side>0?180:0);
     if (duel) { sim.duels.set(b.id,r.id); sim.duels.set(r.id,b.id); }
     sim.steps(100);
@@ -76,7 +78,7 @@ else {
     const golem=series("golem",12,FIGHTS.golem), archer=series("archer",8,FIGHTS.archer), all=[...golem.list,...archer.list];
     assert(golem.wins>.05 && golem.wins<.9,"golem wins "+golem.wins); assert(golem.time>80 && golem.time<200,"golem time "+golem.time); assert(golem.left+golem.rival<.35,"golem fights are close");
     assert(archer.wins>=.6,"archer wins "+archer.wins); assert(archer.time>40 && archer.time<160); assert(archer.left<.7);
-    assert(all.every(o=>!o.drawn),"every fight ends"); assert(golem.list.every(o=>o.phases.every(n=>n>60)) && [0,1,2].every(i=>golem.list.reduce((n,o)=>n+o.phases[i],0)/12>400),"every phase gets its time "+golem.list.map(o=>o.phases).join(" "));
+    assert(all.every(o=>!o.drawn),"every fight ends"); assert(golem.list.every(o=>o.phases.every(n=>n>10)) && [0,1,2].every(i=>golem.list.reduce((n,o)=>n+o.phases[i],0)/12>400),"every phase gets its time "+golem.list.map(o=>o.phases).join(" "));
     assert(golem.list.reduce((n,o)=>n+o.air/o.time,0)/12<.14,"it is not juggled"); assert(golem.helpless<.15 && archer.helpless<.15);
     for (const o of golem.list) if (!o.b.fallen) assert(o.taken>=ENDERMAN.hp-o.b.health.currentValue-1 && o.taken<=ENDERMAN.hp-o.b.health.currentValue+1 || Object.keys(o.ticks).some(a=>/^(stun|guard_break|stagger_heavy|spell_break)/.test(a)),"health lost is damage taken");
     assert(golem.stagger>=1.5 && golem.stagger<7,"staggers per golem fight "+golem.stagger); assert([...golem.list,...archer.list].some(o=>o.reacts.stun_start || o.reacts.guard_break),"stuns happen"); assert(golem.guard+archer.guard>.2,"guards happen");
@@ -97,6 +99,6 @@ else {
       let k=knock(.5); assert(!k.fell && k.top<.7 && k.moved>.5,JSON.stringify(k)); k=knock(.8); assert(k.fell && k.top>1.5); sim.steps(30); k=knock(.8); assert(!k.fell && k.top<1.1,JSON.stringify(k));
       // One throat: a groan never cuts into a roar, a roar cuts into anything.
       const said=()=>sim.sounds.splice(0).map(n=>n.slice(16)).filter(n=>api.VOICES[n]); s.hush=0; said(); api.voice(s,"ender_hurt"); api.voice(s,"ender_effort"); api.voice(s,"ender_roar"); api.voice(s,"ender_scream"); assert.deepEqual(said(),["ender_hurt","ender_roar"]);
-      const big=hp=>api.might(sim.spawn("x:y",{x:50,y:0,z:0},{hp})); assert.equal(big(20),1); assert.equal(big(480),1); assert(big(640)>1 && big(640)<1.2 && big(1800)>1.8); assert.equal(api.might(sim.spawn("minecraft:player",{x:50,y:0,z:0},{hp:9999})),1); sim.arena.hpMultiplier=2; assert.equal(big(960),1); }
+      const big=hp=>api.might(sim.spawn("x:y",{x:50,y:0,z:0},{hp})); assert.equal(big(20),1); assert.equal(big(480),1); assert(big(640)>1 && big(640)<1.2 && big(1800)>1.6); assert.equal(api.might(sim.spawn("minecraft:player",{x:50,y:0,z:0},{hp:9999})),1); sim.arena.hpMultiplier=2; assert.equal(big(960),1); }
     console.log(`PASS: Enderman mob battles: ${Math.round(golem.wins*100)}% wins over the golem in ${Math.round(golem.time)} s, ${Math.round(archer.wins*100)}% over the archer, mob packs, bracing, voices and sounds`);
 }

@@ -2,8 +2,9 @@ const assert=require("node:assert/strict"), fs=require("node:fs"), path=require(
 const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
 const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,GRAB,THROW,GRIPS,PALM,BLOCK,TOSSES,LOOKS,rocks,holes,haul,thrown,snatch,clutch,endermen,endermanLabel,VOID,CASTS,bolts,cast,POISE,WEAK,GUARD,WATER,BEATS,RAGE";
-// The million-health dummies would all count as giants (see test_enderman_balance.cjs).
-const world=seed=>{ const sim=create(dir,{seed,files:["enderman_clips.js","enderman.js"],names:"GIANT,RAGE,"+names.replace(/,?\bRAGE\b/,"")}); sim.api.GIANT.bonus=0; return sim; };
+// The million-health dummies would all count as giants (see test_enderman_balance.cjs), and choreography is tested without
+// reactions to openings and attacks (see test_enderman_ai.cjs).
+const world=seed=>{ const sim=create(dir,{seed,files:["enderman_clips.js","rival_tells.js","foe_sense.js","enderman.js"],names:"GIANT,READ,RAGE,"+names.replace(/,?\bRAGE\b/,"")}); sim.api.GIANT.bonus=0; sim.api.READ.notice=sim.api.READ.punish=[0,0,0]; return sim; };
 const boss=(sim,at={x:.5,y:0,z:.5})=>{
     const b=sim.spawn("infected:mutant_enderman",at,{hp:1000,tall:5.2,radius:.95,families:["mutant_enderman","mob"]});
     Object.assign(b.props,{"infected:emerging":true,"infected:reset":false});
@@ -29,7 +30,7 @@ for (const clip of Object.keys(world(1).api.CONTACTS)) for (const z of [2,3.6,5]
   const sim=world(1), {api}=sim, b=boss(sim), v=sim.spawn("minecraft:player",{x:.5,y:0,z:.5+z},{hp:1e6}), s=ready(sim,b,v);
   v.still=true; b.rot={x:0,y:0}; api.run(s,clip); const t0=sim.system.currentTick; sim.steps(api.ticks[clip]);
   const hits=sim.damage.filter(d=>d.target===v), rows=api.CONTACTS[clip];
-  if (clip==="quad_barrage_loop") { sim.steps(12); assert.equal(sum(hits.map(h=>h.amount))+sum(sim.damage.slice(hits.length).map(h=>h.amount)),sum(powers(api,clip))); assert(sim.damage.every((h,i,l)=>!i || h.tick-l[i-1].tick>=10),"jabs respect the hurt cooldown"); continue; }
+  if (clip==="quad_barrage_loop") { sim.steps(10); assert.equal(sum(hits.map(h=>h.amount))+sum(sim.damage.slice(hits.length).map(h=>h.amount)),sum(powers(api,clip))); assert(sim.damage.every((h,i,l)=>!i || h.tick-l[i-1].tick>=10),"jabs respect the hurt cooldown"); continue; }
   const blows=api.BLOWS[clip]; assert.equal(hits.length,blows.length,`${clip} at ${z}`);
   hits.forEach((h,i)=>{ const t=h.tick-t0, last=rows.filter(r=>r[0]<(blows[i+1] ?? 1e9)).at(-1)[0]; assert(t>=blows[i] && t<=last,`${clip} blow ${i} at ${t}`); assert.equal(h.amount,powers(api,clip)[i]); });
 }
@@ -180,7 +181,7 @@ const CHARGE=["ender_charge_start","ender_charge_loop"], BEAM=["void_beam_start"
   for (const e of row) assert(total(sim,e)>=18,"pierces the whole line: "+total(sim,e)); assert.equal(total(sim,off),0); }
 { const sim=world(1), b=boss(sim), g=giant(sim,.5,20), s=ready(sim,b,g); sim.solid=(x,y,z)=>z===10 && y<9; spell(sim,s,...BEAM); spell(sim,s,...CHARGE,"ender_blast"); sim.steps(40);
   assert.equal(total(sim,g),0,"walls stop beam and orb"); assert.equal(sim.api.bolts.size,0); }
-{ const sim=world(1), b=boss(sim), a=mob(sim,.5,13,1e6), g=giant(sim,4,13), back=mob(sim,.5,-10,1e6), s=ready(sim,b,a); g.typeId="infected:mutant_iron_golem"; g.still=false;
+{ const sim=world(1), b=boss(sim), a=mob(sim,.5,13,140), g=giant(sim,4,13), back=mob(sim,.5,-10,1e6), s=ready(sim,b,a); g.typeId="infected:mutant_iron_golem"; g.still=false;
   const was=g.location.z; spell(sim,s,"gravity_pull"); assert(a.location.z<6,"dragged in: "+a.location.z); assert(g.location.z<was-1 && g.location.z>a.location.z+1,"bosses resist"); assert.equal(back.location.z,-10); assert.equal(sim.damage.length,0); }
 for (const clip of ["gravity_push","ender_scream","void_explosion"]) {
   const sim=world(1), b=boss(sim), ring=[0,1,2,3].map(i=>mob(sim,.5+4.5*Math.cos(i*1.57),.5+4.5*Math.sin(i*1.57),1e6)), s=ready(sim,b,ring[0]), pal=sim.spawn("infected:ender_minion",{x:3,y:0,z:3},{families:["mutant_enderman","monster"],hp:30}); spell(sim,s,clip);
