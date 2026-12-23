@@ -73,6 +73,16 @@
         "ground_pummel": "animation.infected_mutant_enderman.ground_pummel",
         "combo_finisher": "animation.infected_mutant_enderman.combo_finisher",
         "combo_recover": "animation.infected_mutant_enderman.combo_recover",
+        "teleport_out": "animation.infected_mutant_enderman.teleport_out",
+        "teleport_in": "animation.infected_mutant_enderman.teleport_in",
+        "teleport_dodge": "animation.infected_mutant_enderman.teleport_dodge",
+        "teleport_behind": "animation.infected_mutant_enderman.teleport_behind",
+        "teleport_strike": "animation.infected_mutant_enderman.teleport_strike",
+        "teleport_uppercut": "animation.infected_mutant_enderman.teleport_uppercut",
+        "teleport_slam": "animation.infected_mutant_enderman.teleport_slam",
+        "teleport_chain": "animation.infected_mutant_enderman.teleport_chain",
+        "teleport_recover": "animation.infected_mutant_enderman.teleport_recover",
+        "teleport_fakeout": "animation.infected_mutant_enderman.teleport_fakeout",
         "actions": "controller.animation.infected_mutant_enderman"
       },
       "scripts": {

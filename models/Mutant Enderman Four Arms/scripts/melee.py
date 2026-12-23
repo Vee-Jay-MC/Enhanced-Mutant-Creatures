@@ -263,7 +263,7 @@ def spline(T,V,hits,t):
 
 # Extras for clips in combos.py. open: ends that join another clip instead of the stance,
 # keys may then lie outside the clip. seam: clip whose first frame those ends must match.
-# spin: t -> (root yaw in degrees, step height).
+# spin: t -> (root yaw in degrees, step height). extra: t -> tracks laid over the solved pose.
 SETUP={}
 def build(name):
     make,m=CLIPS[name];d,keys=make();o=SETUP.get(name,{});opened=o.get('open','');spin=o.get('spin')
@@ -369,11 +369,12 @@ def build(name):
             if b=='ApronFront':p[b][0]=max(x[0],goal[0])
     jumps={}
     seam=raw[0] if opened and 'seam' not in o else build(o['seam'])[1][0] if opened else None
+    last=raw[-1] if opened and 'seam' not in o and not o.get('loop') else seam
     for k in frames[0]:
         want=np.array(P0.get(k,[1,1,1] if k.endswith('.scale') else [0,0,0]),float)
         vals=np.array([p[k] for p in frames]);want0=want
         if 'a' in opened:want0=seam[k]
-        if 'z' in opened:want=seam[k]
+        if 'z' in opened:want=last[k]
         if k.startswith(('Arm','Pauldron')) and '.' not in k:vals,jumps[k]=unwind(vals+REST[k],want+REST[k],want0+REST[k]);vals-=REST[k]
         a,b=want0-vals[0],want-vals[-1]
         t=np.arange(len(vals))[:,None]/FPS
@@ -382,6 +383,8 @@ def build(name):
         for i,p in enumerate(frames):p[k]=vals[i]+shift[i]
         for i in jumps.get(k,{}):jumps[k][i]=jumps[k][i]-REST[k]+shift[i]
         if np.abs(b).max()>30:print('  large settle',name,k,b.round(1))
+    if 'extra' in o:
+        for i,p in enumerate(frames):p.update({k:np.array(v,float) for k,v in o['extra'](i/FPS).items()})
     if spin:
         # Whole turns end in a split key back to zero, so leaving the clip never unwinds them.
         full=next(i for i in range(n+1) if spin(i/FPS)[0]>=spin(d)[0]-1e-6)

@@ -116,6 +116,28 @@ shared frame. Repeat the loop any whole number of times. `spinning_lariat` turns
 resets it with a split key, so the entity itself should not spin. Check with `python scripts/check_melee.py combos`
 and `python scripts/check_melee_flicker.py combos`.
 
+## Teleport library
+
+`python scripts/teleport.py --save` rebuilds these 10 clips. Run it after `melee.py`.
+The Root bone squeezes into a thin streak and closes on the chest. Move the entity only while it is invisible.
+
+| Clip | Seconds | Invisible | Deal damage at |
+|---|---:|---|---:|
+| teleport_out | 0.50 | at the end | |
+| teleport_dodge | 0.30 | at the end | |
+| teleport_in | 1.20 | at the start | |
+| teleport_behind | 1.30 | at the start | |
+| teleport_strike | 1.50 | at the start | 0.37 |
+| teleport_uppercut | 1.73 | at the start | 0.43 to 0.53 |
+| teleport_slam | 2.30 | at the start, then drops 5.5 blocks | 0.60 |
+| teleport_chain | 2.90 | at the start, 0.62 to 0.74, 1.29 to 1.41 | 0.33, 1.00, 1.70 |
+| teleport_recover | 2.40 | flickers only | none (opening) |
+| teleport_fakeout | 1.90 | never fully | 0.67 to 0.77 |
+
+teleport_slam's height comes from the Root bone, so place the entity on the ground where it should land.
+Do not blend out of teleport_out or teleport_dodge. Mid-clip teleport moments are in `WARPS` in the exporter.
+Check with `python scripts/check_melee.py teleport`. The flicker checker also lists squeezed faces, which are harmless.
+
 ## Minecraft export
 
 From the repository root, after changing the model or clips:

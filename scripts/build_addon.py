@@ -283,7 +283,7 @@ def validate_enderman():
     model, geo, clips, names = X.build()
     poses = X.shipped_poses()
     same = lambda path, data: read_json(path) == json.loads(json.dumps(data))
-    assert sorted(poses) == sorted(names) and len(names) == 57
+    assert sorted(poses) == sorted(names) and len(names) == 67
     assert same(RP_DIR / f"models/entity/{name}.geo.json", geo), "run export_enderman.py"
     assert same(RP_DIR / f"animations/{name}.animation.json", {"format_version": "1.8.0", "animations": clips}), "run export_enderman.py"
     assert same(RP_DIR / f"animation_controllers/{name}.animation_controllers.json",
@@ -331,7 +331,7 @@ def validate_enderman():
     for event in set(re.findall(r'cry\(s,"(\w+)"', script)):
         assert bank["infected.mutant." + event]["sounds"], event
     particles = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
-    assert set(re.findall(r'"(infected:slam_\w+)"', script)) <= particles
+    assert set(re.findall(r'"(infected:(?:slam|ender)_\w+)"', script)) <= particles
     lang = (RP_DIR / "texts/en_US.lang").read_text(encoding="utf-8")
     assert f"item.spawn_egg.entity.infected:{name}.name=" in lang and f"entity.infected:{name}.name=" in lang
 

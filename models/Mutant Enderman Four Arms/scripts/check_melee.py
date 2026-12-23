@@ -5,8 +5,9 @@ from check_motion import *
 import sys
 from melee import CLIPS,P0,SETUP
 from combos import NAMES
-# "combos" checks the four-arm clips instead of the basic melee.
-TODO=NAMES if "combos" in sys.argv else [n for n in CLIPS if n not in NAMES]
+import teleport
+# "combos" or "teleport" checks that library instead of the basic melee.
+TODO=NAMES if "combos" in sys.argv else teleport.NAMES if "teleport" in sys.argv else [n for n in CLIPS if n not in NAMES+teleport.NAMES]
 names={g['uuid']:n for n,g in groups.items()}
 def owner():
     out={}

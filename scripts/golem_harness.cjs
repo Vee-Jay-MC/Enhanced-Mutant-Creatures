@@ -46,7 +46,7 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
             getVelocity(){ return {...this.vel}; }, applyImpulse(v){ this.vel=add(this.vel,v); }, clearVelocity(){ this.vel={x:0,y:0,z:0}; },
             applyKnockback(v,lift){ this.vel={x:v.x,y:lift,z:v.z}; }, getGameMode:()=>e.mode, mode,
             teleport(p){ for (const k of "xyz") if (!Number.isFinite(p[k])) throw new Error("bad teleport"); this.location={...p}; this.vel={x:0,y:0,z:0}; },
-            tryTeleport(p){ if (still || filled(p) || filled({...p,y:p.y+1}) ) return false; this.location={...p}; return true; },
+            tryTeleport(p){ if (this.still || filled(p) || filled({...p,y:p.y+1}) ) return false; this.location={...p}; return true; },
             addEffect(id){ this.effects.push(id); }, removeEffect(){}, triggerEvent(){}, remove(){ this.valid=false; },
             applyDamage(amount,options){ sim.damage.push({tick:sim.system.currentTick,target:e,amount,options}); health.currentValue-=amount; if (health.currentValue<=0 && !e.immortal) e.valid=false; }};
         sim.entities.push(e);
