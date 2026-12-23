@@ -79,7 +79,7 @@
       },
       "minecraft:boss": {
         "hud_range": 48,
-        "name": "Mutant Enderman",
+        "name": "Enhanced Mutant Enderman",
         "should_darken_sky": false
       },
       "minecraft:physics": {},

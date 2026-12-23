@@ -76,7 +76,7 @@
       },
       "minecraft:boss": {
         "hud_range": 48,
-        "name": "Mutant Skeleton",
+        "name": "Enhanced Mutant Skeleton",
         "should_darken_sky": false
       },
       "minecraft:physics": {},

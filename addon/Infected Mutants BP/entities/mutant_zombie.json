@@ -574,7 +574,7 @@
       },
       "minecraft:boss": {
         "hud_range": 48,
-        "name": "Mutant Zombie",
+        "name": "Enhanced Mutant Zombie",
         "should_darken_sky": false
       },
       "minecraft:movement.basic": {},

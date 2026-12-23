@@ -178,7 +178,7 @@
       },
       "minecraft:boss": {
         "hud_range": 48,
-        "name": "Mutant Iron Golem",
+        "name": "Enhanced Mutant Iron Golem",
         "should_darken_sky": false
       },
       "minecraft:physics": {},

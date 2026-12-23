@@ -9,7 +9,7 @@ const ARCHER = "infected:mutant_skeleton_archer";
 const GOLEM = "infected:mutant_iron_golem";
 const ENDERMAN = "infected:mutant_enderman";
 const BASE_HP = { [BOSS_ID]: 640, [ARCHER]: 480, [GOLEM]: 1800, [ENDERMAN]: 1600 };
-const BOSS_NAMES = { [BOSS_ID]: "Mutant Zombie", [ARCHER]: "Mutant Skeleton", [GOLEM]: "Mutant Iron Golem", [ENDERMAN]: "Mutant Enderman" };
+const BOSS_NAMES = { [BOSS_ID]: "Enhanced Mutant Zombie", [ARCHER]: "Enhanced Mutant Skeleton", [GOLEM]: "Enhanced Mutant Iron Golem", [ENDERMAN]: "Enhanced Mutant Enderman" };
 const DIMENSIONS = ["overworld", "nether", "the_end"];
 
 export const arenaState = {
@@ -438,7 +438,7 @@ export function updateSpectatorHud(bosses, helpers = {}) {
             }
 
             player.onScreenDisplay?.setActionBar(
-                `§5${BOSS_NAMES[nearest.typeId] ?? "Mutant Zombie"} §7[${phase}§7] §c${cur}/${max} HP §8| §d${move}${rivalText}`
+                `§5${BOSS_NAMES[nearest.typeId] ?? "Enhanced Mutant Zombie"} §7[${phase}§7] §c${cur}/${max} HP §8| §d${move}${rivalText}`
             );
         } catch {}
     }
