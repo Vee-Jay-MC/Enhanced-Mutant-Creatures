@@ -1,24 +1,35 @@
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath } from "./battle_tools.js";
-import { ticks, POSES, LOOPS, CONTACTS } from "./enderman_clips.js";
+import { ticks, POSES, LOOPS, CONTACTS, BLOWS } from "./enderman_clips.js";
 
 // Mutant Enderman. One full-body pose at a time (infected:pose). enderman_clips.js is generated
 // from the model, so contact ticks and fist positions always follow the animations.
-// Still to come: teleports, four-arm combos, stagger, phases and its own death sequence.
+// Still to come: teleports, stagger, phases and its own death sequence.
 const ENDERMAN="infected:mutant_enderman";
 
 // --- balance -------------------------------------------------------------------------------
-// power, radius around the contact point, blocks of knockback, lift
+// power, radius around the contact point, blocks of knockback, lift. A list of these has one entry per blow.
 export const MELEE={ jab_lower:[9,1.5,2,.2], punch_upper:[18,1.8,7,.4], double_punch:[24,1.8,9,.5], backhand:[18,1.8,8,.4],
-    uppercut:[20,1.9,4,.95], claw_swipe:[17,1.8,5,.35], hammer_fist:[30,2.8,8,.65], stomp:[16,2.8,5,.5], kick:[20,1.8,10,.45] };
+    uppercut:[20,1.9,4,.95], claw_swipe:[17,1.8,5,.35], hammer_fist:[30,2.8,8,.65], stomp:[16,2.8,5,.5], kick:[20,1.8,10,.45],
+    quad_barrage_start:[5,1.6,.5,.08], quad_barrage_loop:[5,1.6,.5,.08], quad_barrage_finish:[[5,1.6,.5,.08],[30,2.1,11,.55]],
+    cross_slash:[26,2.2,8,.5], four_arm_slam:[38,4.2,9,.8], spinning_lariat:[[12,2,1.2,.15],[18,2,10,.55]],
+    rising_combo:[[9,1.6,1,.12],[9,1.6,1,.12],[24,2.2,3,1.15]], crusher_clap:[32,2.2,4,.4],
+    ground_pummel:[[12,2.6,1,.15],[12,2.6,1,.15],[16,3,1,.2],[24,3.4,8,.6]], combo_finisher:[36,2.2,14,.6] };
 // It opens from START blocks away and steps in during the windup until STAND blocks away.
 export const REACH={ start:5.5, stand:3.6, drop:9, lunge:.32, run:10 };
 export const COMBOS=[["punch_upper_right"],["punch_upper_left"],["kick"],["hammer_fist"],["double_punch"],
     ["jab_lower_right","jab_lower_left","punch_upper_right"],["jab_lower_left","jab_lower_right","uppercut_left"],
     ["claw_swipe_right","claw_swipe_left"],["backhand_left","backhand_right"],["backhand_right","kick"],
     ["stomp_left","hammer_fist"],["stomp_right","double_punch"],["jab_lower_left","uppercut_right"]];
+// Four-arm signature moves. "quad_barrage_loop" is repeated BARRAGE times.
+export const SIGNATURES=[["quad_barrage_start","quad_barrage_loop","quad_barrage_finish"],["cross_slash"],["four_arm_slam"],["spinning_lariat"],
+    ["rising_combo"],["crusher_clap"],["ground_pummel"],["jab_lower_right","cross_slash","combo_finisher"],
+    ["claw_swipe_right","claw_swipe_left","combo_finisher"],["crusher_clap","four_arm_slam"]];
+const SPECIAL=.35;   // chance that an attack is a signature move; never two in a row
+const BARRAGE=[2,4];
 // Between combo hits the victim is only knocked as far as the next lunge covers.
 const LINK={ travel:2.5, lift:.22 };
+const FLURRY={ creep:.14, turn:4 }; // blocks and degrees per tick while blows are already landing
 const BEAT=8;        // breather between attacks
 const RECOVER=.45;   // chance that a combo ends in the long opening for the player
 const FOE={ player:60, fauna:120, grudge:-12, keep:-5, memory:200 };
@@ -32,7 +43,10 @@ const AIR=new Set(["jump","fall"]);
 const GAIT={ walk:[.055,1.75], walk_start:[.03,1.75], walk_stop:[.02,1.75], run:[.27,3], run_start:[.16,3], run_stop:[.07,3],
     combat_walk:[.1,1.5], walk_backward:[-.08,1.375], strafe_left:[.06,.875], strafe_right:[.06,.875] };
 const statsOf=clip=>MELEE[clip.replace(/_(left|right)$/,"")];
-const states=new Map(), launches=new Map();
+// Attacks that pound the ground, with the strength of their camera shake.
+const QUAKES={ hammer_fist:.4, stomp_left:.25, stomp_right:.25, four_arm_slam:.65, ground_pummel:.3 };
+const CRIES={ quad_barrage_start:9, four_arm_slam:12, spinning_lariat:9, combo_finisher:12 };
+const states=new Map(), launches=new Map(), pools=new Map();
 
 // --- maths and world helpers ---------------------------------------------------------------
 const choose=list=>list[Math.floor(Math.random()*list.length)];
@@ -126,14 +140,30 @@ function updateLaunches() {
         } catch {}
     }
 }
+// Bedrock drops weaker hits for ~10 ticks after damage, so barrage jabs are pooled per victim
+// across that window. Every other blow lands at once and takes the pool along.
+const WINDOW=10;
+function harm(b,e,power,light) {
+    const pool=pools.get(e.id);
+    if (pool && light) { pool.amount+=power; return; }
+    pools.set(e.id,{b,e,amount:0,due:system.currentTick+WINDOW});
+    e.applyDamage((power+(pool?.amount ?? 0))*arenaState.damageMultiplier,{damagingEntity:b,cause:EntityDamageCause.entityAttack});
+}
+function flushPools() {
+    for (const [id,{b,e,amount,due}] of pools) {
+        if (system.currentTick<due) continue;
+        pools.delete(id);
+        try { if (amount>0 && e.isValid() && b.isValid()) harm(b,e,amount); } catch {}
+    }
+}
 // Distance from a point to a victim's upright body.
 function bodyGap(e,p) {
     const y=clamp(p.y,e.location.y,e.getHeadLocation().y);
     return Math.hypot(e.location.x-p.x,y-p.y,e.location.z-p.z)-(e.typeId.startsWith("infected:")?.9:.3);
 }
-// Sweep from the torso to each fist so point-blank victims are hit too. One hit per victim per swing.
+// Sweep from the torso to each fist so point-blank victims are hit too. One hit per victim per blow.
 function strike(s,points,[power,radius,travel,lift]) {
-    const b=s.boss, f=heading(b), linked=!!s.queue[0] && !!statsOf(s.queue[0]);
+    const b=s.boss, f=heading(b), linked=!!s.queue[0] && !!statsOf(s.queue[0]), light=s.action.startsWith("quad_barrage") && power<10;
     if (linked) { travel=Math.min(travel,LINK.travel); lift=Math.min(lift,LINK.lift); }
     for (const e of near(b,10)) {
         if (s.struck.has(e.id)) continue;
@@ -143,8 +173,9 @@ function strike(s,points,[power,radius,travel,lift]) {
         });
         if (!reached) continue;
         s.struck.add(e.id);
-        e.applyDamage(power*arenaState.damageMultiplier,{damagingEntity:b,cause:EntityDamageCause.entityAttack});
-        launch(e,f,travel,lift);
+        harm(b,e,power,light);
+        const out={...diff(e.location,b.location),y:0}, n=length(out);
+        launch(e,s.action==="spinning_lariat" && n>.1?scale(out,1/n):f,travel,lift);
         fx(b.dimension,"infected:slam_fist_impact",centre(e));
         cry(s,"stomp",1.25,1.2);
     }
@@ -152,19 +183,22 @@ function strike(s,points,[power,radius,travel,lift]) {
 function swing(s,t) {
     const stats=statsOf(s.action);
     if (!stats) return;
-    const rows=CONTACTS[s.action], first=rows[0][0], ground=/^(hammer|stomp)/.test(s.action);
-    if (t===Math.max(1,first-10)) cry(s,"effort",.75,1.2);
-    if (t===Math.max(1,first-3)) cry(s,"sweep",.7,1.6);
-    const row=rows.find(r=>r[0]===t);
+    const blows=BLOWS[s.action], quake=QUAKES[s.action];
+    if (t===CRIES[s.action]) cry(s,"mob.endermen.scream",.55,2);
+    if (t===blows[0]-10) cry(s,"effort",.75,1.2);
+    if (blows.some(n=>t===Math.max(1,n-3))) cry(s,"sweep",.7,1.6);
+    const row=CONTACTS[s.action].find(r=>r[0]===t);
     if (!row) return;
-    strike(s,row.slice(1),stats);
-    if (t!==first) return;
-    if (ground) {
-        const at=bodyPoint(s.boss,row[1]);
-        fx(s.boss.dimension,"infected:slam_dirt_impact",{...at,y:s.boss.location.y+.1});
+    const fresh=blows.includes(t), blow=blows.filter(n=>n<=t).length-1;
+    if (fresh) s.struck=new Set();
+    strike(s,row.slice(1),Array.isArray(stats[0])?stats[blow]:stats);
+    if (!fresh) return;
+    if (quake) {
+        for (const p of row.slice(1)) fx(s.boss.dimension,"infected:slam_dirt_impact",{...bodyPoint(s.boss,p),y:s.boss.location.y+.1});
         cry(s,"landing",.75,2);
-        shake(s,s.action==="hammer_fist"?.4:.25,.35);
-    } else if (s.struck.size) shake(s,.18,.2);
+        shake(s,quake,.35);
+    } else if (s.action==="crusher_clap") { cry(s,"landing",1.2,1.8); shake(s,.35,.3); }
+    else if (s.struck.size) shake(s,s.action==="combo_finisher"?.5:.18,.2);
 }
 
 // --- movement ------------------------------------------------------------------------------
@@ -227,12 +261,15 @@ function moveBody(s,d) {
     }
     if (!s.target) return;
     if (a==="combat_idle" || a==="aggro") return face(b,yaw(f),7);
-    const cue=CONTACTS[a]?.[0][0];
-    // Track and step in during the windup, then commit just before contact.
-    if (!cue || t>=cue-2) return;
-    face(b,yaw(f),9);
+    const blows=BLOWS[a];
+    if (!blows) return;
+    // Track and step in during each windup, then commit just before contact.
+    // Barrages and the lariat keep creeping after the target while they hit.
+    const started=t>=blows[0]-2, flurry=started && (/^quad_barrage_(start|loop)$/.test(a) || a==="spinning_lariat" && t<CONTACTS[a][CONTACTS[a].length-1][0]);
+    if (!flurry && !blows.some(n=>t<n-2)) return;
+    face(b,yaw(f),started?FLURRY.turn:9);
     if (b.isOnGround && d>REACH.stand && d<REACH.drop && clearance(b,f,2.4)>2 && groundAt(b.dimension,add(b.location,scale(f,1.8)))!==null) {
-        const go=Math.min(REACH.lunge,d-REACH.stand);
+        const go=Math.min(started?FLURRY.creep:REACH.lunge,d-REACH.stand);
         drive(b,f.x*go,f.z*go);
     }
 }
@@ -250,9 +287,15 @@ function start(s,pose,duration=ticks[pose]) {
 }
 function run(s,...list) { s.queue=list; start(s,s.queue.shift()); }
 function attack(s) {
-    const combo=choose(COMBOS.filter(c=>c!==s.combo));
+    const special=!SIGNATURES.includes(s.combo) && Math.random()<SPECIAL;
+    const combo=choose((special?SIGNATURES:COMBOS).filter(c=>c!==s.combo && c!==s.signature));
     s.combo=combo; s.jam=0; s.closest=Infinity;
-    run(s,...combo,...(combo.length>1 && Math.random()<RECOVER?["melee_recover"]:[]));
+    if (!special) return run(s,...combo,...(combo.length>1 && Math.random()<RECOVER?["melee_recover"]:[]));
+    s.signature=combo;
+    const n=BARRAGE[0]+Math.floor(Math.random()*(BARRAGE[1]-BARRAGE[0]+1));
+    // Its longest chains always end in the big opening.
+    const spent=/^(combo_finisher|quad_barrage_finish)$/.test(combo[combo.length-1]) || Math.random()<RECOVER;
+    run(s,...combo.flatMap(c=>c==="quad_barrage_loop"?Array(n).fill(c):[c]),...(spent?["combo_recover"]:[]));
 }
 function calm(s) {
     const a=s.action;
@@ -267,9 +310,10 @@ function decide(s,d) {
     if (a==="jump" || a==="fall") return start(s,"fall");
     if (s.demo) return start(s,s.demo);
     if (s.queue.length) {
-        const next=s.queue.shift();
-        // Drop the rest of a combo that has nobody left in front of it.
-        if (!statsOf(next) || s.target && d<=REACH.drop) return start(s,next);
+        const next=s.queue.shift(), there=s.target && d<=REACH.drop;
+        // Drop the rest of a combo that has nobody left in front of it. A barrage still has to wind down.
+        if (!statsOf(next) || there) return start(s,next);
+        if (/^quad_barrage_(start|loop)$/.test(a)) { s.queue=[]; return start(s,"quad_barrage_finish"); }
         s.queue=[];
     }
     if (!s.target && a==="run") return start(s,"run_stop");
@@ -324,7 +368,7 @@ function tickBoss(s) {
         s.target=acquire(s);
         if (s.target && !s.engaged && CALM.has(s.action)) { s.queue=[]; s.duration=s.age; }
     }
-    if (!s.target && s.engaged && loops.has(s.action) && !AIR.has(s.action)) s.duration=s.age;
+    if (!s.target && s.engaged && loops.has(s.action) && !AIR.has(s.action) && !statsOf(s.action)) s.duration=s.age;
     const d=s.target?hdist(s.target.location,b.location):0;
     if (/^(run|run_start|combat_walk)$/.test(s.action) && s.target && d<REACH.start-.8) s.duration=s.age;
     airborne(s);
@@ -336,7 +380,7 @@ function tickBoss(s) {
 }
 
 export function endermen() { return Array.from(states.values(),s=>s.boss); }
-export function endermanLabel(id) { return (states.get(id)?.action ?? "idle").replace(/_(left|right)$/,"").replaceAll("_"," "); }
+export function endermanLabel(id) { return (states.get(id)?.action ?? "idle").replace(/_(left|right)$/,"").replace(/^(quad_barrage)_.*/,"$1").replaceAll("_"," "); }
 function adopt(b) {
     const fresh=b.getProperty("infected:emerging");
     const s={boss:b,grudge:new Map(),action:"",age:0,duration:1,queue:[],struck:new Set(),target:null,engaged:false,demo:null,jam:0,closest:Infinity,air:0,drop:-Infinity,walked:0};
@@ -384,4 +428,5 @@ system.runInterval(()=>{
         else if (system.currentTick%200===0) for (const [foe,t] of s.grudge) if (system.currentTick-t>FOE.memory) s.grudge.delete(foe);
     }
     updateLaunches();
+    flushPools();
 },1);

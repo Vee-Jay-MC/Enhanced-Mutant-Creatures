@@ -261,26 +261,32 @@ def spline(T,V,hits,t):
     if hits[i]:m0=1.6*d[i]      # carry the momentum past the impact
     return ((2*u**3-3*u*u+1)*V[i]+(u**3-2*u*u+u)*h[i]*m0+(3*u*u-2*u**3)*V[i+1]+(u**3-u*u)*h[i]*m1)
 
+# Extras for clips in combos.py. open: ends that join another clip instead of the stance,
+# keys may then lie outside the clip. seam: clip whose first frame those ends must match.
+# spin: t -> (root yaw in degrees, step height).
+SETUP={}
 def build(name):
-    make,m=CLIPS[name];d,keys=make()
+    make,m=CLIPS[name];d,keys=make();o=SETUP.get(name,{});opened=o.get('open','');spin=o.get('spin')
     for k in keys:k['t']=round(k['t']*30)/30
     base=make.__name__
     state=dict(F=(0,)*6,f=(0,)*6,roar=0);rigs=[start];states=[dict(state)]
     T=[0]+[k['t'] for k in keys];hits=[0]+[k['hit'] for k in keys]
+    if 'a' in opened:rigs,states,T,hits=[],[],T[1:],hits[1:]
     for k in keys:
         if k.get('end'):rigs.append(start);states.append(dict(F=(0,)*6,f=(0,)*6,roar=0));break
         state.update({a:b for a,b in k.items() if a not in ('t','hit')})
         for f in 'Ff':
             v=tuple(state[f]);state[f]=v+(0,0,0,0,0,1)[len(v):]
         rigs.append(keypose(state,m));states.append(dict(state))
-    d=T[-1];n=round(d*FPS);bones=[b for b in groups if not b.startswith(('Thigh','Shin','Foot','Toe','Knee','Tasset','Fauld','Apron','Eye','Jaw','Mouth','Pauldron','Root'))]
+    d=round(d*30)/30 if opened else T[-1];n=round(d*FPS);bones=[b for b in groups if not b.startswith(('Thigh','Shin','Foot','Toe','Knee','Tasset','Fauld','Apron','Eye','Jaw','Mouth','Pauldron','Root'))]
     Q={}
     for b in bones:
         q=np.array([quat(r.R[b]) for r in rigs])
         for i in range(1,len(q)):
             if q[i]@q[i-1]<0:q[i]*=-1
         Q[b]=q
-    hit=T[hits.index(1)] if 1 in hits else None
+    blows=[(k['t'],k.get('jolt',SHAKE.get(base,0))) for k in keys if k['hit']]
+    hit=[round(t,2) for t,_ in blows if 0<=t<=d]
     frames=[];prev={};miss=0
     for fr in range(n+1):
         t=fr/FPS;r=Rig(P0);r.fix={}
@@ -291,8 +297,9 @@ def build(name):
             ks=[[x.k[b]] for x in rigs]
             if np.ptp(ks):r.k[b]=val(ks)[0]
         roar=float(val([[s['roar']] for s in states])[0])
-        if hit is not None and t>=hit:
-            tau_=t-hit;q=SHAKE[base]*np.exp(-9*tau_)*cos(52*tau_)*(1-ease(tau_/.6))
+        past=[x for x in blows if x[0]<=t+1e-6]
+        if past:
+            tau_=t-past[-1][0];q=past[-1][1]*np.exp(-9*tau_)*cos(52*tau_)*(1-ease(tau_/.6))
             r.pos['Pelvis'][1]-=.55*abs(q)
             r.R['Chest']=r.R['Chest']@rot([-1.5*q,0,1.2*q*m])
             r.R['Head']=r.R['Head']@rot([-2.6*q,0,-2*q*m])
@@ -315,7 +322,12 @@ def build(name):
             flat=np.array([0,0,0]);Y=rot([0,yaw,0])
             sole=6.4*(v[5]-1)
             at=f0['at']+[v[0]*s,v[1]+sole,v[2]]+Y@(piv-rot([v[3],0,0])@piv)
-            weight=ease(min(t/.2,(d-t)/.25))
+            weight=ease(min(1 if 'a' in opened else t/.2,1 if 'z' in opened else (d-t)/.25))
+            if spin:
+                # Each foot stays put for half a cycle while the body turns over it, then steps round.
+                turned,high=spin(t);u=(turned/180+(.25 if s>0 else .75))%1;w=max(0,2*u-1)
+                rel=45-180*u if u<.5 else -45+90*ease(w)
+                Y=rot([0,rel,0])@Y;W=rot([0,rel,0])@W;at=rot([0,rel,0])@at+[0,high*sin(pi*w)**2,0]
             pole=f0['pole']*(1-weight)+weight*(r.world('Pelvis')[0]@np.array([.12*s,0,-1])*.5+Y@np.array([.1*s,0,-1])*.5)
             r.k['Shin'+L]=v[5]
             gap=r.solve('Thigh'+L,'Shin'+L,'Foot'+L,at,pole,-1)
@@ -345,6 +357,7 @@ def build(name):
         # Slide the glow clear of the throat early, so the two never share a plane for long.
         p['MouthInterior.position'][2]=-.85*ease(roar*5)
         frames.append(p)
+    raw=[{k:np.array(v,float).copy() for k,v in p.items()} for p in frames]
     # Loose armor trails the body, then every channel settles exactly on the stance.
     for b in ('ApronFront','ApronBack','TassetL','TassetR','FauldL','FauldR'):
         x=frames[0][b].copy();vel=0*x
@@ -355,23 +368,31 @@ def build(name):
             p[b]=x.copy()
             if b=='ApronFront':p[b][0]=max(x[0],goal[0])
     jumps={}
+    seam=raw[0] if opened and 'seam' not in o else build(o['seam'])[1][0] if opened else None
     for k in frames[0]:
         want=np.array(P0.get(k,[1,1,1] if k.endswith('.scale') else [0,0,0]),float)
-        vals=np.array([p[k] for p in frames])
-        if k.startswith(('Arm','Pauldron')) and '.' not in k:vals,jumps[k]=unwind(vals+REST[k],want+REST[k]);vals-=REST[k]
-        a,b=want-vals[0],want-vals[-1]
+        vals=np.array([p[k] for p in frames]);want0=want
+        if 'a' in opened:want0=seam[k]
+        if 'z' in opened:want=seam[k]
+        if k.startswith(('Arm','Pauldron')) and '.' not in k:vals,jumps[k]=unwind(vals+REST[k],want+REST[k],want0+REST[k]);vals-=REST[k]
+        a,b=want0-vals[0],want-vals[-1]
         t=np.arange(len(vals))[:,None]/FPS
         E=lambda x:np.clip(x,0,1)**2*(3-2*np.clip(x,0,1))
         shift=a*(1-E(t/.2))+b*E((t-d+.3)/.3)
         for i,p in enumerate(frames):p[k]=vals[i]+shift[i]
         for i in jumps.get(k,{}):jumps[k][i]=jumps[k][i]-REST[k]+shift[i]
         if np.abs(b).max()>30:print('  large settle',name,k,b.round(1))
+    if spin:
+        # Whole turns end in a split key back to zero, so leaving the clip never unwinds them.
+        full=next(i for i in range(n+1) if spin(i/FPS)[0]>=spin(d)[0]-1e-6)
+        for i,p in enumerate(frames):p['Root']=np.array([0,spin(i/FPS)[0] if i<=full else 0,0.])
+        jumps['Root']={full:np.zeros(3)}
     if miss>.15:print('  planted foot out of reach',name,round(miss,2))
     return d,frames,hit,jumps
 PLATE=.3
 FPS=60   # strikes move too fast for 30 samples a second
 
-def unwind(vals,want):
+def unwind(vals,want,want0):
     """Pick equivalent eulers so a big swing starts and ends on the stance.
 
     When the swing circles the gimbal point one step has to change notation.
@@ -380,7 +401,7 @@ def unwind(vals,want):
     def forms(v):
         return np.array([c+[x,0,z] for c in (v,np.array([v[0]+180,180-v[1],v[2]+180])) for x in (-720,-360,0,360,720) for z in (-720,-360,0,360,720)])
     F=[forms(v) for v in vals];F=[np.concatenate([f,f+[0,360,0],f-[0,360,0]]) for f in F]
-    cost=np.where(np.abs(F[0]-want).max(1)<30,0,1e9);back=[]
+    cost=np.where(np.abs(F[0]-want0).max(1)<30,0,1e9);back=[]
     for f,g in zip(F,F[1:]):
         c=cost[:,None]+np.minimum(np.abs(f[:,None]-g[None]).max(2),130)**1.5
         back.append(c.argmin(0));cost=c.min(0)
@@ -420,18 +441,21 @@ def encode(name,d,frames,jumps):
         for i,vs in sorted(points.items()):
             tr['keyframes'].append(dict(channel=ch,time=round(i/FPS,7),uuid=uid(f'{name}/{key}/{i}'),interpolation='linear',
                 data_points=[{a:str(round(float(v),4)) for a,v in zip('xyz',q)} for q in vs]))
-    return dict(name=prefix+name,uuid=uid(name),loop='hold',length=d,override=False,snapping=FPS,animators=animators),off
+    return dict(name=prefix+name,uuid=uid(name),loop='loop' if SETUP.get(name,{}).get('loop') else 'hold',length=d,override=False,snapping=FPS,animators=animators),off
 
 def make(name):
     d,frames,hit,jumps=build(name);c,off=encode(name,d,frames,jumps)
-    return c,f"{name} {d:.2f}s hit {hit and round(hit,2)} keys {sum(len(b['keyframes']) for b in c['animators'].values())} between-frame error {off:.1f} split {({k:list(v) for k,v in jumps.items() if v})}"
+    return c,f"{name} {d:.2f}s hit {hit} keys {sum(len(b['keyframes']) for b in c['animators'].values())} between-frame error {off:.1f} split {({k:list(v) for k,v in jumps.items() if v})}"
 
-if __name__=='__main__':
+def main(names):
     from concurrent.futures import ProcessPoolExecutor
     out=[]
-    with ProcessPoolExecutor(12) as pool:
-        for c,note in pool.map(make,CLIPS):out.append(c);print(note)
-    names={c['name'] for c in out}
-    model['animations']=[a for a in model['animations'] if a['name'] not in names]+out
+    with ProcessPoolExecutor(8) as pool:
+        for c,note in pool.map(make,names):out.append(c);print(note)
+    done={c['name'] for c in out}
+    model['animations']=[a for a in model['animations'] if a['name'] not in done]+out
     if '--save' in sys.argv:
         temp=path.with_suffix('.tmp');temp.write_text(json.dumps(model,separators=(',',':')));temp.replace(path)
+    return out
+
+if __name__=='__main__':main(list(CLIPS))

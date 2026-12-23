@@ -2,7 +2,11 @@
 from concurrent.futures import ProcessPoolExecutor
 import check_motion as cm
 from check_motion import *
-from melee import CLIPS,P0,Rig,parent
+import sys
+from melee import CLIPS,P0,SETUP
+from combos import NAMES
+# "combos" checks the four-arm clips instead of the basic melee.
+TODO=NAMES if "combos" in sys.argv else [n for n in CLIPS if n not in NAMES]
 names={g['uuid']:n for n,g in groups.items()}
 def owner():
     out={}
@@ -18,7 +22,8 @@ fore=np.char.startswith(own,'Forearm')
 cm.i,cm.j=np.where(np.triu((own[:,None]!=own[None])&(fore[:,None]|fore[None]))&((top[:,None]!=top[None])|(top[:,None]=='')))
 def run(n):
     c=next(a for a in model['animations'] if a['name']==prefix+n);d=c['length']
-    for t in (0,d):
+    opened=SETUP.get(n,{}).get('open','')
+    for t in [t for t,end in ((0,'a'),(d,'z')) if end not in opened]:
         q=sample(c,t)
         for k,v in q.items():assert np.allclose(v,P0.get(k,[1]*3 if k.endswith('.scale') else [0]*3),atol=.002),(n,t,k,v,P0.get(k))
     lines=[];T=np.arange(0,d+.001,1/30);floor=[];reach=0
@@ -27,5 +32,11 @@ def run(n):
     lines.sort(reverse=True,key=lambda x:x[0])
     return n,round(float(min(floor)),2),round(float(T[int(np.argmin(floor))]),2),lines[:5:2]
 if __name__=='__main__':
+    if TODO is NAMES:
+        get=lambda n:next(a for a in model['animations'] if a['name']==prefix+n)
+        loop=get('quad_barrage_loop');seam=sample(loop,0)
+        for q in (sample(loop,loop['length']),sample(get('quad_barrage_start'),get('quad_barrage_start')['length']),sample(get('quad_barrage_finish'),0)):
+            for k in seam:assert np.allclose(q.get(k,[1]*3 if k.endswith('.scale') else 0),seam[k],atol=.01),('barrage seam',k)
+        print('barrage seams match')
     with ProcessPoolExecutor(6) as pool:
-        for r in pool.map(run,CLIPS):print(*r)
+        for r in pool.map(run,TODO):print(*r)

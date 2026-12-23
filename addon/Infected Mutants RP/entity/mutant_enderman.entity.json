@@ -62,6 +62,17 @@
         "hammer_fist": "animation.infected_mutant_enderman.hammer_fist",
         "kick": "animation.infected_mutant_enderman.kick",
         "melee_recover": "animation.infected_mutant_enderman.melee_recover",
+        "quad_barrage_start": "animation.infected_mutant_enderman.quad_barrage_start",
+        "quad_barrage_loop": "animation.infected_mutant_enderman.quad_barrage_loop",
+        "quad_barrage_finish": "animation.infected_mutant_enderman.quad_barrage_finish",
+        "cross_slash": "animation.infected_mutant_enderman.cross_slash",
+        "four_arm_slam": "animation.infected_mutant_enderman.four_arm_slam",
+        "spinning_lariat": "animation.infected_mutant_enderman.spinning_lariat",
+        "rising_combo": "animation.infected_mutant_enderman.rising_combo",
+        "crusher_clap": "animation.infected_mutant_enderman.crusher_clap",
+        "ground_pummel": "animation.infected_mutant_enderman.ground_pummel",
+        "combo_finisher": "animation.infected_mutant_enderman.combo_finisher",
+        "combo_recover": "animation.infected_mutant_enderman.combo_recover",
         "actions": "controller.animation.infected_mutant_enderman"
       },
       "scripts": {

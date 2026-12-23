@@ -2,7 +2,9 @@
 from concurrent.futures import ProcessPoolExecutor
 from check_motion import *
 from flicker import pairs
+import sys
 from melee import CLIPS
+from combos import NAMES
 def run(n):
     c=next(a for a in model['animations'] if a['name']==prefix+n);live={};out={}
     for f in range(round(c['length']*30)+1):
@@ -14,4 +16,4 @@ def run(n):
 if __name__=='__main__':
     with ProcessPoolExecutor(12) as p:
         # Mirrored clips share their geometry, so one side is enough.
-        for r in p.map(run,[n for n in CLIPS if not n.endswith('_left')]):print(*r)
+        for r in p.map(run,NAMES if 'combos' in sys.argv else [n for n in CLIPS if n not in NAMES and not n.endswith('_left')]):print(*r)

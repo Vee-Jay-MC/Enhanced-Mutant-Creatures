@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
 const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
-const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,MELEE,REACH,COMBOS,FIDGETS,statsOf,endermen,endermanLabel";
+const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,FIDGETS,statsOf,endermen,endermanLabel";
 const world=seed=>create(dir,{seed,files:["enderman_clips.js","enderman.js"],names});
 const boss=(sim,at={x:.5,y:0,z:.5})=>{
     const b=sim.spawn("infected:mutant_enderman",at,{hp:1000,tall:5.2,radius:.95,families:["mutant_enderman","mob"]});
@@ -22,13 +22,15 @@ const ready=(sim,b,target)=>{ b.props["infected:emerging"]=false; sim.tick(); co
   sim.until(()=>s.action==="turn_right"); const from=b.rot.y; sim.until(()=>s.action!=="turn_right"); assert(Math.abs(b.rot.y-from-90)<.01); assert.equal(s.action,"aggro");
   api.start(s,"turn_180"); const y0=b.rot.y; sim.until(()=>s.action!=="turn_180"); assert(Math.abs(Math.abs(b.rot.y-y0)-180)<.01); }
 
-// Every melee clip lands once, exactly in its contact window, on a player standing in front.
+const powers=(api,clip)=>{ const s=api.statsOf(clip); return Array.isArray(s[0])?s.map(x=>x[0]):api.BLOWS[clip].map(()=>s[0]); }, sum=l=>l.reduce((a,b)=>a+b,0);
+// Every blow of every clip lands once, exactly in its contact window, on a player standing in front.
 for (const clip of Object.keys(world(1).api.CONTACTS)) for (const z of [2,3.6,5]) {
   const sim=world(1), {api}=sim, b=boss(sim), v=sim.spawn("minecraft:player",{x:.5,y:0,z:.5+z},{hp:1e6}), s=ready(sim,b,v);
   v.still=true; b.rot={x:0,y:0}; api.run(s,clip); const t0=sim.system.currentTick; sim.steps(api.ticks[clip]);
   const hits=sim.damage.filter(d=>d.target===v), rows=api.CONTACTS[clip];
-  assert.equal(hits.length,1,`${clip} at ${z}`); const t=hits[0].tick-t0; assert(t>=rows[0][0] && t<=rows.at(-1)[0],`${clip} hit at ${t}`);
-  assert.equal(hits[0].amount,api.statsOf(clip)[0]);
+  if (clip==="quad_barrage_loop") { sim.steps(12); assert.equal(sum(hits.map(h=>h.amount))+sum(sim.damage.slice(hits.length).map(h=>h.amount)),sum(powers(api,clip))); assert(sim.damage.every((h,i,l)=>!i || h.tick-l[i-1].tick>=10),"jabs respect the hurt cooldown"); continue; }
+  const blows=api.BLOWS[clip]; assert.equal(hits.length,blows.length,`${clip} at ${z}`);
+  hits.forEach((h,i)=>{ const t=h.tick-t0, last=rows.filter(r=>r[0]<(blows[i+1] ?? 1e9)).at(-1)[0]; assert(t>=blows[i] && t<=last,`${clip} blow ${i} at ${t}`); assert.equal(h.amount,powers(api,clip)[i]); });
 }
 // Every combo plays through and lands each swing on a victim that gets knocked around.
 for (const combo of world(1).api.COMBOS.filter(c=>c.length>1)) for (const type of ["minecraft:player","minecraft:zombie"]) {
@@ -37,6 +39,20 @@ for (const combo of world(1).api.COMBOS.filter(c=>c.length>1)) for (const type o
   sim.steps(combo.reduce((k,c)=>k+api.ticks[c],0),()=>{ if (sim.damage.length>n) { n=sim.damage.length; landed.push(s.action); } });
   assert.deepEqual(landed,combo,type);
 }
+// Signature moves land every single blow on a victim that is being knocked around.
+for (const move of world(1).api.SIGNATURES) for (const type of ["minecraft:player","minecraft:zombie"]) for (const z of [2.5,4.9]) {
+  const sim=world(1), {api}=sim, b=boss(sim), v=sim.spawn(type,{x:.5,y:0,z:.5+z},{hp:1e6}), s=ready(sim,b,v), list=move.flatMap(c=>c==="quad_barrage_loop"?[c,c,c]:[c]);
+  api.run(s,...list); sim.steps(list.reduce((k,c)=>k+api.ticks[c],0));
+  assert.equal(sum(sim.damage.map(d=>d.amount)),sum(list.flatMap(c=>powers(api,c))),`${move} on ${type} at ${z}`);
+  assert(sim.damage.every((h,i,l)=>!i || h.tick-l[i-1].tick>=8 || h.amount>l[i-1].amount),"only a heavier blow lands inside the hurt cooldown: "+move);
+}
+// A lariat hits all around it. A barrage with nobody left winds down through its finish.
+{ const sim=world(1), {api}=sim, b=boss(sim), ring=[[0,4],[4,0],[0,-4],[-4,0]].map(([x,z])=>sim.spawn("minecraft:zombie",{x:.5+x,y:0,z:.5+z},{hp:1e6})), s=ready(sim,b,ring[0]);
+  ring.forEach(v=>v.still=true); api.run(s,"spinning_lariat"); sim.steps(api.ticks.spinning_lariat); for (const v of ring) assert.equal(sim.damage.filter(d=>d.target===v).length,2); }
+{ const sim=world(1), {api}=sim, b=boss(sim), v=sim.spawn("minecraft:player",{x:.5,y:0,z:4},{hp:1e6}), s=ready(sim,b,v), seen=[];
+  api.run(s,"quad_barrage_start","quad_barrage_loop","quad_barrage_loop","quad_barrage_loop","quad_barrage_finish","combo_recover"); sim.until(()=>s.action==="quad_barrage_loop" && s.age===5); v.valid=false;
+  sim.until(()=>{ if (seen.at(-1)!==s.action) seen.push(s.action); return s.action==="disengage"; }); assert.deepEqual(seen.slice(0,2),["quad_barrage_loop","quad_barrage_finish"]); assert.equal(b.props["infected:pose"],api.POSES.indexOf("disengage")); }
+
 // Nothing is hit behind it or out of range.
 { const sim=world(1), {api}=sim, b=boss(sim), far=sim.spawn("minecraft:zombie",{x:.5,y:0,z:14}), back=sim.spawn("minecraft:zombie",{x:.5,y:0,z:-4}), s=ready(sim,b,far);
   far.still=back.still=true; api.run(s,"punch_upper_right"); sim.steps(20); assert.equal(sim.damage.length,0); }
@@ -47,7 +63,7 @@ for (const combo of world(1).api.COMBOS.filter(c=>c.length>1)) for (const type o
 
 // Long fights use every combat pose; properties stay valid and it keeps landing hits.
 const poses=new Set();
-for (let seed=1;seed<=8;seed++) {
+for (let seed=1;seed<=14;seed++) {
   const sim=world(seed*7919), {api}=sim, b=boss(sim), v=sim.spawn(seed%2?"minecraft:player":"minecraft:zombie",{x:.5,y:0,z:18},{hp:1e6});
   if (seed%3===0) sim.solid=(x,y,z)=>(Math.abs(x)===26 || Math.abs(z)===26) && y<7 || y===0 && x%9===4 && z%7===3;
   const s=ready(sim,b,v);
@@ -61,6 +77,9 @@ for (let seed=1;seed<=8;seed++) {
   }
   assert(sim.damage.length>25,`seed ${seed}: only ${sim.damage.length} hits`);
 }
+// Against someone who holds their ground it circles both ways between attacks.
+{ const sim=world(11), b=boss(sim), v=sim.spawn("minecraft:player",{x:.5,y:0,z:4.5},{hp:1e6}), s=ready(sim,b,v); v.still=true;
+  sim.steps(9000,()=>poses.add(s.action)); assert(poses.has("strafe_left") && poses.has("strafe_right"),"circles both ways"); }
 // Boxed in: it jumps.
 { const sim=world(5), b=boss(sim), v=sim.spawn("minecraft:player",{x:.5,y:0,z:14},{hp:1e6}), s=ready(sim,b,v); v.still=true;
   sim.solid=(x,y,z)=>(Math.abs(x)===3 || Math.abs(z)===3) && y<3; sim.until(()=>s.action==="jump",400); poses.add("jump"); sim.until(()=>/^land/.test(s.action),200); }
@@ -74,4 +93,4 @@ for (let seed=1;seed<=8;seed++) {
 
 const {POSES,FIDGETS}=world(1).api, calm=new Set(["spawn","spawn_roar","aggro","idle","walk_start","walk","walk_stop","turn_right",...FIDGETS]);
 assert.deepEqual(POSES.filter(p=>!poses.has(p) && !calm.has(p)),[],"every clip is reachable in play");
-console.log(`PASS: Mutant Enderman entrance, idle life, turns, 15 melee contact windows, chase, jumps and landings, preview and death (${poses.size} combat poses)`);
+console.log(`PASS: Mutant Enderman entrance, idle life, turns, every melee and signature blow, chase, jumps and landings, preview and death (${poses.size} combat poses)`);

@@ -283,7 +283,7 @@ def validate_enderman():
     model, geo, clips, names = X.build()
     poses = X.shipped_poses()
     same = lambda path, data: read_json(path) == json.loads(json.dumps(data))
-    assert sorted(poses) == sorted(names) and len(names) == 46
+    assert sorted(poses) == sorted(names) and len(names) == 57
     assert same(RP_DIR / f"models/entity/{name}.geo.json", geo), "run export_enderman.py"
     assert same(RP_DIR / f"animations/{name}.animation.json", {"format_version": "1.8.0", "animations": clips}), "run export_enderman.py"
     assert same(RP_DIR / f"animation_controllers/{name}.animation_controllers.json",

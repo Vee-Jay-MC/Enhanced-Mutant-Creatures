@@ -93,6 +93,29 @@ Edit the `k=` values in `melee.py` to change it. Some fast arm swings use split 
 value) where the rotation notation flips; an exporter must keep both values.
 `check_melee.py` tests ends, ground and limb contact. `check_melee_flicker.py` lists overlapping faces.
 
+## Four-arm signature library
+
+`python scripts/combos.py --save` rebuilds these 11 clips with the solver in `melee.py`. Run it after `melee.py`.
+
+| Clip | Seconds | Deal damage at |
+|---|---:|---:|
+| quad_barrage_start | 1.10 | 1.00 |
+| quad_barrage_loop | 0.80 | 0.10, 0.30, 0.50, 0.70 |
+| quad_barrage_finish | 2.20 | 0.10, 0.80 |
+| cross_slash | 2.00 | 0.90 to 1.00 |
+| four_arm_slam | 2.70 | 1.13 |
+| spinning_lariat | 2.80 | 0.73 to 1.70, two turns |
+| rising_combo | 2.60 | 0.30, 0.80, 1.47 to 1.57 |
+| crusher_clap | 2.10 | 0.93 |
+| ground_pummel | 3.30 | 0.80, 1.30, 1.80, 2.30 |
+| combo_finisher | 2.60 | 1.03 |
+| combo_recover | 3.60 | none (long opening for the player) |
+
+All start and end on combat_idle except the barrage: start ends, loop begins and ends, and finish begins on one
+shared frame. Repeat the loop any whole number of times. `spinning_lariat` turns the Root bone 720 degrees and
+resets it with a split key, so the entity itself should not spin. Check with `python scripts/check_melee.py combos`
+and `python scripts/check_melee_flicker.py combos`.
+
 ## Minecraft export
 
 From the repository root, after changing the model or clips:
