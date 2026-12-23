@@ -125,6 +125,15 @@
         "infected:gripping": {
           "type": "bool",
           "default": false
+        },
+        "infected:marrow": {
+          "type": "int",
+          "range": [
+            0,
+            8
+          ],
+          "default": 0,
+          "client_sync": true
         }
       }
     },

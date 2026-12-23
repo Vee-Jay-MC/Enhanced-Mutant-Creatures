@@ -31,7 +31,7 @@
           "type": "int",
           "range": [
             0,
-            49
+            52
           ],
           "default": 36,
           "client_sync": true
@@ -69,6 +69,15 @@
         "infected:hitstop": {
           "type": "bool",
           "default": false,
+          "client_sync": true
+        },
+        "infected:marrow": {
+          "type": "int",
+          "range": [
+            0,
+            8
+          ],
+          "default": 0,
           "client_sync": true
         }
       }

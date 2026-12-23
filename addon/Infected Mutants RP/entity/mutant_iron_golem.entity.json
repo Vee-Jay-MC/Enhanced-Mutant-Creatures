@@ -4,16 +4,22 @@
     "description": {
       "identifier": "infected:mutant_iron_golem",
       "materials": {
-        "default": "entity_alphatest"
+        "default": "entity_alphatest",
+        "marrow": "entity_alphatest"
       },
       "textures": {
-        "default": "textures/entity/mutant_iron_golem"
+        "default": "textures/entity/mutant_iron_golem",
+        "marrow": "textures/entity/mutant_skeleton_arrow"
       },
       "geometry": {
-        "default": "geometry.infected_mutant_iron_golem"
+        "default": "geometry.infected_mutant_iron_golem",
+        "marrow": "geometry.infected.mutant_iron_golem_marrow"
       },
       "render_controllers": [
-        "controller.render.infected_mutant_iron_golem"
+        "controller.render.infected_mutant_iron_golem",
+        {
+          "controller.render.infected.marrow_bolts": "q.property('infected:marrow') > 0"
+        }
       ],
       "animations": {
         "spawn": "animation.infected_mutant_iron_golem.spawn",

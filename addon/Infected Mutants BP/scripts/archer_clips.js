@@ -49,7 +49,10 @@ export const ticks = {
   "deadeye_aim": 40,
   "deadeye_escape": 22,
   "deadeye_fire": 13,
-  "deadeye_point": 18
+  "deadeye_point": 18,
+  "marrow_snap": 19,
+  "scatter_burst": 12,
+  "scatter_form": 14
 };
 // infected:upper values index this list (0 = no upper layer)
 export const UPPER = ["none", "aim_upper", "shoot_upper", "reload_upper", "rapid_shot_upper"];

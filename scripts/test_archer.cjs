@@ -59,7 +59,7 @@ assert.equal(damage.length,1);
 assert.equal(damage[0].options.damagingEntity,boss);
 assert.equal(damage[0].options.damagingProjectile,first.bolt);
 assert.equal("cause" in damage[0].options,false,"Bedrock rejects explicit cause on projectile damage");
-assert.equal(damage[0].power,32);
+assert.equal(damage[0].power,29);
 api.bolts.delete(first.bolt.id);
 for(const [i,shot] of rest.entries()){
     const v=i%2?{x:1,y:0,z:0}:{x:0,y:-1,z:0};

@@ -19,7 +19,8 @@ export const TELLS={
     "infected:mutant_skeleton_archer":{
         4:open("bolt_storm_end",20), 20:open("idle_bone_crack",46), 24:open("knockback",15), 29:open("recover",16), 30:open("reload",36), 31:open("reload_fast",20), 37:open("stagger",30), 43:open("victory",52),
         3:threat("arrow_rain","shot",23,40), 6:threat("bolt_storm_start","shot",18,40), 7:threat("charged_shot","shot",39,48), 14:threat("harpoon_shot","shot",13,34), 28:threat("multi_shot","shot",11,40),
-        46:threat("deadeye_aim","shot",40,60) },
+        46:threat("deadeye_aim","shot",40,60),
+        51:open("scatter_burst",12,14) },
 };
 // The zombie boss runs on flags. Each has a dangerous part and a recovery.
 const ZOMBIE={

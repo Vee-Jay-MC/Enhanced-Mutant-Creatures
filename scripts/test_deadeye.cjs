@@ -115,11 +115,11 @@ step(s);
 assert.equal(arrows.length,3);
 assert(impulses.at(-1).z<0);
 const point=api.bolts.get(arrows[2].id);
-assert.equal(point.power,90);
+assert.equal(point.power,82);
 system.currentTick++;
 dim.getEntitiesFromRay=()=>[{entity:target,distance:.4}];
 assert.equal(api.advance(point),false);
-assert.equal(hits.at(-1),90);
+assert.equal(hits.at(-1),82);
 function wall(count,type) {
     const trace={...shot,p:{x:.5,y:1,z:.5},v:{x:0,y:0,z:8},through:new Set()};
     dim.getBlock=p=>Math.floor(p.z)>=1 && Math.floor(p.z)<=count ? {typeId:type,isSolid:true}:{isAir:true};
@@ -128,7 +128,7 @@ function wall(count,type) {
     assert.equal(api.advance(trace),false);
     return hits.slice();
 }
-assert.deepEqual(wall(3,"minecraft:stone"),[65]);
+assert.deepEqual(wall(3,"minecraft:stone"),[60]);
 assert.deepEqual(wall(4,"minecraft:stone"),[]);
 assert.deepEqual(wall(1,"minecraft:obsidian"),[]);
 assert.deepEqual(wall(1,"minecraft:bedrock"),[]);

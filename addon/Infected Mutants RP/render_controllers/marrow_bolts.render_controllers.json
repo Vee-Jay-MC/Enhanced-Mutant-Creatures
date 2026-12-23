@@ -1,0 +1,42 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.infected.marrow_bolts": {
+      "geometry": "Geometry.marrow",
+      "materials": [
+        {
+          "*": "Material.marrow"
+        }
+      ],
+      "textures": [
+        "Texture.marrow"
+      ],
+      "part_visibility": [
+        {
+          "marrow_0": "q.property('infected:marrow') > 0"
+        },
+        {
+          "marrow_1": "q.property('infected:marrow') > 1"
+        },
+        {
+          "marrow_2": "q.property('infected:marrow') > 2"
+        },
+        {
+          "marrow_3": "q.property('infected:marrow') > 3"
+        },
+        {
+          "marrow_4": "q.property('infected:marrow') > 4"
+        },
+        {
+          "marrow_5": "q.property('infected:marrow') > 5"
+        },
+        {
+          "marrow_6": "q.property('infected:marrow') > 6"
+        },
+        {
+          "marrow_7": "q.property('infected:marrow') > 7"
+        }
+      ]
+    }
+  }
+}

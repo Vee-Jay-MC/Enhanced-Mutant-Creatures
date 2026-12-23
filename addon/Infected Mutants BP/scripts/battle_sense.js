@@ -188,6 +188,8 @@ export const combat = (() => {
         },1);
         step(1);
     }
+    // Drops every throw still acting on e: it is moving by its own script now.
+    function settle(e) { carries.delete(e.id); flings.delete(e.id); try { e.clearVelocity(); } catch {} }
     function push(e,x,z,y) {
         if (!external(e)) return false;
         if (!e.isValid()) return true;
@@ -285,7 +287,7 @@ export const combat = (() => {
     // pairing can go either way. Against a foreign colossus the lighter two bite deeper, as they can barely shift it.
     const edge={
         "infected:mutant_zombie":{base:640,"infected:mutant_skeleton_archer":1,"infected:mutant_iron_golem":2.2,"infected:mutant_enderman":1.62},
-        "infected:mutant_skeleton_archer":{base:480,"infected:mutant_iron_golem":2.3,"infected:mutant_enderman":.95},
+        "infected:mutant_skeleton_archer":{base:480,"infected:mutant_iron_golem":2.2,"infected:mutant_enderman":.87},
         // The two heavyweights take turns (fight_flow.js), so their blows land harder to keep the fights as long. No foreign bonus.
         "infected:mutant_iron_golem":{base:Infinity,"infected:mutant_enderman":1.2},
         "infected:mutant_enderman":{base:Infinity,"infected:mutant_iron_golem":.95,"infected:mutant_zombie":1.7},
@@ -375,7 +377,7 @@ export const combat = (() => {
         for (const map of [guards,records,forces,carries,impacts,flights,shots,stops,struck,flings]) for (const [id,item] of map)
             if (now()-item.at>240) map.delete(id);
     }
-    return {teams,match,contest,leash,rival,incoming,fired,sender,brace,reaction,result,finishable,pairs,own,external,allowed,mirror,mass,weight,push,toss,observe,strike,protectedNow,interrupt,contact,reset,prune,
+    return {types:[...kinds.keys()],teams,match,contest,leash,rival,incoming,fired,sender,brace,reaction,result,finishable,pairs,own,external,allowed,mirror,mass,weight,push,toss,settle,observe,strike,protectedNow,interrupt,contact,reset,prune,
         impact,stopped,hold,fling,flings,bossy,
         finisher:e=>kinds.get(e?.typeId)};
 })();

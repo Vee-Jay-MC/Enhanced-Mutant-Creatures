@@ -5,7 +5,7 @@ import { falseDeath } from "./false_death.js";
 import { flow, flowStats } from "./fight_flow.js";
 import { combat } from "./battle_sense.js";
 import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, isPosing, strikePose } from "./runtime.js";
-import { archerStats, archers, archerLabel } from "./archer.js";
+import { archerStats, archers, archerLabel, marrow } from "./archer.js";
 import { damagedParts, golemStats, golems, golemLabel } from "./golem.js";
 import { endermanStats, endermen, endermanLabel } from "./enderman.js";
 import { world, system, EntityDamageCause, GameMode } from "@minecraft/server";
@@ -730,6 +730,7 @@ registerBattleToolEvents({
         cancelBarrage(boss);
         clinch.reset(boss.id);
         infection.cure(boss.id);
+        marrow.clear(boss.id);
     },
 });
 
@@ -943,7 +944,7 @@ system.runInterval(() => {
         }
     }
 
-    if (arenaState.hudEnabled) updateSpectatorHud(liveBosses.concat(archers(), golems(), endermen()), { getActiveMoveLabel, archerLabel, golemLabel, endermanLabel, damagedParts, rageLabel: (id) => [rageLabel(id), infection.label(id)].filter(Boolean).join(", ") });
+    if (arenaState.hudEnabled) updateSpectatorHud(liveBosses.concat(archers(), golems(), endermen()), { getActiveMoveLabel, archerLabel, golemLabel, endermanLabel, damagedParts, rageLabel: (id) => [rageLabel(id), infection.label(id), marrow.label(id)].filter(Boolean).join(", ") });
 }, 10);
 
 // Shots cross the arena faster than the director looks, so it watches for them on its own clock.

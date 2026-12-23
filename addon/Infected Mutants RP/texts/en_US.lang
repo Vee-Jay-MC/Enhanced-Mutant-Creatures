@@ -9,6 +9,7 @@ item.spawn_egg.entity.infected:mutant_skeleton_archer.name=Enhanced Mutant Skele
 entity.infected:mutant_skeleton_arrow.name=Mutant Bolt
 entity.infected:mutant_skeleton_harpoon.name=Mutant Harpoon
 entity.infected:mutant_skeleton_chain.name=Harpoon Chain
+entity.infected:marrow_ring.name=Marrow Shards
 entity.infected:mutant_iron_golem.name=Enhanced Mutant Iron Golem
 item.spawn_egg.entity.infected:mutant_iron_golem.name=Enhanced Mutant Iron Golem
 entity.infected:mutant_iron_golem_shell.name=Golem Cannon Shell

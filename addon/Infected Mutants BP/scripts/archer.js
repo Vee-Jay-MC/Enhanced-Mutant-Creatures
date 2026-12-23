@@ -1,5 +1,5 @@
 import { combat } from "./battle_sense.js";
-import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx, cheers, CHEER_WAIT } from "./runtime.js";
+import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx, cheers, CHEER_WAIT } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath } from "./battle_tools.js";
 import { scoreTarget } from "./boss_brain.js";
@@ -7,7 +7,7 @@ import { ticks, UPPER, upperTicks } from "./archer_clips.js";
 import { flow } from "./fight_flow.js";
 
 const ARCHER = "infected:mutant_skeleton_archer";
-const ARROW = "infected:mutant_skeleton_arrow";
+const ARROW = "infected:mutant_skeleton_arrow", MARROW_RING = "infected:marrow_ring";
 const HARPOON = "infected:mutant_skeleton_harpoon";
 const CHAIN = "infected:mutant_skeleton_chain";
 const TNT = "infected:mutant_charge";
@@ -55,6 +55,14 @@ export const RING = { arrows:15, radius:4.5, perRelease:3, settle:110, armDelay:
 const rings = new Set();
 // Anti-air: fast, flat shots at targets hovering above the ground.
 export const ANTI_AIR = { height:3.5, speed:5.2, maxLead:30 };
+// Marrow Marks: every bolt that hits leaves a mark. Our own bosses carry them as bolts stuck in their model
+// (infected:marrow, art by scripts/marrow_bolts.py), other mobs as bone shards circling them. Once a rival carries
+// enough of them the Skeleton snaps its fingers and rips them out or slams them home. gap/stream: ticks between two marks from single shots / from a stream of bolts.
+export const MARROW = { stacks:8, gap:8, stream:16, fade:140, ripe:320, rest:200, snap:9, near:5, range:44,
+    damage:14, share:.01, cap:32, lift:.32, fly:9, slam:4 };
+// Scatter: a solid close hit, even one that catches it staggered or mid-volley, only knocks it into a heap of bones. The heap rolls past its attacker, it puts itself back
+// together there and shoots it in the back.
+export const SCATTER = { hit:12, reach:12, from:4, past:4.8, spared:.5, power:18, cooldown:300 };
 const poses = Object.keys(ticks);
 // Standing reloads use the snappier reload_fast (handoff tick 10, seated tick 15).
 const RELOAD = "reload_fast";
@@ -62,7 +70,7 @@ const RELOAD = "reload_fast";
 // Rail exits are Entity Maker's Root-relative (right, up, forward) model units.
 export const MOVE_FIRE = { shoot:[11.01,42.889,44.457], rapid:[13.055,36.519,38.185], quick:[9.283,36.744,43.33],
     runDrop:1.8, walkDrop:1.3, shootRelease:2, rapidReleases:[3,8,13], handoff:10, seat:15,
-    power:32, rapidPower:18, rapidChance:.4, ragedRapidChance:.6 };
+    power:29, rapidPower:16, rapidChance:.4, ragedRapidChance:.6 };
 const releases = { shoot_quick:[5], shoot:[2], charged_shot:[39], multi_shot:[11,17,23], arrow_rain:[23,30,36,43,50] };
 const melee = { melee_punch:[6,19,.55], crossbow_bash:[9,24,.95], kick:[7,16,1.6] };
 const movement = ["walk_backward","strafe_left","strafe_right","run","walk"];
@@ -99,6 +107,8 @@ export function archerLabel(id) {
     const s=states.get(id), a=s?.action ?? "idle";
     if (s?.deadeye) return a==="deadeye_point"?"point-blank execution":"deadeye execution";
     if (s?.up) return ({aim_upper:"moving aim",shoot_upper:"moving shot",rapid_shot_upper:"rapid fire",reload_upper:"moving reload"})[s.up.clip];
+    if (a.startsWith("scatter") || s?.ambush) return "scatter";
+    if (a==="marrow_snap") return "marrow snap";
     if (a==="idle_bone_crack" && s?.target) return "taunt";
     if (a===RELOAD) return "reload";
     if (a==="shoot_quick") return "quick shot";
@@ -472,7 +482,7 @@ function launch(s,f,opts={}) {
     if (action==="arrow_rain" && s.ammo==="ring" && s.ring) return ringVolley(s);
     const rain=action==="arrow_rain", charged=action==="charged_shot", tnt=s.ammo==="tnt" && !rain;
     const flat=!rain && airborne(b,target);
-    const anchor=opts.from ?? (action==="shoot_quick" ? bodyPoint(b,MOVE_FIRE.quick)
+    const anchor=opts.from ?? (s.ambush ? add(b.location,{x:f.x*.9,y:2.3,z:f.z*.9}) : action==="shoot_quick" ? bodyPoint(b,MOVE_FIRE.quick)
         : add(b.location,{x:f.x*.96-f.z*.58,y:rain?3.45:charged?2.23:2.41,z:f.z*.96+f.x*.58}));
     if (!accessible(b.dimension,anchor)) return;
     const p=clearMuzzle(b,anchor);
@@ -494,7 +504,7 @@ function launch(s,f,opts={}) {
     const bolt=combat.fired(b.dimension.spawnEntity(ARROW,p),b);
     if (s.target?.typeId===HEAVY && s.action!=="arrow_rain") flow.moves.get(HEAVY)?.cover?.(s.target,b);
     const shot={bank:!tnt && !rain && !charged && combat.contest(b,s.target),created:system.currentTick,...trajectory(diff(aim,p),rain,speed,gravity),bolt,owner:b,p,age:0,
-        power:opts.power ?? (charged?62:rain?22:action==="multi_shot"?18:32),
+        power:opts.power ?? (s.ambush?SCATTER.power:charged?58:rain?22:action==="multi_shot"?16:29),
         tnt, pierce:charged?PIERCE.targets:0, pin:!tnt && !charged, hitIds:new Set()};
     if (tnt) shot.power*=.5; // The blast carries most of a TNT arrow's damage.
     bolts.set(bolt.id,shot);
@@ -535,7 +545,7 @@ function stormShot(s) {
     else sound(b,"random.click",1.4,.7);
     if (n%6===0) sound(b,"infected.mutant.sweep",1.45,.55);
 }
-export const DEADEYE={chance:.1,charge:40,lock:5,speed:8,power:65,ragedPower:90,cover:3,
+export const DEADEYE={chance:.1,charge:40,lock:5,speed:8,power:60,ragedPower:82,cover:3,
     rail:[1.474,24.149,41.639],point:[-.409,36.953,61.761],escapeSpeed:1.2};
 
 function beginDeadeye(s) {
@@ -621,6 +631,7 @@ function advanceDeadeye(shot,dir,distance,next) {
         if (victim && stop===undefined) {
             combat.strike(owner,victim,shot.power*arenaState.damageMultiplier,{damagingEntity:owner,damagingProjectile:bolt});
             const h=Math.hypot(dir.x,dir.z)||1;
+            marrow.mark(owner,victim,null,null,2);
             shove(victim,dir.x/h*2,dir.z/h*2,.65);
             gloat(owner,"cackle",1);
         }
@@ -696,6 +707,7 @@ function advance(shot) {
             shot.hitIds.add(e.id);
             const heavy=(e.getComponent("minecraft:health")?.effectiveMax ?? 0)>=PIERCE.heavyHp;
             damage(owner,e,shot.power*(heavy?PIERCE.heavyBonus:1),bolt);
+            marrow.mark(owner,e);
             fxAt(dim,"minecraft:critical_hit_emitter",e.location);
             sound(e,"random.bowhit",.6,1.3);
             if (--shot.pierce<=0) return false;
@@ -719,10 +731,12 @@ function advance(shot) {
     if (victim) {
         if (shot.embed) {
             stormDamage(owner,victim,shot.power);
+            marrow.mark(owner,victim,shot,add(p,scale(dir,nearest+.3)));
             if (Math.random()<.35) sound(victim,"random.bowhit",.9,.8);
             return false;
         }
         damage(owner,victim,shot.power,bolt);
+        marrow.mark(owner,victim,shot,add(p,scale(dir,nearest+.3)));
         sound(victim,"random.bowhit",.76);
         if (shot.pierce) gloat(owner,"chuckle",.55);
         return false;
@@ -1010,6 +1024,8 @@ function start(s,action,duration=ticks[action]) {
         s.voiceUntil=0;
         s.boss.setProperty("infected:voice",0);
     }
+    if (!action.startsWith("scatter")) s.scatter=null;
+    if (action!=="shoot_quick") s.ambush=false;
     if (s.up && !movement.includes(action)) setUpper(s,null);
     if (action==="victory") s.cheerBy=0;
     s.drift=null;
@@ -1022,7 +1038,7 @@ function start(s,action,duration=ticks[action]) {
     const cue={aggro:"snarl",enrage:"hurl",roar:"hurl",victory:"snarl",spawn:"mob.skeleton.ambient",
         stagger:"effort",recover:"breath",aim:"inhale",charged_shot:"crossbow.loading.start",arrow_rain:"inhale",
         bolt_storm_start:"crossbow.loading.start",bolt_storm_end:"breath",
-        leap_backward:"sweep",idle_bone_crack:"mob.skeleton.hurt",idle_adjust_crossbow:"crossbow.loading.middle",land:"landing"}[action];
+        leap_backward:"sweep",marrow_snap:"inhale",idle_bone_crack:"mob.skeleton.hurt",idle_adjust_crossbow:"crossbow.loading.middle",land:"landing"}[action];
     if (cue) sound(s.boss,cue.includes(".")?cue:"infected.mutant."+cue,cue.startsWith("mob.")?.6:1.16);
     if (action==="spawn" || action==="land") fx(s.boss,"slam_dirt_crumble");
     if (action==="victory" || action==="enrage") laugh(s,"cackle",1,true);
@@ -1119,6 +1135,7 @@ function decide(s,d) {
         laugh(s,"cackle",1,true);
         return;
     }
+    if (!small && d>=MARROW.near && d<=MARROW.range && marrow.ripe(b,s.target)) { flow.swing(b,s.target,2); return start(s,"marrow_snap"); }
     const cue=flow.plan(b,s.target);
     if (cue && heed(s,cue,d)) return;
     // Independent roll on each fresh decision, even after another Deadeye.
@@ -1291,7 +1308,7 @@ flow.moves.set(ARCHER,{
     free:()=>false, // it never grapples
     pin(b,left) {
         const s=states.get(b.id);
-        if (!s || s.deadeye || /^(death|spawn|leap_backward|deadeye_escape|harpoon_zip)$/.test(s.action)) return false;
+        if (!s || s.deadeye || /^(death|spawn|leap_backward|deadeye_escape|harpoon_zip|scatter_\w+)$/.test(s.action)) return false;
         if (s.action==="stagger" && s.pinned) return true;
         s.pinned=true; s.combo=false;
         start(s,"stagger",Math.max(4,left+2)); // the clip holds its last frame
@@ -1300,7 +1317,7 @@ flow.moves.set(ARCHER,{
     unpin(b) { const s=states.get(b.id); if (s) s.pinned=false; },
     react(b,tier) {
         const s=states.get(b.id);
-        if (!s || s.deadeye || /^(death|spawn|leap_backward|deadeye_escape|harpoon_zip)$/.test(s.action) || !b.isOnGround) return false;
+        if (!s || s.deadeye || /^(death|spawn|leap_backward|deadeye_escape|harpoon_zip|scatter_\w+)$/.test(s.action) || !b.isOnGround) return false;
         if (tier==="stagger") {
             if (!(movement.includes(s.action) || /^(combat_idle|idle_bone_crack|aim|aim_hold|reload|reload_fast)$/.test(s.action)) || !combat.interrupt(b)) return false;
             start(s,"stagger"); return true;
@@ -1311,6 +1328,182 @@ flow.moves.set(ARCHER,{
         return true;
     },
 });
+// --- Marrow Marks (see MARROW) -----------------------------------------------------------------
+export const marrow=(()=>{
+    const cases=new Map(), loose=new Set(); // victim id -> {e, by, n, at, last, immune, ring, girth, slam}
+    const alive=e=>!!e?.isValid() && !e.getProperty("infected:dying") && (e.getComponent("minecraft:health")?.currentValue ?? 0)>0;
+    const discard=x=>{ try { x?.remove(); } catch {} };
+    const wear=(e,n)=>{ if ((e.getProperty("infected:marrow") ?? 0)!==n) e.setProperty("infected:marrow",n); };
+    // The marks of a case end. A corpse keeps the bolts it died with.
+    function drop(c) {
+        discard(c.ring); c.ring=null;
+        try { if (combat.own(c.e) && alive(c.e)) wear(c.e,0); } catch {}
+    }
+    // As many bolts or shards as there are marks.
+    function show(c) {
+        const e=c.e;
+        if (combat.own(e)) return wear(e,c.n);
+        if (!c.n) { if (!c.slam) { discard(c.ring); c.ring=null; } return; }
+        const tall=Math.max(.8,e.getHeadLocation().y-e.location.y), clamp=v=>Math.max(1.5,Math.min(8,v));
+        if (!c.ring?.isValid()) {
+            c.ring=e.dimension.spawnEntity(MARROW_RING,e.location);
+            c.ring.setProperty("infected:height",Math.min(10,tall*.55));
+            c.wide=c.marks=null;
+        }
+        const wide=clamp(Math.max(c.girth+.9,tall*.42)); // outside its hitbox, wherever the bolts found the edge of it
+        if (wide!==c.wide) c.ring.setProperty("infected:radius",c.wide=wide);
+        if (c.n!==c.marks) c.ring.setProperty("infected:marks",c.marks=c.n);
+    }
+    function mark(owner,e,shot=null,at=null,n=1) {
+        try {
+            if (!alive(owner) || !alive(e) || pestSized(e)) return false;
+            const now=system.currentTick;
+            let c=cases.get(e.id);
+            if (c && c.by.id!==owner.id) { if (alive(c.by)) return false; drop(c); c=null; } // one archer's marks at a time
+            if (c && (now<c.immune || now-c.last<(shot?.embed?MARROW.stream:MARROW.gap))) return false;
+            if (!c) cases.set(e.id,c={e,by:owner,n:0,immune:0,girth:0});
+            const full=c.n>=MARROW.stacks;
+            Object.assign(c,{at:full?c.at:now,last:now,n:Math.min(MARROW.stacks,c.n+n)});
+            if (at) c.girth=Math.max(c.girth,Math.min(6,hdist(at,e.location)));
+            show(c);
+            if (!full && c.n>=MARROW.stacks) {
+                sound(e,"infected.mutant.rattle",1.3,1.8);
+                fxAt(e.dimension,"minecraft:critical_hit_emitter",centre(e),true);
+            }
+            return true;
+        } catch (error) { if (!chunkUnavailable(error)) warnOnce("Marrow Marks",error); return false; } // the hit itself goes on
+    }
+    const ripe=(owner,e)=>{ const c=cases.get(e?.id); return !!c && c.by.id===owner.id && c.n>=MARROW.stacks && alive(e); };
+    // Just before the snap: the shards rush in, so that they arrive with it.
+    function draw(owner,e) {
+        const c=cases.get(e?.id);
+        if (!c?.ring?.isValid() || !ripe(owner,e)) return;
+        c.slam=system.currentTick+MARROW.slam+2;
+        c.ring.setProperty("infected:slam",true);
+    }
+    function rip(owner,e) {
+        const c=cases.get(e?.id), now=system.currentTick;
+        sound(owner,"random.click",1.7,2.4);
+        if (!ripe(owner,e) || e.dimension.id!==owner.dimension.id || !combat.allowed(owner,e)) return false;
+        const dim=e.dimension, at=centre(e), max=e.getComponent("minecraft:health").effectiveMax;
+        const count=c.n;
+        Object.assign(c,{n:0,at:now,immune:now+MARROW.rest});
+        show(c);
+        if (combat.own(e)) for (let i=0;i<count;i++) { // the bolts it carried fly back to their owner
+            const turn=i*Math.PI*.75, from=add(at,{x:Math.sin(turn)*.9,y:-.9+i*.3,z:Math.cos(turn)*.9});
+            const bolt=dim.spawnEntity(ARROW,from);
+            loose.add({bolt,to:owner,left:MARROW.fly});
+            orient(bolt,diff(from,centre(owner)));
+        }
+        for (const y of [-.7,.1,.9]) fxAt(dim,"infected:marrow_burst",add(at,{x:0,y,z:0}),true);
+        fxAt(dim,"minecraft:critical_hit_emitter",at,true);
+        soundAt(dim,"infected.mutant.fracture",at,.75,2.4);
+        soundAt(dim,"infected.mutant.rattle",at,1.2,2);
+        cameraShake(owner,"camerashake add @a[r=26] 0.25 0.2 positional");
+        stormDamage(owner,e,Math.min(MARROW.cap,MARROW.damage+max*MARROW.share));
+        push(e,add(at,diff(at,owner.location)),.55,MARROW.lift); // it is dragged a step toward the archer
+        if (alive(e)) flow.react(e,combat.own(e)?"stagger":"down",owner);
+        gloat(owner,"cackle",1);
+        return true;
+    }
+    function tick() {
+        const now=system.currentTick;
+        for (const l of loose) try {
+            if (!l.bolt.isValid()) { loose.delete(l); continue; }
+            if (!l.left || !l.to.isValid() || l.to.dimension.id!==l.bolt.dimension.id) { loose.delete(l); l.bolt.remove(); continue; }
+            const p=l.bolt.location, way=diff(centre(l.to),p);
+            orient(l.bolt,scale(way,-1)); // tail first
+            l.bolt.teleport(add(p,scale(way,1/l.left--)));
+        } catch { loose.delete(l); discard(l.bolt); }
+        for (const [id,c] of cases) try {
+            if (!alive(c.e) || !alive(c.by) || c.by.dimension.id!==c.e.dimension.id) { drop(c); cases.delete(id); continue; }
+            if (c.n && now-c.at>=(c.n>=MARROW.stacks?MARROW.ripe:MARROW.fade)) { c.n--; c.at=now; } // left alone they work loose one by one
+            if (c.slam && now>=c.slam) { // home, or the snap was interrupted and they swing back out
+                c.slam=0;
+                if (c.n && c.ring?.isValid()) c.ring.setProperty("infected:slam",false);
+            }
+            show(c);
+            if (!c.n && now>=c.immune) { drop(c); cases.delete(id); continue; }
+            if (c.ring?.isValid()) {
+                if (c.ring.dimension.id!==c.e.dimension.id) { discard(c.ring); c.ring=null; } // next tick brings a new one
+                else c.ring.teleport(c.e.location);
+            }
+            if (c.n>=MARROW.stacks && now%8===0) fxAt(c.e.dimension,"infected:bolt_impact",centre(c.e),true);
+        } catch (error) { drop(c); cases.delete(id); if (!chunkUnavailable(error)) warnOnce("Marrow Marks",error); }
+        // Marks are not saved but properties are: after a reload, or a false death, pull out what nobody owns any more.
+        if (now%20===0) for (const type of combat.types) for (const b of loadedBosses(type)) try {
+            if (!cases.has(b.id) && b.getProperty("infected:marrow")>0 && alive(b)) wear(b,0);
+        } catch {}
+    }
+    // The heaviest load this Skeleton has put on anybody, for the battle display.
+    function label(by) {
+        let top=0;
+        for (const c of cases.values()) if (c.by.id===by) top=Math.max(top,c.n);
+        return top?`marrow ${top}/${MARROW.stacks}`:"";
+    }
+    function clear(id) { for (const [k,c] of cases) if (k===id || c.by.id===id) { drop(c); cases.delete(k); } }
+    return {mark,ripe,draw,rip,tick,label,clear,stacks:id=>cases.get(id)?.n ?? 0,count:()=>cases.size,
+        holds:id=>[...loose].some(l=>l.bolt.id===id)}; // on its way back, no flight of its own
+})();
+
+// --- Scatter (see SCATTER) ---------------------------------------------------------------------
+const WHOLE=/^(death|spawn|enrage|roar|marrow_snap)$|^(deadeye|harpoon|scatter)/;
+function scatter(s,by,amount) {
+    const b=s.boss, now=system.currentTick;
+    if (amount<SCATTER.hit || now<(s.scatterAt??0) || by?.id!==s.target?.id || s.pinned || WHOLE.test(s.action) || !b.isOnGround || b.isInWater) return false;
+    if (!hostile(by,b) || hdist(by.location,b.location)>SCATTER.reach) return false;
+    const h=b.getComponent("minecraft:health");
+    if (h.currentValue<=0) return false;
+    s.scatterAt=now+SCATTER.cooldown;
+    h.setCurrentValue(Math.min(h.effectiveMax,h.currentValue+amount*SCATTER.spared)); // half the blow goes through loose bones
+    try { b.addEffect("resistance",ticks.scatter_burst+ticks.scatter_form+4,{amplifier:4,showParticles:false}); } catch {}
+    s.scatter={foe:by}; s.combo=s.quick=s.down=false; s.ammo=s.ring=null;
+    start(s,"scatter_burst");
+    fxAt(b.dimension,"infected:marrow_burst",centre(b),true);
+    sound(b,"infected.mutant.rattle",.8,2.4); sound(b,"mob.skeleton.hurt",.6,1.6);
+    combat.reaction(b,"dodge");
+    return true;
+}
+// Open ground on the far side of the attacker, else wherever there is room around it.
+function pastHim(b,e) {
+    const d=diff(e.location,b.location), n=Math.hypot(d.x,d.z), y=b.getRotation().y*Math.PI/180;
+    const way=n>.1?{x:d.x/n,y:0,z:d.z/n}:{x:-Math.sin(y),y:0,z:Math.cos(y)};
+    for (const angle of [0,30,-30,60,-60,90,-90]) {
+        const dir=rotate(way,angle), to=add(e.location,scale(dir,SCATTER.past));
+        if (!accessible(b.dimension,to)) continue;
+        if ([.6,2.6].some(h=>terrainRay(b.dimension,add(e.location,{x:0,y:h,z:0}),dir,{maxDistance:SCATTER.past+1,includePassableBlocks:false}))) continue;
+        const rise=groundAt(b.dimension,to);
+        if (rise!==null && Math.abs(rise)<=1) return {...to,y:Math.floor(to.y)+rise};
+    }
+    return null;
+}
+function tickScatter(s,a,t) {
+    const b=s.boss, act=s.scatter, e=act.foe;
+    combat.settle(b); // nothing to grab hold of
+    const live=hostile(e,b) && e.dimension.id===b.dimension.id && accessible(b.dimension,e.location);
+    if (a==="scatter_burst") {
+        if (t===SCATTER.from) { act.start={...b.location}; act.to=live?pastHim(b,e):null; }
+        if (act.to && t>SCATTER.from) {
+            const k=Math.min(1,(t-SCATTER.from)/(s.duration-SCATTER.from)), way=diff(act.to,act.start);
+            b.teleport(add(act.start,{x:way.x*k,y:way.y*k,z:way.z*k}));
+            if (t%2===0) { sound(b,"infected.mutant.rattle",1.4,.8); fx(b,"slam_dirt_crumble"); }
+        }
+        if (t>=s.duration) { start(s,"scatter_form"); sound(b,"infected.mutant.rattle",1.1,2); }
+        return;
+    }
+    if (live) {
+        const d=diff(e.location,b.location), n=Math.hypot(d.x,d.z)||1;
+        s.forward={x:d.x/n,y:0,z:d.z/n};
+        b.setRotation({x:0,y:yaw(s.forward)});
+    }
+    if (t===9) { fxAt(b.dimension,"infected:marrow_burst",centre(b)); sound(b,"mob.skeleton.ambient",.7,1.6); }
+    if (t<s.duration) return;
+    s.unloaded=false; // it put itself back together with a bolt on the rail
+    if (!live) return start(s,"combat_idle",3);
+    start(s,"shoot_quick");
+    s.ambush=true;
+    laugh(s,"cackle",1);
+}
 function tickBoss(s) {
     const b=s.boss;
     if (s.voiceUntil && system.currentTick>=s.voiceUntil) { s.voiceUntil=0; b.setProperty("infected:voice",0); }
@@ -1326,6 +1519,7 @@ function tickBoss(s) {
     if (b.getProperty("infected:reset")) {
         b.setProperty("infected:reset",false);
         flow.forget(b.id);
+        marrow.clear(b.id);
         s.raged=false;
         s.target=s.main=null;
         s.grudge?.clear();
@@ -1339,6 +1533,7 @@ function tickBoss(s) {
     }
     const hp=b.getComponent("minecraft:health");
     if (!s.raged && hp.currentValue<=hp.effectiveMax*.5) b.setProperty("infected:enraged",true);
+    if (s.scatter) return tickScatter(s,a,t);
     // Finish the committed escape even when the slam kills the opponent.
     const leaping=a==="leap_backward" || a==="deadeye_escape";
     if (leaping && t>=KITE.leapFrom && t<KITE.leapUntil) {
@@ -1512,6 +1707,11 @@ function tickBoss(s) {
             }
         }
     }
+    if (a==="marrow_snap") {
+        if (t===4) laugh(s,"chuckle",.6);
+        if (t===MARROW.snap-MARROW.slam) marrow.draw(b,s.target);
+        if (t===MARROW.snap && s.target) marrow.rip(b,s.target);
+    }
     if (a==="bolt_storm_loop" && t%3===0 && t<s.duration) stormShot(s);
     if (a==="harpoon_shot" && t===7) sound(b,"crossbow.loading.middle",.6,1.3);
     if (a==="harpoon_shot" && t===HARPOON_CFG.release && s.harpoon && s.target) fireHarpoon(s);
@@ -1569,6 +1769,7 @@ world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount,damageSource
     const s=states.get(b.id), by=source?.damagingEntity;
     try { if (s && by?.isValid() && by.id!==b.id) (s.grudge??=new Map()).set(by.id,system.currentTick); } catch {}
     if (amount<=1 || !s || !b.isValid() || s.paused || b.getProperty("infected:dying")) return;
+    if (s.scatter || scatter(s,by,amount)) return;
     if (combat.protectedNow(b) || /^(hurt|knockback|stagger|recover)$/.test(s.action)) return;
     // Only a heavy hit breaks the storm; it then reloads after stagger.
     if (s.action==="bolt_storm_loop" && amount>=30 && combat.interrupt(b)) return start(s,"stagger");
@@ -1640,9 +1841,11 @@ system.runInterval(()=>{
     for (const id of retryAt.keys()) if (!seen.has(id)) retryAt.delete(id);
     for (const [id,s] of states) if (!seen.has(id)) {
         dropHarpoon(s);
+        marrow.clear(id);
         states.delete(id);
     }
     updateRings();
+    marrow.tick();
     updateCharges();
     flushStormHits();
     holdPinned();
@@ -1657,4 +1860,4 @@ system.runInterval(()=>{
     }
 },1);
 
-export function archerStats() { return `bolts ${bolts.size}, charges ${charges.size}, pinned ${pinned.size}`; }
+export function archerStats() { return `bolts ${bolts.size}, charges ${charges.size}, pinned ${pinned.size}, marked ${marrow.count()}`; }

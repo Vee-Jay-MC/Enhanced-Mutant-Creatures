@@ -2,7 +2,7 @@
 
 ## Mob battles
 
-Hit two living mobs with the Duel Wand in the same dimension. You can pair two copies of the same mutant. Use the wand while sneaking to clear a pending selection. Keep both fighters loaded. Leaving a dimension or unloading a fighter ends the pairing.
+Hit two living mobs with the Duel Wand in the same dimension. The hit costs them no health. You can pair two copies of the same mutant. Use the wand while sneaking to clear a pending selection. Keep both fighters loaded. Leaving a dimension or unloading a fighter ends the pairing.
 
 Enable `/scriptevent infected:hud on` to follow the nearest fighter. The result appears in chat when a duel ends in a death. Damage, peak hit, hit count and the most frequent move come from observed damage events. A move name reflects the attacker's state when the damage landed. Delayed projectiles, custom health bars and transformations can make the report incomplete.
 
@@ -21,7 +21,7 @@ Paired bosses ignore bystanders with their scripted attacks. The Zombie's own ta
 The Zombie's rage moves trigger against any mob but never against players. Its rage percentage appears in the HUD. Ricochets, proximity charges and most shot reactions need a wand duel, a team battle or an opponent from another add-on.
 
 - **Zombie:** gains rage by hitting and being hit, and loses it all after eight seconds without a fight. Its moves are Crystal Counter, Crystal Eruption when surrounded, Berserker Rush, Seismic Pursuit and Brutal Grapple on small mobs. Full rage below 18 percent health starts Last Stand, which trades its phase armor for speed. It also blinks after opponents that stay far away.
-- **Skeleton:** arrows can ricochet once off a surface they hit at a shallow angle. It drops proximity charges when rushed. Only a valid opponent can set them off, and they expire after about three seconds.
+- **Skeleton:** arrows can ricochet once off a surface they hit at a shallow angle. It drops proximity charges when rushed. Only a valid opponent can set them off, and they expire after about three seconds. Its bolts stay stuck in our own bosses and move with their animations. Other mobs get a circling bone shard for each hit instead. At eight it snaps its fingers, and the bolts are ripped out or the shards slam in. Every 15 seconds a close blow of 12 or more can scatter it into bones, which halves the damage, and it reassembles behind its attacker.
 - **Incoming shots:** all four bosses track projectiles from other add-ons and from each other. They dodge, guard or counter when a shot will hit.
 
 ### Team battles
@@ -85,6 +85,7 @@ Use a fresh world with only this add-on enabled, then repeat the relevant checks
 - Disconnect or change dimensions during a grab. Verify release and normal movement. Check diagnostics after combat and projectile expiry.
 - Run a wand duel for each of the six pairings, then a two-against-two battle, a gauntlet and a tournament. Check that teammates take no damage and that scores match what you saw.
 - Watch the Zombie use each rage move while running, idle and mid-swing, and its victory roar. The body must stay upright with both feet planted, and hits must land when the fists do.
+- Let the Skeleton fight a boss in the open. Check that bolts stick in our bosses while they move and vanish after the snap, that shards circle other mobs outside their body and slam in, and that it never reassembles inside a wall after scattering.
 - Win a wand duel with the Skeleton, Golem and Enderman. Each finishes its move, then celebrates once in a clean pose: crossbow raised, furnace vent, four-armed roar.
 - Pair each boss with at least one large and one ranged boss from another add-on. Watch for stalled fights, missed dodges and content log errors.
 - Compare four simultaneous bosses and eight simultaneous bosses on the target mobile device and multiplayer host. Verify attack warnings remain readable under every effects preset.

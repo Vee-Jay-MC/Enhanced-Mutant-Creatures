@@ -5,7 +5,8 @@
       "identifier": "infected:mutant_enderman",
       "materials": {
         "default": "entity_emissive_alpha",
-        "block": "entity"
+        "block": "entity",
+        "marrow": "entity_alphatest"
       },
       "textures": {
         "default": "textures/entity/mutant_enderman",
@@ -46,17 +47,22 @@
         "clay_side": "textures/blocks/hardened_clay",
         "clay_cap": "textures/blocks/hardened_clay",
         "cobblestone_side": "textures/blocks/cobblestone",
-        "cobblestone_cap": "textures/blocks/cobblestone"
+        "cobblestone_cap": "textures/blocks/cobblestone",
+        "marrow": "textures/entity/mutant_skeleton_arrow"
       },
       "geometry": {
         "default": "geometry.infected_mutant_enderman",
         "held_side": "geometry.infected_mutant_enderman_held_side",
-        "held_cap": "geometry.infected_mutant_enderman_held_cap"
+        "held_cap": "geometry.infected_mutant_enderman_held_cap",
+        "marrow": "geometry.infected.mutant_enderman_marrow"
       },
       "render_controllers": [
         "controller.render.infected_mutant_enderman",
         "controller.render.infected_mutant_enderman_held_side",
-        "controller.render.infected_mutant_enderman_held_cap"
+        "controller.render.infected_mutant_enderman_held_cap",
+        {
+          "controller.render.infected.marrow_bolts": "q.property('infected:marrow') > 0"
+        }
       ],
       "animations": {
         "spawn": "animation.infected_mutant_enderman.spawn",

@@ -183,6 +183,15 @@
           "type": "bool",
           "default": false,
           "client_sync": true
+        },
+        "infected:marrow": {
+          "type": "int",
+          "range": [
+            0,
+            8
+          ],
+          "default": 0,
+          "client_sync": true
         }
       }
     },

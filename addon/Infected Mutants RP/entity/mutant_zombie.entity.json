@@ -4,13 +4,16 @@
     "description": {
       "identifier": "infected:mutant_zombie",
       "materials": {
-        "default": "entity_alphatest"
+        "default": "entity_alphatest",
+        "marrow": "entity_alphatest"
       },
       "textures": {
-        "default": "textures/entity/mutant_zombie"
+        "default": "textures/entity/mutant_zombie",
+        "marrow": "textures/entity/mutant_skeleton_arrow"
       },
       "geometry": {
-        "default": "geometry.mutant_zombie"
+        "default": "geometry.mutant_zombie",
+        "marrow": "geometry.infected.mutant_zombie_marrow"
       },
       "animations": {
         "idle": "animation.mutant_zombie.idle",
@@ -35,7 +38,10 @@
         "rage_rush": "animation.mutant_zombie.rage_rush",
         "rage_pursuit": "animation.mutant_zombie.rage_pursuit",
         "rage_grapple": "animation.mutant_zombie.rage_grapple",
-        "victory": "animation.mutant_zombie.victory", "rise": "animation.mutant_zombie.rise", "boss_grab": "animation.mutant_zombie.boss_grab", "boss_climb": "animation.mutant_zombie.boss_climb",
+        "victory": "animation.mutant_zombie.victory",
+        "rise": "animation.mutant_zombie.rise",
+        "boss_grab": "animation.mutant_zombie.boss_grab",
+        "boss_climb": "animation.mutant_zombie.boss_climb",
         "move_controller": "controller.animation.mutant_zombie.move",
         "hurt_controller": "controller.animation.mutant_zombie.hurt",
         "look_controller": "controller.animation.mutant_zombie.look"
@@ -86,7 +92,10 @@
         "tinkle": "infected.mutant.tinkle"
       },
       "render_controllers": [
-        "controller.render.infected.mutant_zombie"
+        "controller.render.infected.mutant_zombie",
+        {
+          "controller.render.infected.marrow_bolts": "q.property('infected:marrow') > 0"
+        }
       ],
       "spawn_egg": {
         "base_color": "#3d5a2e",

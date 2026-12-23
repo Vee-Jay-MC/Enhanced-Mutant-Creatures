@@ -165,3 +165,15 @@ All four clips hold their final frame. The escape follows kick. Gameplay supplie
 | deadeye_point | 0.90 s | From combat_idle, release at tick 7, then reload_fast |
 
 Rail exits relative to Root in right, up, forward model units are (1.474, 24.149, 41.639) for fire and (-0.409, 36.953, 61.761) for point. Both fire straight ahead. Check the path to the rail for close targets before spawning the projectile.
+
+## Scatter and Marrow snap
+
+`scripts/scatter.py` makes these three clips and runs last in `build_all.sh`. Gameplay moves the entity; the clips only pose it.
+
+| Clip | Duration | Timing |
+| --- | --- | --- |
+| scatter_burst | 0.60 s | Falls into a heap by 0.33. The heap may slide from tick 4 |
+| scatter_form | 0.70 s | Pieces fly back up, standing by 0.44, then shoot_quick |
+| marrow_snap | 0.95 s | The fingers snap at tick 9. Shards around a rival start inward at tick 5 |
+
+The bolts stuck in our bosses and the circling shards come from `scripts/marrow_bolts.py` in the project root. Run it again after a boss's model or the bolt changes.

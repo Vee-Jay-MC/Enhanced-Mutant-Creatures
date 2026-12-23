@@ -15,6 +15,7 @@ from PIL import Image
 
 from export_addon import ADDON_DIR, BP_NAME, RP_NAME, WORKSPACE, convert_channel_vec, export_geometry, num, write_file
 import hitstop
+import marrow_bolts
 
 NAME = "mutant_iron_golem"
 SOURCE_PREFIX = f"animation.{NAME}."
@@ -321,11 +322,11 @@ def client(name, animations, animate, material, extra=None, scripts=None):
                  " : (q.property('infected:enraged') ? 0.07 + 0.04 * math.sin(q.life_time * 270.0) : 0.0))"}
     write_file(rp / f"render_controllers/{name}.render_controllers.json",
                {"format_version": "1.8.0", "render_controllers": {render: body}})
-    write_file(rp / f"entity/{name}.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+    write_file(rp / f"entity/{name}.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": marrow_bolts.dress(name, {
         "identifier": "infected:" + name, "materials": {"default": material},
         "textures": {"default": "textures/entity/" + name}, "geometry": {"default": "geometry." + SPACE + name},
         "render_controllers": [render], "animations": animations,
-        "scripts": {**(scripts or {}), "animate": animate}, **(extra or {})}}})
+        "scripts": {**(scripts or {}), "animate": animate}, **(extra or {})})}})
 
 
 def sync_server(poses):

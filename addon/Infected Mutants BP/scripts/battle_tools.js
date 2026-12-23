@@ -366,6 +366,17 @@ function eliminate(e) {
     if (next) { enter(next); notifyAllPlayers(`[${next.side}] ${next.name} enters`); }
 }
 
+const holdsWand = player => player?.typeId === "minecraft:player" &&
+    player.getComponent?.("minecraft:equippable")?.getEquipment?.(EquipmentSlot.Mainhand)?.typeId === DUEL_WAND_ID;
+// The wand only picks fighters. A swing cannot be cancelled in this API version, so its damage is given straight back.
+function refundWandHit({hurtEntity:e,damage,damageSource:source}) {
+    try {
+        if (source?.cause!=="entityAttack" || source.damagingProjectile || !holdsWand(source.damagingEntity)) return false;
+        const health=e.isValid() && e.getComponent("minecraft:health");
+        if (health && health.currentValue>0 && damage>0) health.setCurrentValue(Math.min(health.effectiveMax,health.currentValue+damage));
+        return true;
+    } catch { return false; }
+}
 export function handleDuelWandHit(player, target) {
     if (!player || !target?.isValid() || !target.getComponent?.("minecraft:health") || target.typeId === "minecraft:player") return false;
     const tf = target.getComponent?.("minecraft:type_family");
@@ -748,7 +759,7 @@ export function updateSpectatorHud(bosses, helpers = {}) {
                   : "§aP1";
             const move = skeleton ? helpers.archerLabel(nearest.id) : golem ? helpers.golemLabel(nearest.id) : enderman ? helpers.endermanLabel(nearest.id) : helpers.getActiveMoveLabel?.(nearest.id) ?? "Combat";
 
-            const rage=nearest.typeId===BOSS_ID?helpers.rageLabel?.(nearest.id):null;
+            const rage=nearest.typeId===BOSS_ID || skeleton?helpers.rageLabel?.(nearest.id):null;
             const parts=golem ? helpers.damagedParts?.(nearest.id) : null;
             let rivalText = parts?.length ? " | Damaged "+parts.join(", ") : "";
             if (rage) rivalText+=" | "+rage;
@@ -798,6 +809,7 @@ export function registerBattleToolEvents(helpers = {}) {
     });
     world.afterEvents.entityHurt.subscribe(ev=>{
         const {hurtEntity,damageSource}=ev;
+        if (refundWandHit(ev)) return;
         scoreHit(ev,helpers);
         protectCombat(hurtEntity);
         protectCombat(damageSource.damagingEntity);
@@ -825,9 +837,7 @@ export function registerBattleToolEvents(helpers = {}) {
                 const attacker = ev.damagingEntity;
                 const target = ev.hitEntity;
                 if (!attacker || attacker.typeId !== "minecraft:player" || !target) return;
-                const equip = attacker.getComponent?.("minecraft:equippable");
-                const held = equip?.getEquipment?.(EquipmentSlot.Mainhand);
-                if (held?.typeId === DUEL_WAND_ID) {
+                if (holdsWand(attacker)) {
                     handleDuelWandHit(attacker, target);
                 }
             } catch {}

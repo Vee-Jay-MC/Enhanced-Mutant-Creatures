@@ -1,0 +1,42 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.infected.marrow_ring": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default"
+      ],
+      "part_visibility": [
+        {
+          "shard_0": "q.property('infected:marks') > 0"
+        },
+        {
+          "shard_1": "q.property('infected:marks') > 1"
+        },
+        {
+          "shard_2": "q.property('infected:marks') > 2"
+        },
+        {
+          "shard_3": "q.property('infected:marks') > 3"
+        },
+        {
+          "shard_4": "q.property('infected:marks') > 4"
+        },
+        {
+          "shard_5": "q.property('infected:marks') > 5"
+        },
+        {
+          "shard_6": "q.property('infected:marks') > 6"
+        },
+        {
+          "shard_7": "q.property('infected:marks') > 7"
+        }
+      ]
+    }
+  }
+}

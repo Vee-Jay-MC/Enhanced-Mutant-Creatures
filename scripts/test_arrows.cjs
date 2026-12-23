@@ -20,7 +20,7 @@ function actor(id,typeId,location,hp=480) {
         applyDamage(power,options){damage.push({id,power,options})},
         addEffect(name,ticks,opt){effects.push({id,name,ticks,opt})},
         getVelocity(){return this.vel},getRotation(){return this.rot},setRotation(r){this.rot=r},
-        applyImpulse(v){this.impulses.push(v)},teleport(p){this.location=p},remove(){this.removed=true}};
+        applyImpulse(v){this.impulses.push(v)},teleport(p){this.location=p},remove(){this.removed=true},runCommand(){},clearVelocity(){}};
 }
 const boss=actor("boss","infected:mutant_skeleton_archer",{x:0,y:0,z:0});
 const rival=actor("rival","infected:mutant_zombie",{x:0,y:0,z:20},640);
@@ -157,8 +157,8 @@ system.currentTick++;
 hits=[{entity:rival,distance:1.2},{entity:imp,distance:.4},{entity:boss,distance:.1}];
 assert(api.advance(shot),"keeps flying after piercing");
 assert.deepEqual(damage.map(d=>d.id),["imp","rival"]);
-assert.equal(damage[0].power,62);
-assert(Math.abs(damage[1].power-62*PIERCE.heavyBonus)<1e-9);
+assert.equal(damage[0].power,58);
+assert(Math.abs(damage[1].power-58*PIERCE.heavyBonus)<1e-9);
 assert(api.advance(shot));
 assert.equal(damage.length,2,"same mobs are not hit twice");
 const extra=[1,2].map(i=>actor("m"+i,"minecraft:husk",{x:0,y:0,z:0},20));

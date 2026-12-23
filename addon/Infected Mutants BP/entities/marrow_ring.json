@@ -1,0 +1,87 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "infected:marrow_ring",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false,
+      "properties": {
+        "infected:marks": {
+          "type": "int",
+          "range": [
+            0,
+            8
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:radius": {
+          "type": "float",
+          "range": [
+            0.0,
+            12.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "infected:height": {
+          "type": "float",
+          "range": [
+            0.0,
+            12.0
+          ],
+          "default": 0.0,
+          "client_sync": true
+        },
+        "infected:slam": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "inanimate",
+          "marrow_ring"
+        ]
+      },
+      "minecraft:transient": {},
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": false
+      },
+      "minecraft:collision_box": {
+        "width": 0,
+        "height": 0
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:timer": {
+        "time": 60,
+        "looping": false,
+        "time_down_event": {
+          "event": "infected:expire"
+        }
+      }
+    },
+    "component_groups": {
+      "infected:dead": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "events": {
+      "infected:expire": {
+        "add": {
+          "component_groups": [
+            "infected:dead"
+          ]
+        }
+      }
+    }
+  }
+}

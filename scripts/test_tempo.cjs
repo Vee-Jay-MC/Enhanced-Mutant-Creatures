@@ -16,7 +16,7 @@ function actor(id,typeId,location) {
         getHeadLocation(){return {...this.location,y:this.location.y+2}},
         getComponent:k=>k==="minecraft:health"?{currentValue:480,effectiveMax:480}:undefined,
         applyDamage(){},getVelocity:()=>({x:0,y:0,z:0}),getRotation(){return this.rot},setRotation(r){this.rot=r},
-        applyImpulse:v=>impulses.push(v),teleport(p){this.location=p},remove(){}};
+        applyImpulse:v=>impulses.push(v),teleport(p){this.location=p},remove(){},clearVelocity(){},runCommand(){}};
 }
 const boss=actor("boss","infected:mutant_skeleton_archer",{x:0,y:0,z:0});
 const rival=actor("rival","infected:mutant_zombie",{x:0,y:0,z:15});

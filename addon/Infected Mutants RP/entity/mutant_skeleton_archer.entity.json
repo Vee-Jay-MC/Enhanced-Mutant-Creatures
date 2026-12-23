@@ -4,16 +4,22 @@
     "description": {
       "identifier": "infected:mutant_skeleton_archer",
       "materials": {
-        "default": "entity_alphatest"
+        "default": "entity_alphatest",
+        "marrow": "entity_alphatest"
       },
       "textures": {
-        "default": "textures/entity/mutant_skeleton_archer"
+        "default": "textures/entity/mutant_skeleton_archer",
+        "marrow": "textures/entity/mutant_skeleton_arrow"
       },
       "geometry": {
-        "default": "geometry.mutant_skeleton_archer"
+        "default": "geometry.mutant_skeleton_archer",
+        "marrow": "geometry.infected.mutant_skeleton_archer_marrow"
       },
       "render_controllers": [
-        "controller.render.mutant_skeleton_archer"
+        "controller.render.mutant_skeleton_archer",
+        {
+          "controller.render.infected.marrow_bolts": "q.property('infected:marrow') > 0"
+        }
       ],
       "animations": {
         "walk": "animation.mutant_skeleton_archer.walk",
@@ -79,6 +85,9 @@
         "deadeye_fire": "animation.mutant_skeleton_archer.deadeye_fire",
         "deadeye_escape": "animation.mutant_skeleton_archer.deadeye_escape",
         "deadeye_point": "animation.mutant_skeleton_archer.deadeye_point",
+        "scatter_burst": "animation.mutant_skeleton_archer.scatter_burst",
+        "scatter_form": "animation.mutant_skeleton_archer.scatter_form",
+        "marrow_snap": "animation.mutant_skeleton_archer.marrow_snap",
         "walk_lower": "animation.mutant_skeleton_archer.walk_lower",
         "run_lower": "animation.mutant_skeleton_archer.run_lower",
         "walk_backward_lower": "animation.mutant_skeleton_archer.walk_backward_lower",

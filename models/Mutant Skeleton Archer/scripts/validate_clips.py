@@ -1,4 +1,4 @@
-"""Check all 63 clips after the full pipeline: pack parity, clip contract, seams, rail aim, knees and floor.
+"""Check all 66 clips after the full pipeline: pack parity, clip contract, seams, rail aim, knees and floor.
 Run from anywhere: python scripts/validate_clips.py"""
 from kit import *
 from floor import floor
@@ -65,9 +65,12 @@ SPEC={'walk': (1.2, 'loop'),
  'deadeye_aim': (2, 'hold'),
  'deadeye_fire': (0.65, 'hold'),
  'deadeye_escape': (1.1, 'hold'),
- 'deadeye_point': (0.9, 'hold')}
+ 'deadeye_point': (0.9, 'hold'),
+ 'scatter_burst': (0.6, 'hold'),
+ 'scatter_form': (0.7, 'hold'),
+ 'marrow_snap': (0.95, 'hold')}
 # Feet leave the ground, the body is buried or scattered, or the clip is a partial layer.
-FREE='jump fall swim spawn knockback leap_backward deadeye_escape harpoon_zip death_explode look_at_target'.split()
+FREE='jump fall swim spawn knockback leap_backward deadeye_escape harpoon_zip death_explode look_at_target scatter_burst scatter_form'.split()
 pack=json.loads(out.read_bytes())['animations']
 clips={a['name'].split('.')[-1]:a for a in model['animations']}
 def number(x):return 0. if 'query.' in str(x) else float(x)
@@ -92,9 +95,10 @@ SEAMS=[('aim','aim_hold'),('aim_hold','shoot'),('aim','shoot'),('combat_idle','a
  ('combat_idle','bolt_storm_start'),('bolt_storm_start','bolt_storm_loop'),('bolt_storm_loop','bolt_storm_end'),('combat_idle','harpoon_shot'),('harpoon_shot','harpoon_reel'),('harpoon_reel','harpoon_yank'),('harpoon_reel','harpoon_zip'),
  ('aim_upper','shoot_upper'),('shoot_upper','reload_upper'),('rapid_shot_upper','reload_upper'),('reload','combat_idle'),('reload_fast','combat_idle'),('melee_punch','combat_idle'),('crossbow_bash','combat_idle'),('leap_backward','combat_idle'),('enrage','combat_idle')]
 SEAMS+=[(a,b) for a in ('shoot','shoot_quick','multi_shot','arrow_rain','charged_shot','bolt_storm_end','harpoon_yank','harpoon_zip','deadeye_fire','deadeye_point') for b in ('reload','reload_fast')]
+SEAMS+=[('scatter_burst','scatter_form'),('scatter_form','shoot_quick'),('combat_idle','marrow_snap'),('marrow_snap','combat_idle')]
 if __name__=='__main__':
  bad=[]
- assert set(clips)==set(SPEC)=={k.split('.')[-1] for k in pack} and len(model['animations'])==63
+ assert set(clips)==set(SPEC)=={k.split('.')[-1] for k in pack} and len(model['animations'])==66
  count=0
  for n,a in clips.items():
   b=pack[prefix+n]

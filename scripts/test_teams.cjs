@@ -90,6 +90,15 @@ const until=(sim,test,max=12000)=>{ for (let i=0;i<max;i++) { if (test()) return
     assert.equal(a.health.currentValue,100);
     b.dimension={id:"nether"}; sim.steps(20); assert(!combat.match.running); assert.match(sim.messages.at(-1),/stopped/);
 }
+{ // The wand picks fighters without hurting them; any other weapon still does.
+    const sim=arena(dir,{seed:1}); let item="infected:duel_wand";
+    const player={id:"p",typeId:"minecraft:player",families:["player"],tags:new Set(),props:{},location:{x:0,y:0,z:3},dimension:sim.dim,isValid:()=>true,sendMessage(){},getComponent:n=>n==="minecraft:equippable"?{getEquipment:()=>({typeId:item})}:undefined};
+    for (const e of [sim.spawn("minecraft:zombie",{x:0,y:0,z:0},{hp:20,still:true}),sim.spawn("other:colossus",{x:4,y:0,z:0},{hp:300,still:true}),sim.boss("iron_golem",{x:12,y:0,z:0})]) {
+        const hp=e.health.currentValue=e.health.effectiveMax-5, hit=()=>{ e.applyDamage(1.5,{damagingEntity:player,cause:"entityAttack"}); sim.steps(1); };
+        item="infected:duel_wand"; hit(); assert.equal(e.health.currentValue,hp,e.typeId); sim.steps(12);
+        item="minecraft:iron_sword"; hit(); assert(e.health.currentValue<hp);
+    }
+}
 { // Wand brush: choose a side, hit mobs, and players can never be enlisted.
     const sim=arena(dir,{seed:1}), {handleDuelWandHit}=sim.module("battle_tools.js"), combat=sim.module("battle_sense.js").combat, said=[];
     const player={id:"p",typeId:"minecraft:player",isValid:()=>true,sendMessage:m=>said.push(m),getComponent(){}}, a=sim.spawn("minecraft:zombie",{x:0,y:0,z:0},{still:true}), b=sim.spawn("minecraft:husk",{x:3,y:0,z:0},{still:true});

@@ -160,6 +160,7 @@ def validate_packs() -> int:
     validate_golem()
     validate_enderman()
     validate_battles()
+    validate_marrow()
     validate_hitstop()
     return json_count
 
@@ -431,8 +432,11 @@ def validate_skeleton():
                 assert not bones_keyed & {"root", "pelvis"}, (u, bones_keyed & {"root", "pelvis"})
         assert list(states) == list(ticks)
         assert server["description"]["properties"]["infected:pose"]["range"] == [0,len(ticks)-1]
-        for clip, duration in {"deadeye_aim":40,"deadeye_fire":13,"deadeye_escape":22,"deadeye_point":18}.items():
+        for clip, duration in {"deadeye_aim":40,"deadeye_fire":13,"deadeye_escape":22,"deadeye_point":18,"marrow_snap":19,
+                               "scatter_burst":12,"scatter_form":14}.items():
             assert ticks[clip] == duration, clip
+        effects = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
+        assert "infected:marrow_burst" in effects
         assert server["description"]["properties"]["infected:pose"]["default"] == list(ticks).index("spawn")
         assert server["events"]["infected:start_dying"]["set_property"]["infected:pose"] == list(ticks).index("death")
         for action, state in states.items():
@@ -497,6 +501,23 @@ def validate_battles():
     particles = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
     infect = (BP_DIR / "scripts/infection.js").read_text(encoding="utf-8")
     assert set(re.findall(r'spawnParticle\("(infected:\w+)"', rage + grip + feign + infect)) <= particles
+
+
+def validate_marrow():
+    """Bolts stuck in our bosses and shards around everybody else match the models, and the script agrees with the art."""
+    import marrow_bolts as M
+    assert not M.differences(), "run marrow_bolts.py"
+    script = (BP_DIR / "scripts/archer.js").read_text(encoding="utf-8")
+    assert re.search(r"MARROW = \{ stacks:(\d+)", script)[1] == str(M.COUNT)
+    for name in M.AIM:
+        client = read_json(RP_DIR / f"entity/{name}.entity.json")["minecraft:client_entity"]["description"]
+        art = read_json(RP_DIR / f"models/entity/{name}_marrow.geo.json")["minecraft:geometry"][0]
+        body = read_json(RP_DIR / f"models/entity/{name}.geo.json")["minecraft:geometry"][0]
+        assert client["geometry"]["marrow"] == art["description"]["identifier"]
+        assert [b["name"] for b in art["bones"]] == [b["name"] for b in body["bones"]] + [f"marrow_{i}" for i in range(M.COUNT)]
+        assert not any("cubes" in b for b in art["bones"][:-M.COUNT])
+    ring = read_json(BP_DIR / f"entities/{M.RING}.json")["minecraft:entity"]["description"]["properties"]
+    assert set(re.findall(r'ring\.setProperty\("(infected:\w+)"', script)) == set(ring)
 
 
 def check_js_and_tests(bp_root: pathlib.Path, label: str) -> None:

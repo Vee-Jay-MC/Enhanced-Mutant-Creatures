@@ -1,0 +1,121 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.marrow_ring.circle": {
+      "loop": true,
+      "bones": {
+        "ring": {
+          "rotation": [
+            0,
+            "q.life_time * 130",
+            0
+          ]
+        },
+        "shard_0": {
+          "position": [
+            0,
+            "q.property('infected:height') * 16 + math.sin(q.life_time * 160 + 0) * 5 * (1 - v.pull)",
+            "-16 * q.property('infected:radius') * (1 - 0.95 * v.pull)"
+          ],
+          "rotation": [
+            0,
+            0,
+            "q.life_time * 220 + 0"
+          ],
+          "scale": "math.clamp(q.property('infected:radius') * 0.42, 0.85, 2.2)"
+        },
+        "shard_1": {
+          "position": [
+            0,
+            "q.property('infected:height') * 16 + math.sin(q.life_time * 160 + 77) * 5 * (1 - v.pull)",
+            "-16 * q.property('infected:radius') * (1 - 0.95 * v.pull)"
+          ],
+          "rotation": [
+            0,
+            0,
+            "q.life_time * 220 + 50"
+          ],
+          "scale": "math.clamp(q.property('infected:radius') * 0.42, 0.85, 2.2)"
+        },
+        "shard_2": {
+          "position": [
+            0,
+            "q.property('infected:height') * 16 + math.sin(q.life_time * 160 + 154) * 5 * (1 - v.pull)",
+            "-16 * q.property('infected:radius') * (1 - 0.95 * v.pull)"
+          ],
+          "rotation": [
+            0,
+            0,
+            "q.life_time * 220 + 100"
+          ],
+          "scale": "math.clamp(q.property('infected:radius') * 0.42, 0.85, 2.2)"
+        },
+        "shard_3": {
+          "position": [
+            0,
+            "q.property('infected:height') * 16 + math.sin(q.life_time * 160 + 231) * 5 * (1 - v.pull)",
+            "-16 * q.property('infected:radius') * (1 - 0.95 * v.pull)"
+          ],
+          "rotation": [
+            0,
+            0,
+            "q.life_time * 220 + 150"
+          ],
+          "scale": "math.clamp(q.property('infected:radius') * 0.42, 0.85, 2.2)"
+        },
+        "shard_4": {
+          "position": [
+            0,
+            "q.property('infected:height') * 16 + math.sin(q.life_time * 160 + 308) * 5 * (1 - v.pull)",
+            "-16 * q.property('infected:radius') * (1 - 0.95 * v.pull)"
+          ],
+          "rotation": [
+            0,
+            0,
+            "q.life_time * 220 + 200"
+          ],
+          "scale": "math.clamp(q.property('infected:radius') * 0.42, 0.85, 2.2)"
+        },
+        "shard_5": {
+          "position": [
+            0,
+            "q.property('infected:height') * 16 + math.sin(q.life_time * 160 + 385) * 5 * (1 - v.pull)",
+            "-16 * q.property('infected:radius') * (1 - 0.95 * v.pull)"
+          ],
+          "rotation": [
+            0,
+            0,
+            "q.life_time * 220 + 250"
+          ],
+          "scale": "math.clamp(q.property('infected:radius') * 0.42, 0.85, 2.2)"
+        },
+        "shard_6": {
+          "position": [
+            0,
+            "q.property('infected:height') * 16 + math.sin(q.life_time * 160 + 462) * 5 * (1 - v.pull)",
+            "-16 * q.property('infected:radius') * (1 - 0.95 * v.pull)"
+          ],
+          "rotation": [
+            0,
+            0,
+            "q.life_time * 220 + 300"
+          ],
+          "scale": "math.clamp(q.property('infected:radius') * 0.42, 0.85, 2.2)"
+        },
+        "shard_7": {
+          "position": [
+            0,
+            "q.property('infected:height') * 16 + math.sin(q.life_time * 160 + 539) * 5 * (1 - v.pull)",
+            "-16 * q.property('infected:radius') * (1 - 0.95 * v.pull)"
+          ],
+          "rotation": [
+            0,
+            0,
+            "q.life_time * 220 + 350"
+          ],
+          "scale": "math.clamp(q.property('infected:radius') * 0.42, 0.85, 2.2)"
+        }
+      }
+    }
+  }
+}

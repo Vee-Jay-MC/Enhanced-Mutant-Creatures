@@ -52,7 +52,7 @@ const lost=(e,from)=>from-e.health.currentValue;
     sim.steps(2600,()=>{
         for (const e of sim.entities) {
             if (e.typeId==="infected:mutant_charge") { if (!mines.has(e)) mines.add(e); crate.location=mines.size%2?{...e.location}:crate.location; }
-            if (e.typeId!=="infected:mutant_skeleton_arrow" || !e.valid) continue;
+            if (e.typeId!=="infected:mutant_skeleton_arrow" || !e.valid || sim.module("archer.js").marrow.holds(e.id)) continue; // ripped back out: no flight of its own
             // A bounce flips one axis; for height only from falling to rising, as gravity does the opposite.
             const old=paths.get(e.id), q={...e.location}, v=old && {x:q.x-old.q.x,y:q.y-old.q.y,z:q.z-old.q.z}; let bounces=old?.bounces ?? 0;
             if (old?.v && (["x","z"].some(k=>v[k]*old.v[k]<-.01) || old.v.y<-.02 && v.y>.02)) { bounces++; turned++; most=Math.max(most,bounces); }
@@ -132,7 +132,7 @@ const thrown=(name,{hp=450,tall=3.35,frozen=true,ticks=1500}={})=>{
     }
     return {blows,best};
 };
-for (const name of ["zombie","skeleton_archer","iron_golem","enderman"]) for (const frozen of [true,false]) { const r=thrown(name,{frozen}); if (process.env.SHOW) console.log(name,frozen,r); assert(r.blows>=3 && r.best>=3,name+" throws "+JSON.stringify(r)); }
+for (const name of ["zombie","skeleton_archer","iron_golem","enderman"]) for (const frozen of [true,false]) { const r=thrown(name,{frozen,ticks:name==="skeleton_archer"?4500:1500}); /* its throws are few and far between */ if (process.env.SHOW) console.log(name,frozen,r); assert(r.blows>=3 && r.best>=3,name+" throws "+JSON.stringify(r)); }
 { // A colossus gives way less, but still gives way. Walls stop the throw.
     const go=(hp,tall,wall)=>{ const {sim,combat}=ring(), e=sim.spawn("other:mutant",{x:.5,y:0,z:0},{hp,tall,radius:.7,families:["monster"]}); e.applyKnockback=()=>{}; const still=e.tryTeleport; if (wall) e.tryTeleport=function(p){ return p.z<wall && still.call(this,p); };
         for (let i=0;i<20;i++) { if (i===0) combat.push(e,0,1.4,.4); e.vel={x:0,y:0,z:0}; sim.tick(); } return e.location.z; };

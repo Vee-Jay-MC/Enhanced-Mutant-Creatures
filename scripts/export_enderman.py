@@ -13,6 +13,7 @@ from PIL import Image
 from export_addon import ADDON_DIR, BP_NAME, RP_NAME, WORKSPACE, convert_channel_vec, export_geometry, num, write_file
 from export_golem import Rig as GolemRig, dump, game
 import hitstop
+import marrow_bolts
 
 NAME = "mutant_enderman"
 SOURCE = WORKSPACE / "models/Mutant Enderman Four Arms"
@@ -364,13 +365,13 @@ def block_client():
 def client(poses):
     render = "controller.render." + ART
     textures, geometry, renders = block_looks("held")
-    entity = {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+    entity = {"format_version": "1.10.0", "minecraft:client_entity": {"description": marrow_bolts.dress(NAME, {
         "identifier": "infected:" + NAME, "materials": {"default": "entity_emissive_alpha", "block": "entity"},
         "textures": {"default": "textures/entity/" + NAME, "enraged": f"textures/entity/{NAME}_enraged", "void": f"textures/entity/{NAME}_void", **textures}, "geometry": {"default": "geometry." + ART, **geometry},
         "render_controllers": [render, *renders],
         "animations": {**{p: PREFIX + p for p in poses}, "actions": "controller.animation." + ART},
         "scripts": hitstop.scripts({"animate": ["actions"]}),
-        "spawn_egg": {"base_color": "#17131C", "overlay_color": "#D65CFF"}}}}
+        "spawn_egg": {"base_color": "#17131C", "overlay_color": "#D65CFF"}})}}
     body = {"format_version": "1.8.0", "render_controllers": {render: {
         "arrays": {"textures": {"Array.skin": ["Texture.default", "Texture.enraged", "Texture.void"]}},
         "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],

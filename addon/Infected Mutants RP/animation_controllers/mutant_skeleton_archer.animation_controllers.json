@@ -155,6 +155,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -309,6 +318,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -463,6 +481,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -617,6 +644,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -771,6 +807,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -925,6 +970,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -1079,6 +1133,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -1233,6 +1296,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -1390,6 +1462,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ],
           "blend_transition": 0.1
@@ -1545,6 +1626,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -1699,6 +1789,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -1853,6 +1952,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -2007,6 +2115,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -2161,6 +2278,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -2315,6 +2441,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -2469,6 +2604,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -2623,6 +2767,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -2777,6 +2930,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -2931,6 +3093,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ],
           "blend_transition": 0.1
@@ -3086,6 +3257,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -3240,6 +3420,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -3394,6 +3583,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -3548,6 +3746,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -3702,6 +3909,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -3856,6 +4072,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -4010,6 +4235,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -4164,6 +4398,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -4318,6 +4561,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -4472,6 +4724,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -4626,6 +4887,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -4780,6 +5050,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -4934,6 +5213,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -5088,6 +5376,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -5247,6 +5544,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ],
           "blend_transition": 0.1
@@ -5402,6 +5708,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -5556,6 +5871,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -5710,6 +6034,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -5864,6 +6197,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -6026,6 +6368,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ],
           "blend_transition": 0.1
@@ -6189,6 +6540,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ],
           "blend_transition": 0.1
@@ -6344,6 +6704,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -6498,6 +6867,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -6652,6 +7030,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -6806,6 +7193,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -6965,6 +7361,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ],
           "blend_transition": 0.1
@@ -7128,6 +7533,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ],
           "blend_transition": 0.1
@@ -7283,6 +7697,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ],
           "blend_transition": 0.1
@@ -7438,6 +7861,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -7592,6 +8024,15 @@
             },
             {
               "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
             }
           ]
         },
@@ -7746,6 +8187,504 @@
             },
             {
               "deadeye_fire": "q.property('infected:pose') == 48"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
+            }
+          ]
+        },
+        "marrow_snap": {
+          "animations": [
+            "marrow_snap"
+          ],
+          "transitions": [
+            {
+              "aggro": "q.property('infected:pose') == 0"
+            },
+            {
+              "aim": "q.property('infected:pose') == 1"
+            },
+            {
+              "aim_hold": "q.property('infected:pose') == 2"
+            },
+            {
+              "arrow_rain": "q.property('infected:pose') == 3"
+            },
+            {
+              "bolt_storm_end": "q.property('infected:pose') == 4"
+            },
+            {
+              "bolt_storm_loop": "q.property('infected:pose') == 5"
+            },
+            {
+              "bolt_storm_start": "q.property('infected:pose') == 6"
+            },
+            {
+              "charged_shot": "q.property('infected:pose') == 7"
+            },
+            {
+              "combat_idle": "q.property('infected:pose') == 8"
+            },
+            {
+              "crossbow_bash": "q.property('infected:pose') == 9"
+            },
+            {
+              "death": "q.property('infected:pose') == 10"
+            },
+            {
+              "enrage": "q.property('infected:pose') == 11"
+            },
+            {
+              "fall": "q.property('infected:pose') == 12"
+            },
+            {
+              "harpoon_reel": "q.property('infected:pose') == 13"
+            },
+            {
+              "harpoon_shot": "q.property('infected:pose') == 14"
+            },
+            {
+              "harpoon_yank": "q.property('infected:pose') == 15"
+            },
+            {
+              "harpoon_zip": "q.property('infected:pose') == 16"
+            },
+            {
+              "hurt": "q.property('infected:pose') == 17"
+            },
+            {
+              "idle": "q.property('infected:pose') == 18"
+            },
+            {
+              "idle_adjust_crossbow": "q.property('infected:pose') == 19"
+            },
+            {
+              "idle_bone_crack": "q.property('infected:pose') == 20"
+            },
+            {
+              "idle_look_around": "q.property('infected:pose') == 21"
+            },
+            {
+              "jump": "q.property('infected:pose') == 22"
+            },
+            {
+              "kick": "q.property('infected:pose') == 23"
+            },
+            {
+              "knockback": "q.property('infected:pose') == 24"
+            },
+            {
+              "land": "q.property('infected:pose') == 25"
+            },
+            {
+              "leap_backward": "q.property('infected:pose') == 26"
+            },
+            {
+              "melee_punch": "q.property('infected:pose') == 27"
+            },
+            {
+              "multi_shot": "q.property('infected:pose') == 28"
+            },
+            {
+              "recover": "q.property('infected:pose') == 29"
+            },
+            {
+              "reload": "q.property('infected:pose') == 30"
+            },
+            {
+              "reload_fast": "q.property('infected:pose') == 31"
+            },
+            {
+              "roar": "q.property('infected:pose') == 32"
+            },
+            {
+              "run": "q.property('infected:pose') == 33"
+            },
+            {
+              "shoot": "q.property('infected:pose') == 34"
+            },
+            {
+              "shoot_quick": "q.property('infected:pose') == 35"
+            },
+            {
+              "spawn": "q.property('infected:pose') == 36"
+            },
+            {
+              "stagger": "q.property('infected:pose') == 37"
+            },
+            {
+              "strafe_left": "q.property('infected:pose') == 38"
+            },
+            {
+              "strafe_right": "q.property('infected:pose') == 39"
+            },
+            {
+              "swim": "q.property('infected:pose') == 40"
+            },
+            {
+              "turn_left": "q.property('infected:pose') == 41"
+            },
+            {
+              "turn_right": "q.property('infected:pose') == 42"
+            },
+            {
+              "victory": "q.property('infected:pose') == 43"
+            },
+            {
+              "walk": "q.property('infected:pose') == 44"
+            },
+            {
+              "walk_backward": "q.property('infected:pose') == 45"
+            },
+            {
+              "deadeye_aim": "q.property('infected:pose') == 46"
+            },
+            {
+              "deadeye_escape": "q.property('infected:pose') == 47"
+            },
+            {
+              "deadeye_fire": "q.property('infected:pose') == 48"
+            },
+            {
+              "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
+            }
+          ]
+        },
+        "scatter_burst": {
+          "animations": [
+            "scatter_burst"
+          ],
+          "transitions": [
+            {
+              "aggro": "q.property('infected:pose') == 0"
+            },
+            {
+              "aim": "q.property('infected:pose') == 1"
+            },
+            {
+              "aim_hold": "q.property('infected:pose') == 2"
+            },
+            {
+              "arrow_rain": "q.property('infected:pose') == 3"
+            },
+            {
+              "bolt_storm_end": "q.property('infected:pose') == 4"
+            },
+            {
+              "bolt_storm_loop": "q.property('infected:pose') == 5"
+            },
+            {
+              "bolt_storm_start": "q.property('infected:pose') == 6"
+            },
+            {
+              "charged_shot": "q.property('infected:pose') == 7"
+            },
+            {
+              "combat_idle": "q.property('infected:pose') == 8"
+            },
+            {
+              "crossbow_bash": "q.property('infected:pose') == 9"
+            },
+            {
+              "death": "q.property('infected:pose') == 10"
+            },
+            {
+              "enrage": "q.property('infected:pose') == 11"
+            },
+            {
+              "fall": "q.property('infected:pose') == 12"
+            },
+            {
+              "harpoon_reel": "q.property('infected:pose') == 13"
+            },
+            {
+              "harpoon_shot": "q.property('infected:pose') == 14"
+            },
+            {
+              "harpoon_yank": "q.property('infected:pose') == 15"
+            },
+            {
+              "harpoon_zip": "q.property('infected:pose') == 16"
+            },
+            {
+              "hurt": "q.property('infected:pose') == 17"
+            },
+            {
+              "idle": "q.property('infected:pose') == 18"
+            },
+            {
+              "idle_adjust_crossbow": "q.property('infected:pose') == 19"
+            },
+            {
+              "idle_bone_crack": "q.property('infected:pose') == 20"
+            },
+            {
+              "idle_look_around": "q.property('infected:pose') == 21"
+            },
+            {
+              "jump": "q.property('infected:pose') == 22"
+            },
+            {
+              "kick": "q.property('infected:pose') == 23"
+            },
+            {
+              "knockback": "q.property('infected:pose') == 24"
+            },
+            {
+              "land": "q.property('infected:pose') == 25"
+            },
+            {
+              "leap_backward": "q.property('infected:pose') == 26"
+            },
+            {
+              "melee_punch": "q.property('infected:pose') == 27"
+            },
+            {
+              "multi_shot": "q.property('infected:pose') == 28"
+            },
+            {
+              "recover": "q.property('infected:pose') == 29"
+            },
+            {
+              "reload": "q.property('infected:pose') == 30"
+            },
+            {
+              "reload_fast": "q.property('infected:pose') == 31"
+            },
+            {
+              "roar": "q.property('infected:pose') == 32"
+            },
+            {
+              "run": "q.property('infected:pose') == 33"
+            },
+            {
+              "shoot": "q.property('infected:pose') == 34"
+            },
+            {
+              "shoot_quick": "q.property('infected:pose') == 35"
+            },
+            {
+              "spawn": "q.property('infected:pose') == 36"
+            },
+            {
+              "stagger": "q.property('infected:pose') == 37"
+            },
+            {
+              "strafe_left": "q.property('infected:pose') == 38"
+            },
+            {
+              "strafe_right": "q.property('infected:pose') == 39"
+            },
+            {
+              "swim": "q.property('infected:pose') == 40"
+            },
+            {
+              "turn_left": "q.property('infected:pose') == 41"
+            },
+            {
+              "turn_right": "q.property('infected:pose') == 42"
+            },
+            {
+              "victory": "q.property('infected:pose') == 43"
+            },
+            {
+              "walk": "q.property('infected:pose') == 44"
+            },
+            {
+              "walk_backward": "q.property('infected:pose') == 45"
+            },
+            {
+              "deadeye_aim": "q.property('infected:pose') == 46"
+            },
+            {
+              "deadeye_escape": "q.property('infected:pose') == 47"
+            },
+            {
+              "deadeye_fire": "q.property('infected:pose') == 48"
+            },
+            {
+              "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_form": "q.property('infected:pose') == 52"
+            }
+          ]
+        },
+        "scatter_form": {
+          "animations": [
+            "scatter_form"
+          ],
+          "transitions": [
+            {
+              "aggro": "q.property('infected:pose') == 0"
+            },
+            {
+              "aim": "q.property('infected:pose') == 1"
+            },
+            {
+              "aim_hold": "q.property('infected:pose') == 2"
+            },
+            {
+              "arrow_rain": "q.property('infected:pose') == 3"
+            },
+            {
+              "bolt_storm_end": "q.property('infected:pose') == 4"
+            },
+            {
+              "bolt_storm_loop": "q.property('infected:pose') == 5"
+            },
+            {
+              "bolt_storm_start": "q.property('infected:pose') == 6"
+            },
+            {
+              "charged_shot": "q.property('infected:pose') == 7"
+            },
+            {
+              "combat_idle": "q.property('infected:pose') == 8"
+            },
+            {
+              "crossbow_bash": "q.property('infected:pose') == 9"
+            },
+            {
+              "death": "q.property('infected:pose') == 10"
+            },
+            {
+              "enrage": "q.property('infected:pose') == 11"
+            },
+            {
+              "fall": "q.property('infected:pose') == 12"
+            },
+            {
+              "harpoon_reel": "q.property('infected:pose') == 13"
+            },
+            {
+              "harpoon_shot": "q.property('infected:pose') == 14"
+            },
+            {
+              "harpoon_yank": "q.property('infected:pose') == 15"
+            },
+            {
+              "harpoon_zip": "q.property('infected:pose') == 16"
+            },
+            {
+              "hurt": "q.property('infected:pose') == 17"
+            },
+            {
+              "idle": "q.property('infected:pose') == 18"
+            },
+            {
+              "idle_adjust_crossbow": "q.property('infected:pose') == 19"
+            },
+            {
+              "idle_bone_crack": "q.property('infected:pose') == 20"
+            },
+            {
+              "idle_look_around": "q.property('infected:pose') == 21"
+            },
+            {
+              "jump": "q.property('infected:pose') == 22"
+            },
+            {
+              "kick": "q.property('infected:pose') == 23"
+            },
+            {
+              "knockback": "q.property('infected:pose') == 24"
+            },
+            {
+              "land": "q.property('infected:pose') == 25"
+            },
+            {
+              "leap_backward": "q.property('infected:pose') == 26"
+            },
+            {
+              "melee_punch": "q.property('infected:pose') == 27"
+            },
+            {
+              "multi_shot": "q.property('infected:pose') == 28"
+            },
+            {
+              "recover": "q.property('infected:pose') == 29"
+            },
+            {
+              "reload": "q.property('infected:pose') == 30"
+            },
+            {
+              "reload_fast": "q.property('infected:pose') == 31"
+            },
+            {
+              "roar": "q.property('infected:pose') == 32"
+            },
+            {
+              "run": "q.property('infected:pose') == 33"
+            },
+            {
+              "shoot": "q.property('infected:pose') == 34"
+            },
+            {
+              "shoot_quick": "q.property('infected:pose') == 35"
+            },
+            {
+              "spawn": "q.property('infected:pose') == 36"
+            },
+            {
+              "stagger": "q.property('infected:pose') == 37"
+            },
+            {
+              "strafe_left": "q.property('infected:pose') == 38"
+            },
+            {
+              "strafe_right": "q.property('infected:pose') == 39"
+            },
+            {
+              "swim": "q.property('infected:pose') == 40"
+            },
+            {
+              "turn_left": "q.property('infected:pose') == 41"
+            },
+            {
+              "turn_right": "q.property('infected:pose') == 42"
+            },
+            {
+              "victory": "q.property('infected:pose') == 43"
+            },
+            {
+              "walk": "q.property('infected:pose') == 44"
+            },
+            {
+              "walk_backward": "q.property('infected:pose') == 45"
+            },
+            {
+              "deadeye_aim": "q.property('infected:pose') == 46"
+            },
+            {
+              "deadeye_escape": "q.property('infected:pose') == 47"
+            },
+            {
+              "deadeye_fire": "q.property('infected:pose') == 48"
+            },
+            {
+              "deadeye_point": "q.property('infected:pose') == 49"
+            },
+            {
+              "marrow_snap": "q.property('infected:pose') == 50"
+            },
+            {
+              "scatter_burst": "q.property('infected:pose') == 51"
             }
           ]
         }
