@@ -1,3 +1,4 @@
+import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath, held } from "./battle_tools.js";
 import { ticks, RATES, POSES, LOOPS, LAYERS, CUES, CONFLICTS, POINTS } from "./golem_clips.js";
@@ -81,17 +82,17 @@ function sound(dim,name,at,pitch=1,volume=1) {
 }
 const cry=(s,name,pitch=1,volume=1)=>sound(s.boss.dimension,"infected.mutant."+name,s.boss.location,pitch,volume);
 function fx(dim,name,at) {
-    try { dim.spawnParticle(name.includes(":")?name:"infected:"+name,at); } catch {}
+    try { if (decorativeFx(arenaState.effects,dim,name,at)) dim.spawnParticle(name.includes(":")?name:"infected:"+name,at); } catch {}
 }
 function chunkUnavailable(error) {
     return error?.name==="LocationInUnloadedChunkError" || String(error).startsWith("LocationInUnloadedChunkError:");
 }
 function accessible(dim,p) {
-    try { return dim.getBlock(p)!==undefined; }
+    try { return blockAt(dim,p)!==undefined; }
     catch (error) { if (chunkUnavailable(error)) return false; throw error; }
 }
 function wall(dim,from,dir,reach) {
-    const hit=dim.getBlockFromRay(from,dir,{maxDistance:reach,includePassableBlocks:false});
+    const hit=terrainRay(dim,from,dir,{maxDistance:reach,includePassableBlocks:false});
     return hit ? length(diff(add(hit.block.location,hit.faceLocation),from)) : reach;
 }
 // Probed above a one-block step, which the golem walks straight over.
@@ -104,7 +105,7 @@ function sees(b,e) {
 function groundAt(dim,p) {
     const x=Math.floor(p.x), y=Math.floor(p.y), z=Math.floor(p.z);
     for (let dy=1;dy>=-4;dy--) {
-        const below=dim.getBlock({x,y:y+dy-1,z}), at=dim.getBlock({x,y:y+dy,z});
+        const below=blockAt(dim,{x,y:y+dy-1,z}), at=blockAt(dim,{x,y:y+dy,z});
         if (!below || !at || below.typeId?.includes("lava") || at.typeId?.includes("lava")) return null;
         if (below.isAir===false && below.isLiquid!==true && at.isAir!==false) return dy;
     }
@@ -475,8 +476,9 @@ function settleShell(shot) {
     return true;
 }
 function advance(shot) {
-    const {body,owner,p,v}=shot, dim=body.dimension, step=length(v), dir=scale(v,1/(step||1));
+    const {body,owner,p,v}=shot;
     if (!body.isValid()) return false;
+    const dim=body.dimension, step=length(v), dir=scale(v,1/(step||1));
     if (shot.falling!=null) return settleShell(shot);
     if (++shot.age>shot.life) return false;
     let free=wall(dim,p,dir,step), victim;
@@ -511,7 +513,7 @@ function advance(shot) {
 function updateShots() {
     for (const [id,shot] of shots) {
         try { if (advance(shot)) continue; }
-        catch (error) { if (!chunkUnavailable(error)) console.warn("Golem round: "+error); }
+        catch (error) { if (!chunkUnavailable(error)) warnOnce("Golem round",error); }
         shots.delete(id);
         try { shot.body.remove(); } catch {}
     }
@@ -572,7 +574,7 @@ function grabbable(e) {
     try { if (e.getComponent("minecraft:riding")) return false; } catch {}
     return e.typeId==="minecraft:player" || e.getComponent("minecraft:health").effectiveMax<=GRAB.maxHp;
 }
-const open=(dim,p)=>[0,1].every(dy=>{ const c=dim.getBlock({x:Math.floor(p.x),y:Math.floor(p.y)+dy,z:Math.floor(p.z)}); return !!c && c.isAir!==false; });
+const open=(dim,p)=>[0,1].every(dy=>{ const c=blockAt(dim,{x:Math.floor(p.x),y:Math.floor(p.y)+dy,z:Math.floor(p.z)}); return !!c && c.isAir!==false; });
 // The only way a victim leaves the hand. Always puts them somewhere they can stand.
 function release(s) {
     const g=s.grab;
@@ -580,8 +582,9 @@ function release(s) {
     s.grab=null;
     held.delete(g.victim.id);
     try {
-        const e=g.victim, dim=e.dimension;
+        const e=g.victim;
         if (!e.isValid() || !g.attached) return e;
+        const dim=e.dimension;
         const b=s.boss.isValid() && s.boss.dimension.id===dim.id ? s.boss : null, f=b && heading(b);
         const spots=[e.location,...(b?[3,2,-2].map(k=>add(b.location,scale(f,k))):[]),g.from];
         const spot=spots.find(p=>{ try { return open(dim,p); } catch { return false; } });
@@ -1388,6 +1391,11 @@ function moveBody(s,d) {
     }
 }
 function tickBoss(s) {
+    if (s.grab && (!s.grab.victim.isValid() || s.grab.victim.dimension.id!==s.boss.dimension.id)) {
+        release(s);
+        s.queue=[];
+        return start(s,"attack_interrupt");
+    }
     const b=s.boss, now=system.currentTick;
     if (b.getProperty("infected:dying")) return tickDeath(s);
     if (b.getProperty("infected:reset")) {
@@ -1461,7 +1469,7 @@ function tickBoss(s) {
 
 // --- taking damage -------------------------------------------------------------------------
 function flinch(s,amount,source) {
-    const b=s.boss, from=source?.damagingEntity?.location;
+    const b=s.boss, from=source?.damagingEntity?.isValid() ? source.damagingEntity.location : null;
     if (s.layers.hurt.clip!=="none") return;
     let clip="hurt_light";
     if (amount>=5 && from) {
@@ -1543,25 +1551,23 @@ function adopt(b) {
 }
 system.runInterval(()=>{
     const seen=new Set();
-    for (const id of ["overworld","nether","the_end"]) {
-        const dim=world.getDimension(id);
-        for (const b of dim.getEntities({type:GOLEM})) {
-            seen.add(b.id);
-            try {
-                if (system.currentTick<retryAt.get(b.id)) continue;
-                if (!accessible(dim,b.location)) { pause(b.id); continue; }
-                retryAt.delete(b.id);
-                const s=states.get(b.id) ?? adopt(b);
-                s.boss=b;
-                if (s.paused) {
-                    s.paused=false;
-                    if (!s.dead && s.action!=="spawn") { s.engaged=false; restLayers(s); gunMode(s,"none"); start(s,"idle"); }
-                }
-                tickBoss(s);
-            } catch (error) {
-                if (chunkUnavailable(error)) pause(b.id);
-                else console.warn("Mutant Iron Golem: "+error+"\n"+(error?.stack ?? ""));
+    for (const b of loadedBosses(GOLEM)) {
+        seen.add(b.id);
+        try {
+            const dim=b.dimension;
+            if (system.currentTick<retryAt.get(b.id)) continue;
+            if (!accessible(dim,b.location)) { pause(b.id); continue; }
+            retryAt.delete(b.id);
+            const s=states.get(b.id) ?? adopt(b);
+            s.boss=b;
+            if (s.paused) {
+                s.paused=false;
+                if (!s.dead && s.action!=="spawn") { s.engaged=false; restLayers(s); gunMode(s,"none"); start(s,"idle"); }
             }
+            tickBoss(s);
+        } catch (error) {
+            if (chunkUnavailable(error)) pause(b.id);
+            else warnOnce("Mutant Iron Golem",error);
         }
     }
     for (const id of retryAt.keys()) if (!seen.has(id)) retryAt.delete(id);
@@ -1572,3 +1578,5 @@ system.runInterval(()=>{
     updateShots();
     flushPools();
 },1);
+
+export function golemStats() { return `rounds ${shots.size}, waves ${waves.size}`; }

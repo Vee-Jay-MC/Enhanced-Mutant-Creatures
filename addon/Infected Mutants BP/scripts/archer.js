@@ -1,3 +1,4 @@
+import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath } from "./battle_tools.js";
 import { scoreTarget } from "./boss_brain.js";
@@ -7,10 +8,10 @@ const ARCHER = "infected:mutant_skeleton_archer";
 const ARROW = "infected:mutant_skeleton_arrow";
 const HARPOON = "infected:mutant_skeleton_harpoon";
 const CHAIN = "infected:mutant_skeleton_chain";
-const TNT = "minecraft:tnt";
-// Harpoon Bomb: after the slam, real primed TNT pops out around the pinned rival and
+const TNT = "infected:mutant_charge";
+// Harpoon Bomb: after the slam, inert charges pop out around the pinned rival and
 // the Skeleton leaps clear. Each charge is detonated as a true TNT explosion (power 4)
-// before vanilla's own 4 s fuse; blocks break only while arena griefing is on.
+// using an inert, self-expiring charge.
 // Charges keep burning if the Skeleton dies.
 export const BOMB = { charges:2, ragedCharges:3, spread:1.3, hop:8, fuse:50, gap:3, hold:50, power:4 };
 // Real explosion; the Skeleton's damage_sensor ignores blasts it sourced itself.
@@ -119,10 +120,10 @@ function laugh(s,kind="chuckle",chance=1,force=false) {
 }
 const gloat = (owner,kind,chance) => laugh(states.get(owner?.id),kind,chance);
 function fx(e,name) {
-    try { e.dimension.spawnParticle(name.includes(":")?name:"infected:"+name,e.location); } catch {}
+    try { if (decorativeFx(arenaState.effects,e.dimension,name,e.location)) e.dimension.spawnParticle(name.includes(":")?name:"infected:"+name,e.location); } catch {}
 }
-function fxAt(dim,name,p) {
-    try { dim.spawnParticle(name,p); } catch {}
+function fxAt(dim,name,p,warning=false) {
+    try { if (warning || decorativeFx(arenaState.effects,dim,name,p)) dim.spawnParticle(name,p); } catch {}
 }
 function soundAt(dim,name,p,pitch=1,volume=1) {
     try { dim.playSound(name,p,{pitch:pitch*(.96+Math.random()*.08),volume}); } catch {}
@@ -135,7 +136,7 @@ function chunkUnavailable(error) {
 }
 function accessible(dim,p) {
     try {
-        return dim.getBlock(p) !== undefined;
+        return blockAt(dim,p) !== undefined;
     } catch (error) {
         if (chunkUnavailable(error)) return false;
         throw error;
@@ -164,7 +165,7 @@ function clearance(b,dir,reach) {
     let free=reach;
     for (const h of [1.2,2.6]) { // 1-block steps stay open: it can leap onto them
         const from=add(b.location,{x:0,y:h,z:0});
-        const hit=b.dimension.getBlockFromRay(from,dir,{maxDistance:reach,includePassableBlocks:false});
+        const hit=terrainRay(b.dimension,from,dir,{maxDistance:reach,includePassableBlocks:false});
         if (hit) free=Math.min(free,length(diff(add(hit.block.location,hit.faceLocation),from)));
     }
     return free;
@@ -173,7 +174,7 @@ function clearance(b,dir,reach) {
 function groundAt(dim,p) {
     const x=Math.floor(p.x), z=Math.floor(p.z), y=Math.floor(p.y);
     for (let dy=2; dy>=-4; dy--) {
-        const below=dim.getBlock({x,y:y+dy-1,z}), at=dim.getBlock({x,y:y+dy,z});
+        const below=blockAt(dim,{x,y:y+dy-1,z}), at=blockAt(dim,{x,y:y+dy,z});
         if (!below || !at) return null;
         if (below.typeId?.includes("lava") || at.typeId?.includes("lava")) return null;
         if (below.isAir===false && below.isLiquid!==true && at.isAir!==false) return dy;
@@ -334,7 +335,7 @@ function updateRings() {
             const age=now-ring.formedAt, armed=age>=RING.armDelay-RING.fuseWarn;
             // Cage walls: caged mobs that reach the edge are shoved back and briefly rooted.
             for (const e of ring.caged) {
-                if (!e.isValid()) continue;
+                if (!e.isValid() || e.dimension.id!==dim.id) continue;
                 const r=hdist(e.location,ring.center);
                 if (r<RING.radius-1) continue;
                 const k=RING.shove/(r||1);
@@ -343,7 +344,7 @@ function updateRings() {
                 if (age%4===0) fxAt(dim,"minecraft:critical_hit_emitter",e.location);
             }
             if (age%4===0) for (const x of ring.order) {
-                if (!x.detonated) fxAt(dim,armed?"minecraft:basic_flame_particle":"minecraft:basic_crit_particle",x.bolt.location);
+                if (!x.detonated && x.bolt.isValid()) fxAt(dim,armed?"minecraft:basic_flame_particle":"infected:bolt_impact",x.bolt.location,true);
             }
             if (age===RING.armDelay-RING.fuseWarn) {
                 soundAt(dim,"random.fuse",ring.center,.8,2.5);
@@ -362,7 +363,7 @@ function updateRings() {
                 endRing(ring);
             }
         } catch (error) {
-            if (!chunkUnavailable(error)) console.warn("Death Ring: "+error);
+            if (!chunkUnavailable(error)) warnOnce("Death Ring",error);
             endRing(ring);
         }
     }
@@ -438,7 +439,7 @@ function clearMuzzle(b,anchor) {
     const chest={x:b.location.x,y:anchor.y,z:b.location.z};
     const reach=diff(anchor,chest), span=length(reach);
     if (span<.001) return anchor;
-    const wall=b.dimension.getBlockFromRay(chest,scale(reach,1/span),{maxDistance:span,includePassableBlocks:false});
+    const wall=terrainRay(b.dimension,chest,scale(reach,1/span),{maxDistance:span,includePassableBlocks:false});
     if (!wall) return anchor;
     const hit=length(diff(add(wall.block.location,wall.faceLocation),chest));
     return add(chest,scale(reach,Math.max(0,Math.min(span,hit-.3))/span));
@@ -563,9 +564,9 @@ function coverStop(shot,dir,limit) {
         next[k]=dir[k] ? (cell[k]+(dir[k]>0?1:0)-p[k])/dir[k] : Infinity;
     }
     for (let t=0;t<limit;) {
-        const block=bolt.dimension.getBlock({...cell});
+        const block=blockAt(bolt.dimension,{...cell});
         if (!block) return t;
-        if (!block.isAir && !block.isLiquid && block.isSolid!==false) {
+        if (!block.isAir && !block.isLiquid) {
             const key=cell.x+","+cell.y+","+cell.z;
             if (!through.has(key)) {
                 if (through.size>=DEADEYE.cover || !/^minecraft:(stone|cobblestone|dirt|coarse_dirt|grass_block|sand|gravel|sandstone|glass|bricks|stone_bricks|deepslate|clay|mud|snow|(?:[a-z_]+_)?(?:planks|log|leaves|wool|terracotta|concrete))$/.test(block.typeId)) return t;
@@ -658,7 +659,7 @@ function advance(shot) {
     const next=add(p,v);
     if (!accessible(dim,p) || !accessible(dim,next)) return false;
     if (shot.deadeye) return advanceDeadeye(shot,dir,distance,next);
-    const block=dim.getBlockFromRay(p,dir,{maxDistance:distance,includePassableBlocks:false});
+    const block=terrainRay(dim,p,dir,{maxDistance:distance,includePassableBlocks:false});
     const contact=block && add(block.block.location,block.faceLocation);
     let nearest=contact?length(diff(contact,p)):distance+.0001, victim;
     const rayHits=dim.getEntitiesFromRay(p,dir,{maxDistance:distance,ignoreBlockCollision:true});
@@ -681,8 +682,8 @@ function advance(shot) {
         }
     }
     orient(bolt,v);
-    if (shot.hitIds?.size || shot.tnt) fxAt(dim,shot.tnt?"minecraft:basic_flame_particle":"minecraft:basic_crit_particle",p);
-    else if (shot.pierce) fxAt(dim,"minecraft:basic_crit_particle",p);
+    if (shot.hitIds?.size || shot.tnt) fxAt(dim,shot.tnt?"minecraft:basic_flame_particle":"infected:bolt_impact",p);
+    else if (shot.pierce) fxAt(dim,"infected:bolt_impact",p);
     if (victim && shot.tnt) {
         // Impact and blast share one pool so the hurt cooldown can't eat the blast.
         stormDamage(owner,victim,shot.power,EntityDamageCause.entityExplosion);
@@ -732,7 +733,7 @@ function zipAnchor(s) {
     let best, top=-Infinity;
     for (const angle of [0,30,-30,60,-60,90,-90]) {
         const flat=rotate(scale(s.forward,-1),angle), dir={x:flat.x*.96,y:.28,z:flat.z*.96};
-        const hit=b.dimension.getBlockFromRay(chest,dir,{maxDistance:HARPOON_CFG.maxZip,includePassableBlocks:false});
+        const hit=terrainRay(b.dimension,chest,dir,{maxDistance:HARPOON_CFG.maxZip,includePassableBlocks:false});
         if (!hit) continue;
         const at=add(hit.block.location,hit.faceLocation), d=length(diff(at,chest));
         if (d<HARPOON_CFG.minZip) continue;
@@ -787,7 +788,7 @@ function flyHarpoon(s) {
     const h=s.harpoon, b=s.boss, dim=b.dimension, v=h.v, distance=length(v), dir=scale(v,1/distance);
     const next=add(h.p,v);
     if (!accessible(dim,h.p) || !accessible(dim,next)) return dropHarpoon(s);
-    const block=dim.getBlockFromRay(h.p,dir,{maxDistance:distance,includePassableBlocks:false});
+    const block=terrainRay(dim,h.p,dir,{maxDistance:distance,includePassableBlocks:false});
     const contact=block && add(block.block.location,block.faceLocation);
     let nearest=contact?length(diff(contact,h.p)):distance+.0001, victim;
     if (h.mode==="hook") for (const hit of dim.getEntitiesFromRay(h.p,dir,{maxDistance:distance,ignoreBlockCollision:true})) {
@@ -888,12 +889,12 @@ function updateCharges() {
             if (now>=c.blowAt) {
                 charges.delete(c);
                 const at={...c.e.location};
-                c.e.remove(); // never let vanilla's own fuse finish
+                c.e.remove();
                 tntBlast(c.owner,c.dim,at,BOMB.power);
             }
         } catch (error) {
             charges.delete(c);
-            if (!chunkUnavailable(error)) console.warn("TNT charge: "+error);
+            if (!chunkUnavailable(error)) warnOnce("TNT charge",error);
             try { c.e.remove(); } catch {}
         }
     }
@@ -1094,7 +1095,7 @@ function decide(s,d) {
     // Basic shots: mostly fired on the move, sometimes a snap shot standing.
     const options=flyer ? ["move_fire","move_fire","shoot_quick","shoot_quick","multi_shot","multi_shot","charged_shot","charged_shot"]
         : ["move_fire","move_fire","shoot_quick","multi_shot","multi_shot","charged_shot","charged_shot","arrow_rain"];
-    const blocked=b.dimension.getBlockFromRay(b.getHeadLocation(),s.forward,{maxDistance:d,includePassableBlocks:false});
+    const blocked=terrainRay(b.dimension,b.getHeadLocation(),s.forward,{maxDistance:d,includePassableBlocks:false});
     if (!flyer && !blocked && d>=STORM.minRange && d<=STORM.maxRange && system.currentTick>=(s.stormAt??0)) {
         options.push("bolt_storm_start","bolt_storm_start","bolt_storm_start");
     }
@@ -1356,7 +1357,7 @@ function tickBoss(s) {
 
 world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount})=>{
     const s=states.get(b.id);
-    if (amount<=1 || !s || s.paused || b.getProperty("infected:dying")) return;
+    if (amount<=1 || !s || !b.isValid() || s.paused || b.getProperty("infected:dying")) return;
     // Only a heavy hit breaks the storm; it then reloads after stagger.
     if (s.action==="bolt_storm_loop" && amount>=30) return start(s,"stagger");
     if (s.unloaded) return;
@@ -1365,7 +1366,7 @@ world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount})=>{
 // Kills earn the big cackle (the victory pose follows once the target is gone).
 world.afterEvents.entityDie?.subscribe(({deadEntity,damageSource})=>{
     const killer=damageSource?.damagingEntity;
-    if (killer?.typeId!==ARCHER || deadEntity?.typeId===ARCHER) return;
+    if (!killer?.isValid() || killer.typeId!==ARCHER || deadEntity?.typeId===ARCHER) return;
     laugh(states.get(killer.id),"cackle",1,true);
 });
 // A ray can still cross an unloaded chunk between two available endpoints.
@@ -1381,42 +1382,40 @@ function pause(id) {
 }
 system.runInterval(()=>{
     const seen=new Set();
-    for (const id of ["overworld","nether","the_end"]) {
-        const dim=world.getDimension(id);
-        for (const b of dim.getEntities({type:ARCHER})) {
-            seen.add(b.id);
-            try {
-                if (system.currentTick < retryAt.get(b.id)) continue;
-                if (!accessible(dim,b.location)) {
-                    pause(b.id);
-                    continue;
-                }
-                retryAt.delete(b.id);
-                let s=states.get(b.id);
-                if (!s) {
-                    s={boss:b,unloaded:false};
-                    // Entity properties survive world reloads, JS animation timers do not.
-                    setUpper(s,null);
-                    b.setProperty("infected:voice",0);
-                    states.set(b.id,s);
-                    if (!b.getProperty("infected:dying")) {
-                        const fresh=b.getProperty("infected:emerging");
-                        if (fresh) applyBossScaling(b);
-                        start(s,fresh?"spawn":"idle");
-                    }
-                }
-                if (s.paused) {
-                    s.boss=b;
-                    if (!b.getProperty("infected:dying") && s.action!=="spawn") {
-                        start(s,s.unloaded?RELOAD:"idle");
-                    }
-                    s.paused=false;
-                }
-                tickBoss(s);
-            } catch (error) {
-                if (chunkUnavailable(error)) pause(b.id);
-                else console.warn("Mutant Skeleton: "+error);
+    for (const b of loadedBosses(ARCHER)) {
+        seen.add(b.id);
+        try {
+            const dim=b.dimension;
+            if (system.currentTick < retryAt.get(b.id)) continue;
+            if (!accessible(dim,b.location)) {
+                pause(b.id);
+                continue;
             }
+            retryAt.delete(b.id);
+            let s=states.get(b.id);
+            if (!s) {
+                s={boss:b,unloaded:false};
+                // Entity properties survive world reloads, JS animation timers do not.
+                setUpper(s,null);
+                b.setProperty("infected:voice",0);
+                states.set(b.id,s);
+                if (!b.getProperty("infected:dying")) {
+                    const fresh=b.getProperty("infected:emerging");
+                    if (fresh) applyBossScaling(b);
+                    start(s,fresh?"spawn":"idle");
+                }
+            }
+            if (s.paused) {
+                s.boss=b;
+                if (!b.getProperty("infected:dying") && s.action!=="spawn") {
+                    start(s,s.unloaded?RELOAD:"idle");
+                }
+                s.paused=false;
+            }
+            tickBoss(s);
+        } catch (error) {
+            if (chunkUnavailable(error)) pause(b.id);
+            else warnOnce("Mutant Skeleton",error);
         }
     }
     for (const id of retryAt.keys()) if (!seen.has(id)) retryAt.delete(id);
@@ -1432,9 +1431,11 @@ system.runInterval(()=>{
         try {
             if (advance(shot)) continue;
         } catch (error) {
-            if (!chunkUnavailable(error)) console.warn("Mutant bolt: "+error);
+            if (!chunkUnavailable(error)) warnOnce("Mutant bolt",error);
         }
         bolts.delete(id);
         try { shot.bolt.remove(); } catch {}
     }
 },1);
+
+export function archerStats() { return `bolts ${bolts.size}, charges ${charges.size}, pinned ${pinned.size}`; }

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.join(__dirname, "../addon/Infected Mutants BP/scripts");
-const source = ["archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
+const source = ["runtime.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
 
 // Voxel arena: floor below y=0, plus whatever each scenario adds.
 let solid=()=>false, arrows=[], impulses=[];
@@ -64,7 +64,7 @@ assert(!api.laugh(s,"chuckle"));
 
 // 3. A kill earns the cackle, even inside the cooldown; other killers don't.
 sounds.length=0;
-died({deadEntity:{typeId:"infected:mutant_zombie"},damageSource:{damagingEntity:{typeId:"minecraft:zombie",id:"z"}}});
+died({deadEntity:{typeId:"infected:mutant_zombie"},damageSource:{damagingEntity:{isValid:()=>true,typeId:"minecraft:zombie",id:"z"}}});
 assert.equal(sounds.length,0);
 died({deadEntity:{typeId:"infected:mutant_zombie"},damageSource:{damagingEntity:boss}});
 assert.equal(sounds.at(-1),"infected.mutant.cackle");

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.join(__dirname, "../addon/Infected Mutants BP/scripts");
-const source = ["archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
+const source = ["runtime.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
 
 let solid=()=>false, entityHits=()=>[], spawned=[], damage=[], sounds=[], blasts=[];
 const dim={
@@ -120,7 +120,7 @@ assert.equal(damage.length,before+1);
 assert.equal(damage.at(-1).power,H.slamPower);
 assert(harpoon.removed && chain.removed,"line released at the slam");
 // Lit TNT pops out around the pinned rival, then the Skeleton leaps clear.
-const bombs=of("minecraft:tnt");
+const bombs=of("infected:mutant_charge");
 assert.equal(bombs.length,api.BOMB.charges);
 assert(!api.hostile(bombs[0],boss));
 assert(sounds.includes("random.fuse"));
@@ -136,7 +136,7 @@ charge(slamAt+api.BOMB.fuse-1);
 assert.equal(blasts.length,0,"nothing blows before the fuse");
 assert(bombs.every(e=>!e.removed));
 charge(slamAt+api.BOMB.fuse+api.BOMB.gap*api.BOMB.charges+12);
-assert(bombs.every(e=>e.removed),"vanilla TNT removed before its own 4 s fuse");
+assert(bombs.every(e=>e.removed),"inert charges removed on detonation");
 assert(api.BOMB.fuse<80);
 assert.equal(blasts.length,api.BOMB.charges);
 assert(blasts.every(b=>b.power===4 && b.opts.source===boss && b.opts.breaksBlocks===false && b.opts.causesFire===false),

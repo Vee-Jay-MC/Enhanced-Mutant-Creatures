@@ -1,0 +1,33 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "infected:forged_catalyst_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " I ",
+      "ICI",
+      " I "
+    ],
+    "key": {
+      "C": {
+        "item": "infected:mutant_catalyst"
+      },
+      "I": {
+        "item": "minecraft:iron_block"
+      }
+    },
+    "unlock": [
+      {
+        "item": "infected:mutant_catalyst"
+      }
+    ],
+    "result": {
+      "item": "infected:forged_catalyst",
+      "count": 1
+    }
+  }
+}

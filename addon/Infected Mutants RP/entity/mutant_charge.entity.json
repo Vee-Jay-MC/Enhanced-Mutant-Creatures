@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "infected:mutant_charge",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/blocks/tnt_side"
+      },
+      "geometry": {
+        "default": "geometry.infected_charge"
+      },
+      "render_controllers": [
+        "controller.render.mutant_skeleton_arrow"
+      ]
+    }
+  }
+}

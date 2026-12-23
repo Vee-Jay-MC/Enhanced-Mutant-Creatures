@@ -1,3 +1,4 @@
+import { cameraShake, blockAt, supportsFeet } from "./runtime.js";
 import { system, EntityDamageCause, GameMode } from "@minecraft/server";
 
 // 20 ticks/s. The attack clip runs at 0.75x, with fists down at clip time 0.60.
@@ -80,7 +81,7 @@ function spawnGround(dim, origin, yaw, radius, side = 0, particleId = "infected:
         let y = origin.y;
         for (const dy of [0, 1, -1]) {
             const floor = Math.floor(origin.y) + dy;
-            if (dim.getBlock({x, y: floor - 1, z})?.isSolid && dim.getBlock({x, y: floor, z})?.isAir) {
+            if (supportsFeet(blockAt(dim,{x, y: floor - 1, z})) && blockAt(dim,{x, y: floor, z})?.isAir) {
                 y = floor;
                 break;
             }
@@ -273,7 +274,7 @@ function impact(boss, helpers = {}) {
             seen.add(target.id);
             const dx = p.x - origin.x, dz = p.z - origin.z, d = Math.hypot(dx, dz);
             if (target.typeId === "minecraft:player") {
-                try { target.runCommand("camerashake add @s 0.28 0.3 positional"); } catch {}
+                try { cameraShake(target,"camerashake add @s 0.28 0.3 positional"); } catch {}
             }
             const scale = d > SLAM.falloffStart ? SLAM.edgeScale : 1;
             if (applySlamDamage(boss, target, Math.max(1, Math.round(SLAM.damage * scale * dmgScale)))) {

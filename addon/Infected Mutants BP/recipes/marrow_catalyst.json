@@ -1,0 +1,33 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "infected:marrow_catalyst_recipe"
+    },
+    "tags": [
+      "crafting_table"
+    ],
+    "pattern": [
+      " I ",
+      "ICI",
+      " I "
+    ],
+    "key": {
+      "C": {
+        "item": "infected:mutant_catalyst"
+      },
+      "I": {
+        "item": "minecraft:bone_block"
+      }
+    },
+    "unlock": [
+      {
+        "item": "infected:mutant_catalyst"
+      }
+    ],
+    "result": {
+      "item": "infected:marrow_catalyst",
+      "count": 1
+    }
+  }
+}

@@ -88,8 +88,12 @@
         },
         "infected:griefing": {
           "type": "bool",
-          "default": true,
+          "default": false,
           "client_sync": false
+        },
+        "infected:natural": {
+          "type": "bool",
+          "default": false
         }
       }
     },
@@ -240,9 +244,6 @@
               "max_dist": 64
             }
           ]
-        },
-        "minecraft:behavior.break_door": {
-          "priority": 4
         },
         "minecraft:behavior.nearest_attackable_target": {
           "priority": 3,
@@ -582,9 +583,8 @@
         "can_path_over_water": true,
         "avoid_damage_blocks": true,
         "can_walk": true,
-        "can_break_doors": true
+        "can_break_doors": false
       },
-      "minecraft:annotation.break_door": {},
       "minecraft:jump.static": {},
       "minecraft:physics": {},
       "minecraft:knockback_resistance": {
@@ -634,7 +634,7 @@
           "infected:in_melee_range": false,
           "infected:persistent_locked": false,
           "infected:overdrive": false,
-          "infected:griefing": true
+          "infected:griefing": false
         }
       },
       "infected:emerge_break": {
@@ -654,7 +654,6 @@
         "add": {
           "component_groups": [
             "infected:alive",
-            "infected:break_foliage",
             "infected:phase_normal"
           ]
         },
@@ -683,20 +682,9 @@
         }
       },
       "infected:enter_overdrive": {
-        "remove": {
-          "component_groups": [
-            "infected:despawnable"
-          ]
-        },
-        "add": {
-          "component_groups": [
-            "infected:boss_persistent"
-          ]
-        },
         "set_property": {
           "infected:overdrive": true,
-          "infected:enraged": true,
-          "infected:persistent_locked": true
+          "infected:enraged": true
         }
       },
       "infected:reset_boss": {
@@ -1413,14 +1401,12 @@
             "infected:teleport_active",
             "infected:slam_active",
             "infected:roar_active",
-            "infected:roar_cooldown",
-            "infected:despawnable"
+            "infected:roar_cooldown"
           ]
         },
         "add": {
           "component_groups": [
-            "infected:roar_active",
-            "infected:boss_persistent"
+            "infected:roar_active"
           ]
         },
         "set_property": {
@@ -1429,8 +1415,7 @@
           "infected:roaring": true,
           "infected:throwing": false,
           "infected:teleporting": false,
-          "infected:roar_ready": false,
-          "infected:persistent_locked": true
+          "infected:roar_ready": false
         },
         "queue_command": {
           "command": [
@@ -1518,6 +1503,36 @@
             "infected:dead"
           ]
         }
+      },
+      "infected:allow_despawn": {
+        "remove": {
+          "component_groups": [
+            "infected:boss_persistent"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:despawnable"
+          ]
+        },
+        "set_property": {
+          "infected:persistent_locked": false
+        }
+      },
+      "infected:natural_spawn": {
+        "sequence": [
+          {
+            "trigger": "minecraft:entity_spawned"
+          },
+          {
+            "trigger": "infected:allow_despawn"
+          },
+          {
+            "set_property": {
+              "infected:natural": true
+            }
+          }
+        ]
       }
     }
   }

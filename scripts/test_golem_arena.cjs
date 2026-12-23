@@ -1,13 +1,13 @@
 // Arena tools treat the golem as its own boss, not as a zombie.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const src=fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts/battle_tools.js"),"utf8");
+const src=["runtime.js","battle_tools.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
 const GOLEM="infected:mutant_iron_golem", props={}, events=[], bars=[], effects=[];
 const health={effectiveMax:1800,currentValue:1800,setCurrentValue(v){ this.currentValue=v; }};
 const golem={id:"g",typeId:GOLEM,location:{x:0,y:0,z:0},dimension:{id:"overworld"},isValid:()=>true,getProperty:k=>props[k],
     triggerEvent(e){ if (/griefing/.test(e)) throw new Error("unknown event"); events.push(e); if (e==="infected:enrage") props["infected:enraged"]=true; if (e==="infected:enter_critical") props["infected:enraged"]=props["infected:critical"]=true; },
     addEffect(id,t,o){ effects.push(o.amplifier); health.effectiveMax=1800+(o.amplifier+1)*4; },removeEffect(){ health.effectiveMax=1800; },getComponent:k=>k==="minecraft:health"?health:undefined};
 const player={location:{x:1,y:0,z:1},dimension:{id:"overworld"},isValid:()=>true,onScreenDisplay:{setActionBar:t=>bars.push(t)}};
-const world={sendMessage(){},getAllPlayers:()=>[player],getDimension:n=>({getEntities:({type})=>n==="overworld" && type===GOLEM?[golem]:[]}),afterEvents:{}};
+const world={setDynamicProperty(){},gameRules:{mobGriefing:true},sendMessage(){},getAllPlayers:()=>[player],getDimension:n=>({getEntities:({type})=>n==="overworld" && type===GOLEM?[golem]:[]}),afterEvents:{}};
 const tools=Function("world","system","EntityDamageCause","GameMode","EquipmentSlot",src.replace(/^import .*;/gm,"").replaceAll("export ","")+
     "\nreturn {arenaState,handleScriptEvent,updateSpectatorHud};")(world,{currentTick:0,afterEvents:{}},{},{},{});
 const zombieOnly={triggerOverdrive(){ throw new Error("zombie overdrive on a golem"); },resetBossState(){ throw new Error("zombie reset on a golem"); }};

@@ -1,5 +1,7 @@
 import { world, system, EntityDamageCause, GameMode, EquipmentSlot } from "@minecraft/server";
 
+import { loadedBosses, blockAt, terrainRay, supportsFeet, setEffectPreset, warnOnce } from "./runtime.js";
+
 // Victims in some boss's hand: victim id -> boss id. Shared, so two bosses never hold the same one.
 export const held = new Map();
 export const DUEL_WAND_ID = "infected:duel_wand";
@@ -10,14 +12,75 @@ const GOLEM = "infected:mutant_iron_golem";
 const ENDERMAN = "infected:mutant_enderman";
 const BASE_HP = { [BOSS_ID]: 640, [ARCHER]: 480, [GOLEM]: 1800, [ENDERMAN]: 1600 };
 const BOSS_NAMES = { [BOSS_ID]: "Enhanced Mutant Zombie", [ARCHER]: "Enhanced Mutant Skeleton", [GOLEM]: "Enhanced Mutant Iron Golem", [ENDERMAN]: "Enhanced Mutant Enderman" };
-const DIMENSIONS = ["overworld", "nether", "the_end"];
-
-export const arenaState = {
-    hpMultiplier: 1.0,
-    damageMultiplier: 1.0,
-    griefingEnabled: true,
-    hudEnabled: false,
+const catalysts = {
+    [CATALYST_ID]: BOSS_ID,
+    "infected:marrow_catalyst": ARCHER,
+    "infected:forged_catalyst": GOLEM,
+    "infected:void_catalyst": ENDERMAN,
 };
+const options = {hpMultiplier:1, damageMultiplier:1, griefingEnabled:false, hudEnabled:false, effects:"balanced", cap:2};
+export const arenaState = {
+    get hpMultiplier() { return options.hpMultiplier; },
+    get damageMultiplier() { return options.damageMultiplier; },
+    get hudEnabled() { return options.hudEnabled; },
+    get effects() { return options.effects; },
+    get griefingEnabled() { return options.griefingEnabled && world.gameRules.mobGriefing === true; },
+};
+function restoreSettings() {
+    for (const key of Object.keys(options)) {
+        const value = world.getDynamicProperty("infected:"+key);
+        if (typeof value === typeof options[key]) options[key]=value;
+    }
+    setEffectPreset(options.effects);
+}
+function configure(key,value) {
+    world.setDynamicProperty("infected:"+key,value);
+    options[key]=value;
+    if (key==="effects") setEffectPreset(value);
+}
+function syncTerrain(b) {
+    if (b.typeId!==BOSS_ID || b.getProperty("infected:dying")) return;
+    const enabled=arenaState.griefingEnabled;
+    if (b.getProperty("infected:griefing")!==enabled)
+        b.triggerEvent(enabled ? "infected:enable_griefing" : "infected:disable_griefing");
+}
+
+// Only spawn-rule encounters participate in the cap. Named, summoned and
+// duelling bosses are protected. Recent combat gets two minutes of grace.
+const graceKey = "infected:combat_until";
+function natural(b) {
+    return b?.isValid() && b.typeId!==ENDERMAN && BASE_HP[b.typeId] && b.getProperty("infected:natural");
+}
+function protectCombat(b) {
+    if (!natural(b) || b.getProperty("infected:dying")) return;
+    const now=world.getAbsoluteTime();
+    if ((b.getDynamicProperty(graceKey) ?? 0)<now+2200) b.setDynamicProperty(graceKey,now+2400);
+    if (!b.getProperty("infected:persistent_locked")) b.triggerEvent("infected:lock_persistence");
+}
+function maintainBosses() {
+    const now=world.getAbsoluteTime();
+    for (const b of getAllLoadedBosses()) {
+        try {
+            syncTerrain(b);
+            if (!natural(b) || b.getProperty("infected:dying")) continue;
+            const lock=!!b.nameTag || duelPartners.has(b.id) || (b.getDynamicProperty(graceKey) ?? 0)>now;
+            if (lock!==b.getProperty("infected:persistent_locked"))
+                b.triggerEvent(lock ? "infected:lock_persistence" : "infected:allow_despawn");
+        } catch (error) { warnOnce("Boss persistence",error); }
+    }
+}
+function checkNewBoss(b) {
+    if (!b.isValid()) return;
+    syncTerrain(b);
+    if (!natural(b) || b.nameTag || duelPartners.has(b.id) || b.getDynamicProperty(graceKey)) return;
+    const p=b.location;
+    let nearby=0;
+    for (const other of getAllLoadedBosses()) {
+        if (other.id===b.id || other.dimension.id!==b.dimension.id || !natural(other) || other.getProperty("infected:dying")) continue;
+        const q=other.location;
+        if (Math.hypot(p.x-q.x,p.z-q.z)<=96 && ++nearby>=options.cap) { b.remove(); return; }
+    }
+}
 
 const pendingFighter = new Map();  // playerId -> { entity, id, name }
 const duelPartners = new Map();    // entityId -> partnerEntityId
@@ -54,17 +117,7 @@ export function clearDuelFor(entityId) {
 }
 
 function getAllLoadedBosses() {
-    const out = [];
-    for (const dimName of DIMENSIONS) {
-        try {
-            const dim = world.getDimension(dimName);
-            const list = [...dim.getEntities({ type: BOSS_ID }), ...dim.getEntities({ type: ARCHER }), ...dim.getEntities({ type: GOLEM }), ...dim.getEntities({ type: ENDERMAN })];
-            for (const b of list) {
-                if (b && (!b.isValid || b.isValid())) out.push(b);
-            }
-        } catch {}
-    }
-    return out;
+    return Object.keys(BASE_HP).flatMap(type=>[...loadedBosses(type)]);
 }
 
 function notifyAllPlayers(message) {
@@ -84,14 +137,7 @@ export function applyBossScaling(boss) {
     if (boss.getProperty?.("infected:dying")) return;
 
     const baseHp = BASE_HP[boss.typeId] ?? 640;
-    if (boss.typeId === BOSS_ID) try {
-        if (arenaState.griefingEnabled && boss.getProperty?.("infected:griefing") === false) {
-            boss.triggerEvent("infected:enable_griefing");
-        } else if (!arenaState.griefingEnabled && boss.getProperty?.("infected:griefing") !== false) {
-            boss.triggerEvent("infected:disable_griefing");
-        }
-    } catch {}
-
+    syncTerrain(boss);
     try {
         const mult = arenaState.hpMultiplier;
         if (mult > 1.0) {
@@ -192,7 +238,7 @@ export function maintainActiveDuels(tick) {
     for (const [key, duel] of activeDuels) {
         const aValid = duel.a && (typeof duel.a.isValid !== "function" || duel.a.isValid());
         const bValid = duel.b && (typeof duel.b.isValid !== "function" || duel.b.isValid());
-        if (!aValid || !bValid) {
+        if (!aValid || !bValid || duel.a.dimension?.id!==duel.b.dimension?.id) {
             duelPartners.delete(duel.a?.id);
             duelPartners.delete(duel.b?.id);
             activeDuels.delete(key);
@@ -225,40 +271,44 @@ export function handleDuelDeath(deadEntity) {
     notifyAllPlayers(`§d[Mob Battle] §a${winnerName} §fdefeated §c${loserName}§f!`);
 }
 
-export function handleCatalystUse(player, helpers = {}) {
-    if (!player) return false;
-    const dim = player.dimension;
-    let spawnLoc = null;
+const lastSummon = new Map();
+export function handleCatalystUse(player, helpers = {}, selected, expected) {
+    if (!player?.isValid() || player.getGameMode()===GameMode.spectator || system.currentTick-(lastSummon.get(player.id) ?? -100)<10) return false;
+    const dim=player.dimension;
+    const equip=player.getComponent("minecraft:equippable");
+    const item=equip?.getEquipment(EquipmentSlot.Mainhand);
+    const type=catalysts[item?.typeId];
+    if (!type || (expected && item.typeId!==expected)) return false;
+    const base=selected ?? player.getBlockFromViewDirection({maxDistance:10})?.block?.location;
+    const fail=()=>{ player.sendMessage("Choose solid ground with a clear 3 by 3 space and enough headroom."); return false; };
+    if (!base || Math.hypot(base.x-player.location.x,base.y-player.location.y,base.z-player.location.z)>12) return fail();
+    const height=type===ENDERMAN?6:type===GOLEM?5:4;
+    let boss;
     try {
-        const hit = player.getBlockFromViewDirection?.({ maxDistance: 10 });
-        if (hit?.block) {
-            const b = hit.block.location;
-            spawnLoc = { x: b.x + 0.5, y: b.y + 1, z: b.z + 0.5 };
+        if (!supportsFeet(blockAt(dim,base))) return fail();
+        const floor=terrainRay(dim,{x:base.x+.5,y:base.y+1.25,z:base.z+.5},{x:0,y:-1,z:0},{maxDistance:1.25,includePassableBlocks:false});
+        if (floor?.block.location.y!==base.y) return fail();
+        for (let dx=-1;dx<=1;dx++) for (let dz=-1;dz<=1;dz++) for (let dy=1;dy<=height;dy++) {
+            if (!blockAt(dim,{x:base.x+dx,y:base.y+dy,z:base.z+dz})?.isAir) return fail();
         }
-    } catch {}
-    if (!spawnLoc) {
-        try {
-            const pLoc = player.location;
-            const vd = player.getViewDirection?.() ?? { x: 0, y: 0, z: 1 };
-            const len = Math.hypot(vd.x, vd.z) || 1;
-            spawnLoc = {
-                x: pLoc.x + (vd.x / len) * 4.0,
-                y: pLoc.y,
-                z: pLoc.z + (vd.z / len) * 4.0,
-            };
-        } catch {
-            return false;
+        const spawnLoc={x:base.x+.5,y:base.y+1,z:base.z+.5};
+        if (dim.getEntities({location:spawnLoc,maxDistance:2,excludeFamilies:["inanimate"]}).some(e=>e.getComponent("minecraft:health"))) return fail();
+        boss=dim.spawnEntity(type,spawnLoc);
+        if (!boss) return fail();
+        if (type!==ENDERMAN) boss.triggerEvent("infected:lock_persistence");
+        if (player.getGameMode()!==GameMode.creative) {
+            const remaining=item.amount>1 ? item : undefined;
+            if (remaining) remaining.amount--;
+            if (equip.setEquipment(EquipmentSlot.Mainhand,remaining)===false) throw new Error("Failed to consume catalyst");
         }
+        lastSummon.set(player.id,system.currentTick);
+    } catch (error) {
+        if (boss?.isValid()) boss.remove();
+        warnOnce("Catalyst",error);
+        return fail();
     }
-
-    let boss = null;
-    try {
-        boss = dim.spawnEntity(BOSS_ID, spawnLoc);
-    } catch {
-        return false;
-    }
-    if (!boss) return false;
-
+    const spawnLoc=boss.location;
+    player.sendMessage(BOSS_NAMES[type]+" is emerging!");
     try {
         dim.spawnParticle("infected:overdrive_cataclysm", { x: spawnLoc.x, y: spawnLoc.y + 0.3, z: spawnLoc.z });
         dim.spawnParticle("infected:crystal_nova_ring", { x: spawnLoc.x, y: spawnLoc.y + 0.15, z: spawnLoc.z });
@@ -273,23 +323,6 @@ export function handleCatalystUse(player, helpers = {}) {
         } catch {}
     }, 2);
 
-    // Consume 1 catalyst in survival/adventure mode
-    try {
-        const gm = player.getGameMode?.();
-        if (gm !== GameMode.creative) {
-            const equip = player.getComponent?.("minecraft:equippable");
-            const held = equip?.getEquipment?.(EquipmentSlot.Mainhand);
-            if (held && held.typeId === CATALYST_ID) {
-                if (held.amount > 1) {
-                    held.amount -= 1;
-                    equip.setEquipment(EquipmentSlot.Mainhand, held);
-                } else {
-                    equip.setEquipment(EquipmentSlot.Mainhand, undefined);
-                }
-            }
-        }
-    } catch {}
-
     helpers.onBossSummoned?.(boss, player);
     return true;
 }
@@ -299,13 +332,32 @@ export function handleScriptEvent(ev, helpers = {}) {
     const msg = String(ev?.message ?? "").trim();
     if (!id.startsWith("infected:")) return false;
 
+    if (id === "infected:effects") {
+        if (!["performance","balanced","cinematic"].includes(msg)) return false;
+        configure("effects",msg);
+        notifyAllPlayers("Mutant effects set to "+msg);
+        return true;
+    }
+    if (id === "infected:cap") {
+        const n=Number(msg);
+        if (!Number.isInteger(n) || n<1 || n>16) return false;
+        configure("cap",n);
+        notifyAllPlayers("Natural mutant limit within 96 blocks set to "+n);
+        return true;
+    }
     const bosses = getAllLoadedBosses();
+    if (id === "infected:stats") {
+        const line=`Mutants ${bosses.length}, held ${held.size}, duels ${activeDuels.size}, ${helpers.diagnostics?.() ?? ""}`;
+        if (ev.sourceEntity?.typeId==="minecraft:player") ev.sourceEntity.sendMessage(line);
+        else console.warn(line);
+        return true;
+    }
     if (id === "infected:scale") {
         const parts = msg.split(/\s+/).filter(Boolean);
         const hpMult = Math.max(0.25, Math.min(10.0, Number(parts[0] ?? 1.0) || 1.0));
         const dmgMult = Math.max(0.25, Math.min(10.0, Number(parts[1] ?? hpMult) || 1.0));
-        arenaState.hpMultiplier = hpMult;
-        arenaState.damageMultiplier = dmgMult;
+        configure("hpMultiplier",hpMult);
+        configure("damageMultiplier",dmgMult);
         for (const b of bosses) applyBossScaling(b);
         notifyAllPlayers(`§d[Infected Arena] §fScale set: §aHP ${hpMult}x§f, §cDMG ${dmgMult}x §7(${bosses.length} boss(es) updated)`);
         return true;
@@ -357,20 +409,16 @@ export function handleScriptEvent(ev, helpers = {}) {
     if (id === "infected:griefing") {
         const lower = msg.toLowerCase();
         const enable = lower === "on" || lower === "true" || lower === "1";
-        arenaState.griefingEnabled = enable;
-        for (const b of bosses) {
-            try {
-                b.triggerEvent(enable ? "infected:enable_griefing" : "infected:disable_griefing");
-            } catch {}
-        }
-        notifyAllPlayers(`§d[Infected Arena] §fFoliage breaking: ${enable ? "§aON" : "§cOFF"}`);
+        configure("griefingEnabled",enable);
+        for (const b of bosses) syncTerrain(b);
+        notifyAllPlayers("Mutant block damage (explosions, crops and foliage) "+(arenaState.griefingEnabled?"ON":enable?"OFF (mobGriefing is disabled)":"OFF"));
         return true;
     }
 
     if (id === "infected:hud") {
         const lower = msg.toLowerCase();
         const enable = lower === "on" || lower === "true" || lower === "1" || (lower === "" && !arenaState.hudEnabled);
-        arenaState.hudEnabled = enable;
+        configure("hudEnabled",enable);
         notifyAllPlayers(`§d[Infected Arena] §fSpectator Fight HUD: ${enable ? "§aON" : "§cOFF"}`);
         return true;
     }
@@ -445,6 +493,32 @@ export function updateSpectatorHud(bosses, helpers = {}) {
 }
 
 export function registerBattleToolEvents(helpers = {}) {
+    system.run(()=>{ restoreSettings(); maintainBosses(); });
+    system.runInterval(maintainBosses,20);
+    world.afterEvents.gameRuleChange.subscribe(()=>{ for (const b of loadedBosses(BOSS_ID)) syncTerrain(b); });
+    world.afterEvents.entitySpawn.subscribe(({entity})=>{
+        if (entity.isValid() && BASE_HP[entity.typeId]) system.run(()=>checkNewBoss(entity));
+    });
+    world.afterEvents.entityHurt.subscribe(({hurtEntity,damageSource})=>{
+        protectCombat(hurtEntity);
+        protectCombat(damageSource.damagingEntity);
+    });
+    world.afterEvents.playerLeave.subscribe(({playerId})=>{
+        pendingFighter.delete(playerId);
+        lastSummon.delete(playerId);
+        held.delete(playerId);
+        clearDuelFor(playerId);
+    });
+    world.beforeEvents.playerInteractWithBlock.subscribe(ev=>{
+        const item=ev.itemStack?.typeId;
+        if (!catalysts[item]) return;
+        ev.cancel=true;
+        if (ev.isFirstEvent===false) return;
+        const player=ev.player, base=ev.block.location, dimension=player.dimension.id;
+        system.run(()=>{
+            if (player.isValid() && player.dimension.id===dimension) handleCatalystUse(player,helpers,base,item);
+        });
+    });
     try {
         world.afterEvents.entityHitEntity?.subscribe((ev) => {
             try {
@@ -466,8 +540,8 @@ export function registerBattleToolEvents(helpers = {}) {
                 const player = ev.source;
                 const item = ev.itemStack;
                 if (!player || !item) return;
-                if (item.typeId === CATALYST_ID) {
-                    handleCatalystUse(player, helpers);
+                if (catalysts[item.typeId]) {
+                    handleCatalystUse(player, helpers, undefined, item.typeId);
                 } else if (item.typeId === DUEL_WAND_ID && player.isSneaking) {
                     if (pendingFighter.delete(player.id)) {
                         player.sendMessage?.("§d[Duel Wand] §7Cleared pending Fighter 1 selection.");

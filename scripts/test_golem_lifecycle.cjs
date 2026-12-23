@@ -45,7 +45,7 @@ for (const [pose,at] of [["idle_inspect",20],["idle_vent",4]]) {
 // Hurt overlays are directional and leave the action alone; heavy bursts stagger, with a rest between.
 { sim=create(dir); api=sim.api; const b=sim.golem(), v=sim.spawn("minecraft:player",{x:.5,y:0,z:4},{hp:1e6}), s=sim.ready(b,v); v.still=true; b.rot={x:0,y:0}; api.start(s,"combat_idle",400);
   const got=new Set(); sim.random=(()=>{ let i=0; return ()=>[.1,.9][i++%2]; })();
-  for (const [x,z] of [[0,5],[0,-5],[5,0],[-5,0]]) for (let k=0;k<4;k++) { b.rot={x:0,y:0}; s.layers.hurt={clip:"none",until:Infinity,then:"none"}; s.poise=0; sim.hurt(b,6,{location:{x:b.location.x+x,y:0,z:b.location.z+z}}); got.add(s.layers.hurt.clip); }
+  for (const [x,z] of [[0,5],[0,-5],[5,0],[-5,0]]) for (let k=0;k<4;k++) { b.rot={x:0,y:0}; s.layers.hurt={clip:"none",until:Infinity,then:"none"}; s.poise=0; sim.hurt(b,6,{isValid:()=>true,location:{x:b.location.x+x,y:0,z:b.location.z+z}}); got.add(s.layers.hurt.clip); }
   s.layers.hurt={clip:"none",until:Infinity,then:"none"}; sim.hurt(b,2,v); got.add(s.layers.hurt.clip);
   assert.deepEqual([...got].sort(),api.LAYERS.hurt.slice(1).sort()); assert.equal(s.action,"combat_idle");
   // Golem faces +z: west (-x) is its right, where the cannon is.

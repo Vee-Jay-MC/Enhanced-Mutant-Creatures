@@ -1,3 +1,4 @@
+import { cameraShake, blockAt } from "./runtime.js";
 import { system, GameMode } from "@minecraft/server";
 
 // Phase 2 signature combo: Retreat Teleport (1.45s) -> 6-Spike Back-Pluck Barrage (3.20s).
@@ -208,7 +209,7 @@ function fireBarrageSpike(boss, primaryTarget, shot, index, helpers) {
             z: bLoc.z + fwdZ * forward + rightZ * lateral,
         };
         try {
-            const blk = dim.getBlock(spawnLoc);
+            const blk = blockAt(dim,spawnLoc);
             if (blk && !blk.isAir) {
                 spawnLoc = { x: bLoc.x, y: bLoc.y + 3.2, z: bLoc.z };
             }
@@ -259,7 +260,7 @@ function fireBarrageSpike(boss, primaryTarget, shot, index, helpers) {
                 dim.playSound("mob.ravager.roar", bLoc, { volume: 2.6, pitch: 0.72 });
                 dim.spawnParticle("infected:enrage_burst", { x: bLoc.x, y: bLoc.y + 2.6, z: bLoc.z });
                 try {
-                    boss.runCommandAsync?.("camerashake add @a[r=36] 0.28 0.45 positional");
+                    cameraShake(boss,"camerashake add @a[r=36] 0.28 0.45 positional");
                 } catch {}
             }
         } catch {}
@@ -391,7 +392,7 @@ export function updateBarrage(boss, tick, helpers) {
                 dim.playSound("mob.endermen.portal", dest, { volume: 2.4, pitch: 0.52 });
                 dim.playSound("infected.mutant.tinkle", dest, { volume: 2.0, pitch: 0.65 });
                 try {
-                    boss.runCommandAsync?.("camerashake add @a[r=36] 0.22 0.45 positional");
+                    cameraShake(boss,"camerashake add @a[r=36] 0.22 0.45 positional");
                 } catch {}
             }
         } catch {}

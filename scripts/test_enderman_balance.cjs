@@ -80,7 +80,7 @@ const FIGHTS={ golem:{rival:GOLEM}, golem_duel:{rival:GOLEM,duel:true}, archer:{
 if (process.env.COUNTS) for (const name of (process.env.ONLY ?? Object.keys(FIGHTS).join()).split(",")) series(name,N,FIGHTS[name]);
 else {
     // Rival bosses: close fights with the golem, a clear but costly win over the smaller archer. Wide bounds, few seeds.
-    const golem=series("golem",12,FIGHTS.golem), archer=series("archer",8,FIGHTS.archer), all=[...golem.list,...archer.list];
+    const golem=series("golem",12,FIGHTS.golem), archer=series("archer",32,FIGHTS.archer), all=[...golem.list,...archer.list];
     assert(golem.wins>.05 && golem.wins<.9,"golem wins "+golem.wins); assert(golem.time>80 && golem.time<200,"golem time "+golem.time); assert(golem.left+golem.rival<.35,"golem fights are close");
     assert(archer.wins>=.6,"archer wins "+archer.wins); assert(archer.time>40 && archer.time<160); assert(archer.left<.7);
     assert(all.every(o=>!o.drawn),"every fight ends"); assert(golem.list.every(o=>o.phases.every(n=>n>10)) && [0,1,2].every(i=>golem.list.reduce((n,o)=>n+o.phases[i],0)/12>400),"every phase gets its time "+golem.list.map(o=>o.phases).join(" "));

@@ -53,6 +53,14 @@
           ],
           "default": 0,
           "client_sync": true
+        },
+        "infected:natural": {
+          "type": "bool",
+          "default": false
+        },
+        "infected:persistent_locked": {
+          "type": "bool",
+          "default": false
         }
       }
     },
@@ -87,7 +95,6 @@
         "value": 0.45
       },
       "minecraft:nameable": {},
-      "minecraft:persistent": {},
       "minecraft:movement.basic": {},
       "minecraft:navigation.walk": {
         "can_walk": true
@@ -219,13 +226,22 @@
       },
       "infected:dead": {
         "minecraft:instant_despawn": {}
+      },
+      "infected:despawnable": {
+        "minecraft:despawn": {
+          "despawn_from_distance": {}
+        }
+      },
+      "infected:boss_persistent": {
+        "minecraft:persistent": {}
       }
     },
     "events": {
       "minecraft:entity_spawned": {
         "add": {
           "component_groups": [
-            "infected:alive"
+            "infected:alive",
+            "infected:boss_persistent"
           ]
         }
       },
@@ -280,6 +296,51 @@
             "infected:dead"
           ]
         }
+      },
+      "infected:lock_persistence": {
+        "remove": {
+          "component_groups": [
+            "infected:despawnable"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:boss_persistent"
+          ]
+        },
+        "set_property": {
+          "infected:persistent_locked": true
+        }
+      },
+      "infected:allow_despawn": {
+        "remove": {
+          "component_groups": [
+            "infected:boss_persistent"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:despawnable"
+          ]
+        },
+        "set_property": {
+          "infected:persistent_locked": false
+        }
+      },
+      "infected:natural_spawn": {
+        "sequence": [
+          {
+            "trigger": "minecraft:entity_spawned"
+          },
+          {
+            "trigger": "infected:allow_despawn"
+          },
+          {
+            "set_property": {
+              "infected:natural": true
+            }
+          }
+        ]
       }
     }
   }

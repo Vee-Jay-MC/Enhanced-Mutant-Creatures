@@ -65,7 +65,7 @@ assert(!closeMoves.includes("vortex"), "Should not waste Vortex on a target alre
 assert(closeMoves.includes("slam"));
 
 // Part B: Battle Tools tests (Duel Wand, /scriptevent Arena Controls, Catalyst Summon, Spectator HUD)
-const toolsSrc = fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts/battle_tools.js"), "utf8");
+const toolsSrc = ["runtime.js","battle_tools.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
 const messages = [];
 const actionBars = [];
 const spawned = [];
@@ -151,6 +151,9 @@ const player = {
     location: { x: 2, y: 0, z: 2 },
     dimension: {
         id: "overworld",
+        getBlockFromRay: ()=>({block:{location:{y:0}}}),
+        getBlock: ({y})=>({isSolid:y===0,isAir:y>0}),
+        getEntities: ()=>[],
         spawnEntity(id, loc) {
             const e = { id: "summoned_1", typeId: id, location: loc, isValid: () => true, getProperty: () => true, triggerEvent() {} };
             spawned.push(e);
@@ -177,6 +180,7 @@ const player = {
 };
 
 const world = {
+    setDynamicProperty() {}, gameRules:{mobGriefing:true},
     sendMessage: (m) => messages.push(m),
     getAllPlayers: () => [player],
     getEntity: (id) => (id === "warden_b" ? rival : id === "boss_a" ? toolBoss : null),

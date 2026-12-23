@@ -1,6 +1,7 @@
-import { archers, archerLabel } from "./archer.js";
-import { golems, golemLabel } from "./golem.js";
-import { endermen, endermanLabel } from "./enderman.js";
+import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce } from "./runtime.js";
+import { archerStats, archers, archerLabel } from "./archer.js";
+import { golemStats, golems, golemLabel } from "./golem.js";
+import { endermanStats, endermen, endermanLabel } from "./enderman.js";
 import { world, system, EntityDamageCause, GameMode } from "@minecraft/server";
 import { updateSlam, interruptSlam, isSlamDamage, isSlamActive, scheduleRoarSlams } from "./slam.js";
 import { updateVortex, cancelVortex, isVortexDamage, isVortexActive } from "./vortex.js";
@@ -12,7 +13,6 @@ import { arenaState, getDuelPartner, handleDuelDeath, maintainActiveDuels, apply
 
 const BOSS_ID = "infected:mutant_zombie";
 const PROJ_ID = "infected:crystal_projectile";
-const DIMENSIONS = ["overworld", "nether", "the_end"];
 
 // Crystal Hide dynamic armor (stacks with damage_sensor multipliers in mutant_zombie.json)
 const RESISTANCE = {
@@ -140,7 +140,7 @@ function hasClearThrowLine(dim, origin, targetPos) {
     if (dist < 1.2) return true;
     const dir = { x: dx / dist, y: dy / dist, z: dz / dist };
     try {
-        const hit = dim.getBlockFromRay(origin, dir, {
+        const hit = terrainRay(dim,origin, dir, {
             maxDistance: Math.max(1, dist - 1.0),
             includePassableBlocks: false,
             includeLiquidBlocks: false,
@@ -289,7 +289,7 @@ function startCrystalThrow(boss, initialTarget, tick) {
                 z: bLoc.z + fwdZ * 1.25 + rightZ * 0.55,
             };
             try {
-                const blk = dim.getBlock(spawnLoc);
+                const blk = blockAt(dim,spawnLoc);
                 if (blk && !blk.isAir) {
                     spawnLoc = { x: bLoc.x, y: bLoc.y + 3.2, z: bLoc.z };
                 }
@@ -434,7 +434,7 @@ function spawnRiftBurst(dim, loc, height = 2.0) {
 
 function isSpotClearForBoss(dim, bx, by, bz) {
     try {
-        const ground = dim.getBlock({ x: bx, y: by - 1, z: bz });
+        const ground = blockAt(dim,{ x: bx, y: by - 1, z: bz });
         if (!ground || ground.isAir || ground.isLiquid) return false;
 
         // Check full 4-block vertical headroom across center + corners matching 2.1x3.9 collider
@@ -447,7 +447,7 @@ function isSpotClearForBoss(dim, bx, by, bz) {
         ];
         for (let dy = 0; dy < 4; dy++) {
             for (const [ox, oz] of offsets) {
-                const blk = dim.getBlock({
+                const blk = blockAt(dim,{
                     x: Math.floor(bx + 0.5 + ox),
                     y: by + dy,
                     z: Math.floor(bz + 0.5 + oz),
@@ -636,7 +636,7 @@ function startBehindTeleport(boss, target, initialSpot, tick) {
                 dim.playSound("mob.endermen.portal", dest, { volume: 2.4, pitch: 0.55 });
                 dim.playSound("infected.mutant.tinkle", dest, { volume: 1.8, pitch: 0.55 });
                 try {
-                    boss.runCommandAsync("camerashake add @a[r=10] 0.22 0.45 positional");
+                    cameraShake(boss,"camerashake add @a[r=10] 0.22 0.45 positional");
                 } catch {}
             }
         } catch {
@@ -683,6 +683,7 @@ const barrageHelpers = {
 };
 
 registerBattleToolEvents({
+    diagnostics:()=>`crystals ${activeProjectiles.size}, ${archerStats()}, ${golemStats()}, ${endermanStats()}`,
     triggerOverdrive: (boss) => triggerOverdrive(boss, combatHelpers),
     resetBossState(boss) {
         resetOverdrive(boss.id);
@@ -718,165 +719,150 @@ system.runInterval(() => {
     maintainActiveDuels(tick);
     const liveBosses = [];
 
-    for (const dimName of DIMENSIONS) {
-        let dim;
+    for (const boss of loadedBosses(BOSS_ID)) {
         try {
-            dim = world.getDimension(dimName);
-        } catch {
-            continue;
-        }
-        let bosses;
-        try {
-            bosses = dim.getEntities({ type: BOSS_ID });
-        } catch {
-            continue;
-        }
+            if (!boss.isValid()) continue;
+            if (boss.getProperty("infected:dying") || boss.getProperty("infected:emerging")) continue;
 
-        for (const boss of bosses) {
-            try {
-                if (!boss.isValid()) continue;
-                if (boss.getProperty("infected:dying") || boss.getProperty("infected:emerging")) continue;
-
-                liveBosses.push(boss);
-                purgeCheeseEffects(boss);
-                syncBossResistance(boss);
-                if (tick % 60 === 0 && (boss.getProperty("infected:enraged") || boss.getProperty("infected:overdrive"))) {
-                    try {
-                        boss.dimension.playSound("infected.mutant.tinkle", boss.location, {
-                            volume: boss.getProperty("infected:overdrive") ? 0.9 : 0.55,
-                            pitch: boss.getProperty("infected:overdrive") ? 0.42 : 0.52,
-                        });
-                    } catch {}
-                }
-                if (checkOverdrive(boss, combatHelpers)) {
-                    recordMove(boss.id, "overdrive", "Crystal Cataclysm!");
-                }
-
-                // If ANY scripted special is currently running, NEVER interrupt or abort it!
-                if (
-                    isSkyDunkActive(boss.id) ||
-                    isBarrageActive(boss.id) ||
-                    isVortexActive(boss.id) ||
-                    isSlamActive(boss.id)
-                ) {
-                    continue;
-                }
-
-                // Contact is tick 12 of a 32-tick melee clip in both phases.
-                if (tick - (recentMeleeStrike.get(boss.id)?.tick ?? -Infinity) < 20) continue;
-
-                // Safety recovery if world reloaded mid-throw, mid-teleport, mid-vortex, mid-slam, or mid-barrage
-                if (boss.getProperty("infected:throwing")) {
-                    if (!activeThrows.has(boss.id)) {
-                        boss.triggerEvent("infected:finish_throw");
-                    }
-                    continue;
-                }
-                if (boss.getProperty("infected:teleporting")) {
-                    if (!activeTeleports.has(boss.id)) {
-                        boss.triggerEvent("infected:finish_teleport");
-                    }
-                    continue;
-                }
-                if (boss.getProperty("infected:vortexing")) {
-                    boss.triggerEvent("infected:finish_vortex");
-                    continue;
-                }
-                if (boss.getProperty("infected:barraging")) {
-                    boss.triggerEvent("infected:finish_barrage");
-                    continue;
-                }
-                if (boss.getProperty("infected:slamming")) {
-                    boss.triggerEvent("infected:finish_slam");
-                    continue;
-                }
-
-                if (boss.getProperty("infected:roaring")) {
-                    recordMove(boss.id, null, "Rampage Roar");
-                    continue;
-                }
-                if (!boss.getProperty("infected:chasing")) {
-                    recordMove(boss.id, null, "Stalking");
-                    continue;
-                }
-                if (activeThrows.has(boss.id) || activeTeleports.has(boss.id)) continue;
-
-                // Priority target selection (Duel partner > high-HP rival bosses > players > mobs)
-                const partnerId = getDuelPartner(boss.id);
-                const priorityTarget = findBossTarget(boss, 48.0, partnerId);
-                const inBreather = tick < (specialBreatherUntil.get(boss.id) ?? 0);
-                const moveOrder = inBreather ? ["skydunk"] : chooseMoveOrder(boss, priorityTarget);
-
-                let started = false;
-                for (const move of moveOrder) {
-                    if (move === "skydunk") {
-                        if (updateSkyDunk(boss, tick, priorityTarget, combatHelpers)) {
-                            recordMove(boss.id, "skydunk", "Sky-Dunk Intercept");
-                            setSpecialBreather(boss, tick, 44);
-                            started = true;
-                            break;
-                        }
-                    } else if (move === "barrage") {
-                        if (updateBarrage(boss, tick, barrageHelpers)) {
-                            setSpecialBreather(boss, tick, 113);
-                            started = true;
-                            break;
-                        }
-                    } else if (move === "vortex") {
-                        if (updateVortex(boss, tick, combatHelpers)) {
-                            recordMove(boss.id, "vortex", "Crystal Vortex");
-                            setSpecialBreather(boss, tick, 52);
-                            started = true;
-                            break;
-                        }
-                    } else if (move === "slam") {
-                        if (updateSlam(boss, tick, combatHelpers)) {
-                            recordMove(boss.id, "slam", "Ground Slam");
-                            setSpecialBreather(boss, tick, 36);
-                            started = true;
-                            break;
-                        }
-                    } else if (move === "teleport") {
-                        const nextTp = teleportCooldownUntil.get(boss.id) ?? 0;
-                        if (tick >= nextTp) {
-                            const tpCandidate = priorityTarget
-                                ? (() => {
-                                      const spot = findBehindTargetSpot(boss.dimension, boss, priorityTarget);
-                                      return spot ? { target: priorityTarget, spot } : findTeleportCandidate(boss);
-                                  })()
-                                : findTeleportCandidate(boss);
-                            if (tpCandidate) {
-                                startBehindTeleport(boss, tpCandidate.target, tpCandidate.spot, tick);
-                                started = true;
-                                break;
-                            }
-                        }
-                    } else if (move === "throw") {
-                        const nextThrow = throwCooldownUntil.get(boss.id) ?? 0;
-                        if (tick >= nextThrow) {
-                            const target =
-                                priorityTarget &&
-                                hasClearThrowLine(
-                                    boss.dimension,
-                                    { x: boss.location.x, y: boss.location.y + 3.1, z: boss.location.z },
-                                    { x: priorityTarget.location.x, y: priorityTarget.location.y + 1.15, z: priorityTarget.location.z }
-                                )
-                                    ? priorityTarget
-                                    : findThrowTarget(boss);
-                            if (target) {
-                                startCrystalThrow(boss, target, tick);
-                                started = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-                if (!started) {
-                    recordMove(boss.id, null, "Melee Assault");
-                }
-            } catch {
-                // Skip invalid entity
+            liveBosses.push(boss);
+            purgeCheeseEffects(boss);
+            syncBossResistance(boss);
+            if (tick % 60 === 0 && (boss.getProperty("infected:enraged") || boss.getProperty("infected:overdrive"))) {
+                try {
+                    boss.dimension.playSound("infected.mutant.tinkle", boss.location, {
+                        volume: boss.getProperty("infected:overdrive") ? 0.9 : 0.55,
+                        pitch: boss.getProperty("infected:overdrive") ? 0.42 : 0.52,
+                    });
+                } catch {}
             }
+            if (checkOverdrive(boss, combatHelpers)) {
+                recordMove(boss.id, "overdrive", "Crystal Cataclysm!");
+            }
+
+            // If ANY scripted special is currently running, NEVER interrupt or abort it!
+            if (
+                isSkyDunkActive(boss.id) ||
+                isBarrageActive(boss.id) ||
+                isVortexActive(boss.id) ||
+                isSlamActive(boss.id)
+            ) {
+                continue;
+            }
+
+            // Contact is tick 12 of a 32-tick melee clip in both phases.
+            if (tick - (recentMeleeStrike.get(boss.id)?.tick ?? -Infinity) < 20) continue;
+
+            // Safety recovery if world reloaded mid-throw, mid-teleport, mid-vortex, mid-slam, or mid-barrage
+            if (boss.getProperty("infected:throwing")) {
+                if (!activeThrows.has(boss.id)) {
+                    boss.triggerEvent("infected:finish_throw");
+                }
+                continue;
+            }
+            if (boss.getProperty("infected:teleporting")) {
+                if (!activeTeleports.has(boss.id)) {
+                    boss.triggerEvent("infected:finish_teleport");
+                }
+                continue;
+            }
+            if (boss.getProperty("infected:vortexing")) {
+                boss.triggerEvent("infected:finish_vortex");
+                continue;
+            }
+            if (boss.getProperty("infected:barraging")) {
+                boss.triggerEvent("infected:finish_barrage");
+                continue;
+            }
+            if (boss.getProperty("infected:slamming")) {
+                boss.triggerEvent("infected:finish_slam");
+                continue;
+            }
+
+            if (boss.getProperty("infected:roaring")) {
+                recordMove(boss.id, null, "Rampage Roar");
+                continue;
+            }
+            if (!boss.getProperty("infected:chasing")) {
+                recordMove(boss.id, null, "Stalking");
+                continue;
+            }
+            if (activeThrows.has(boss.id) || activeTeleports.has(boss.id)) continue;
+
+            // Priority target selection (Duel partner > high-HP rival bosses > players > mobs)
+            const partnerId = getDuelPartner(boss.id);
+            const priorityTarget = findBossTarget(boss, 48.0, partnerId);
+            const inBreather = tick < (specialBreatherUntil.get(boss.id) ?? 0);
+            const moveOrder = inBreather ? ["skydunk"] : chooseMoveOrder(boss, priorityTarget);
+
+            let started = false;
+            for (const move of moveOrder) {
+                if (move === "skydunk") {
+                    if (updateSkyDunk(boss, tick, priorityTarget, combatHelpers)) {
+                        recordMove(boss.id, "skydunk", "Sky-Dunk Intercept");
+                        setSpecialBreather(boss, tick, 44);
+                        started = true;
+                        break;
+                    }
+                } else if (move === "barrage") {
+                    if (updateBarrage(boss, tick, barrageHelpers)) {
+                        setSpecialBreather(boss, tick, 113);
+                        started = true;
+                        break;
+                    }
+                } else if (move === "vortex") {
+                    if (updateVortex(boss, tick, combatHelpers)) {
+                        recordMove(boss.id, "vortex", "Crystal Vortex");
+                        setSpecialBreather(boss, tick, 52);
+                        started = true;
+                        break;
+                    }
+                } else if (move === "slam") {
+                    if (updateSlam(boss, tick, combatHelpers)) {
+                        recordMove(boss.id, "slam", "Ground Slam");
+                        setSpecialBreather(boss, tick, 36);
+                        started = true;
+                        break;
+                    }
+                } else if (move === "teleport") {
+                    const nextTp = teleportCooldownUntil.get(boss.id) ?? 0;
+                    if (tick >= nextTp) {
+                        const tpCandidate = priorityTarget
+                            ? (() => {
+                                  const spot = findBehindTargetSpot(boss.dimension, boss, priorityTarget);
+                                  return spot ? { target: priorityTarget, spot } : findTeleportCandidate(boss);
+                              })()
+                            : findTeleportCandidate(boss);
+                        if (tpCandidate) {
+                            startBehindTeleport(boss, tpCandidate.target, tpCandidate.spot, tick);
+                            started = true;
+                            break;
+                        }
+                    }
+                } else if (move === "throw") {
+                    const nextThrow = throwCooldownUntil.get(boss.id) ?? 0;
+                    if (tick >= nextThrow) {
+                        const target =
+                            priorityTarget &&
+                            hasClearThrowLine(
+                                boss.dimension,
+                                { x: boss.location.x, y: boss.location.y + 3.1, z: boss.location.z },
+                                { x: priorityTarget.location.x, y: priorityTarget.location.y + 1.15, z: priorityTarget.location.z }
+                            )
+                                ? priorityTarget
+                                : findThrowTarget(boss);
+                        if (target) {
+                            startCrystalThrow(boss, target, tick);
+                            started = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!started) {
+                recordMove(boss.id, null, "Melee Assault");
+            }
+        } catch (error) {
+            warnOnce("Mutant Zombie",error);
         }
     }
 
@@ -1203,11 +1189,6 @@ world.afterEvents.entityHurt.subscribe((ev) => {
                     } catch {}
                 }
                 checkOverdrive(hurt, combatHelpers);
-                if (!hurt.getProperty("infected:persistent_locked")) {
-                    if (attacker && attacker.typeId === "minecraft:player") {
-                        hurt.triggerEvent("infected:lock_persistence");
-                    }
-                }
             }
             return;
         }

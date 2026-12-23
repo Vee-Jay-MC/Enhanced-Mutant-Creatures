@@ -1,3 +1,4 @@
+import { cameraShake, blockAt, supportsFeet } from "./runtime.js";
 import { system, EntityDamageCause, GameMode } from "@minecraft/server";
 
 // Phase 2 signature attack: Crystal Vortex Pull -> 360-degree Crystal Nova.
@@ -133,7 +134,7 @@ function spawnRingParticles(dim, origin, radius, points, particleId) {
         try {
             for (const dy of [0, 1, -1]) {
                 const floor = Math.floor(origin.y) + dy;
-                if (dim.getBlock({ x, y: floor - 1, z })?.isSolid && dim.getBlock({ x, y: floor, z })?.isAir) {
+                if (supportsFeet(blockAt(dim,{ x, y: floor - 1, z })) && blockAt(dim,{ x, y: floor, z })?.isAir) {
                     y = floor;
                     break;
                 }
@@ -216,7 +217,7 @@ function pullPulse(boss, stepIndex) {
 
             if (shakeOnThisPulse && target.typeId === "minecraft:player") {
                 try {
-                    target.runCommand("camerashake add @s 0.10 0.22 positional");
+                    cameraShake(target,"camerashake add @s 0.10 0.22 positional");
                 } catch {}
             }
         } catch {}
@@ -318,7 +319,7 @@ function detonateNova(boss, helpers = {}) {
     try {
         for (const p of dim.getEntities({ location: origin, maxDistance: 18, type: "minecraft:player" })) {
             try {
-                p.runCommand("camerashake add @s 0.45 0.5 positional");
+                cameraShake(p,"camerashake add @s 0.45 0.5 positional");
             } catch {}
         }
     } catch {}

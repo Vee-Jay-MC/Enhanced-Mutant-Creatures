@@ -1,3 +1,4 @@
+import { cameraShake, blockAt, supportsFeet } from "./runtime.js";
 import { system, EntityDamageCause, GameMode } from "@minecraft/server";
 
 // Anti-Air Boss Killer: Sky-Dunk Intercept.
@@ -88,19 +89,19 @@ function findAirWarpSpot(dim, targetLoc) {
     for (const dy of [2, 1, 0, 3]) {
         let clear = true;
         try {
-            for (let h = 0; h < 3; h++) {
-                const blk = dim.getBlock({ x: tx, y: ty + dy + h, z: tz });
-                if (blk && !blk.isAir) {
+            for (let h = 0; h < 4; h++) {
+                const blk = blockAt(dim,{ x: tx, y: ty + dy + h, z: tz });
+                if (!blk?.isAir) {
                     clear = false;
                     break;
                 }
             }
-        } catch {}
+        } catch { clear=false; }
         if (clear) {
             return { x: targetLoc.x, y: targetLoc.y + dy, z: targetLoc.z };
         }
     }
-    return { x: targetLoc.x, y: targetLoc.y + 0.5, z: targetLoc.z };
+    return null;
 }
 
 function findGroundUnder(dim, loc) {
@@ -109,9 +110,9 @@ function findGroundUnder(dim, loc) {
     const startY = Math.floor(loc.y);
     try {
         for (let y = startY; y >= startY - 28; y--) {
-            const below = dim.getBlock({ x: bx, y: y - 1, z: bz });
-            const at = dim.getBlock({ x: bx, y, z: bz });
-            if (below?.isSolid && (!at || at.isAir)) {
+            const below = blockAt(dim,{ x: bx, y: y - 1, z: bz });
+            const at = blockAt(dim,{ x: bx, y, z: bz });
+            if (supportsFeet(below) && at?.isAir) {
                 return { x: loc.x, y, z: loc.z };
             }
         }
@@ -291,7 +292,7 @@ function detonateCrater(boss, primaryTarget, groundLoc, helpers) {
     try {
         for (const p of dim.getEntities({ location: groundLoc, maxDistance: 24, type: "minecraft:player" })) {
             try {
-                p.runCommand("camerashake add @s 0.42 0.45 positional");
+                cameraShake(p,"camerashake add @s 0.42 0.45 positional");
             } catch {}
         }
     } catch {}
@@ -359,10 +360,11 @@ export function updateSkyDunk(boss, tick, target, helpers = {}) {
             }
             const curTLoc = target.location;
             const warpSpot = findAirWarpSpot(dim, curTLoc);
+            if (!warpSpot || target.dimension?.id!==dim.id) return finish(boss,id,state);
             const departLoc = boss.location;
 
             dim.spawnParticle("infected:teleport_afterimage", { x: departLoc.x, y: departLoc.y + 0.1, z: departLoc.z });
-            boss.tryTeleport(warpSpot, { checkForBlocks: false, keepVelocity: false });
+            if (!boss.tryTeleport(warpSpot, { checkForBlocks: true, keepVelocity: false })) return finish(boss,id,state);
             helpers.faceTarget?.(boss, curTLoc);
             boss.triggerEvent("infected:start_slam");
 

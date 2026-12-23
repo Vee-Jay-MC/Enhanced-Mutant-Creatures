@@ -1,3 +1,4 @@
+import { cameraShake } from "./runtime.js";
 import { system, EntityDamageCause, GameMode } from "@minecraft/server";
 
 // Phase 3 "Crystal Cataclysm" Last Stand (<= 15% HP, once per fight) + Non-Griefing Death Implosion.
@@ -209,7 +210,7 @@ export function triggerOverdrive(boss, helpers = {}) {
     try {
         for (const p of dim.getEntities({ location: origin, maxDistance: 28, type: "minecraft:player" })) {
             try {
-                p.runCommand("camerashake add @s 0.55 0.7 positional");
+                cameraShake(p,"camerashake add @s 0.55 0.7 positional");
             } catch {}
         }
     } catch {}
@@ -256,7 +257,7 @@ export function triggerDeathImplosion(boss) {
     try {
         for (const p of dim.getEntities({ location: origin, maxDistance: 28, type: "minecraft:player" })) {
             try {
-                p.runCommand("camerashake add @s 0.48 0.65 positional");
+                cameraShake(p,"camerashake add @s 0.48 0.65 positional");
             } catch {}
         }
     } catch {}

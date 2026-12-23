@@ -1,3 +1,4 @@
+import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath, held } from "./battle_tools.js";
 import { ticks, POSES, LOOPS, CONTACTS, BLOWS, WARPS, GRIPS, PALM, TOSSES, LOOKS, CASTS, BEATS } from "./enderman_clips.js";
@@ -59,9 +60,9 @@ export const GRAB={ chance:.3, snatch:.3, rest:160, range:6.5, maxHp:150, catch:
 export const THROW={ speed:1.15, from:7, range:28, hit:30, splash:16, radius:2.6, self:20, travel:7, lift:.55, drop:24, rise:1.3 };
 // Torn-out blocks. range: how far it throws. shard: crushed block, a short shotgun blast.
 // sore: damage taken while loading that makes it raise the blocks as a shield; shatter: damage that breaks the shield.
-// Dug holes close again after heal ticks. Nothing is dug while arena griefing is off.
+// Choose a visual replica from the surface under each hand.
 export const BLOCK={ range:28, single:30, volley:15, splash:8, radius:1.8, speed:1.5, gravity:.05,
-    shard:22, cone:8, bash:12, sore:20, shatter:45, heal:400 };
+    shard:22, cone:8, bash:12, sore:20, shatter:45 };
 // Ender and void spells. range: how far away a target can be.
 export const VOID={ range:26,
     blast:{ power:36, splash:14, radius:3, speed:1.25, turn:.05 }, bolt:{ power:9, splash:0, radius:0, speed:1.5, turn:.12 },
@@ -122,7 +123,7 @@ const CRIES={ quad_barrage_start:9, four_arm_slam:12, spinning_lariat:9, combo_f
 const HIDDEN=new Set(["teleport_out","teleport_dodge"]);
 const REACT=/^(hurt_|stagger_|knockback|stun_|guard_|spell_break|water_hurt)/;
 const DODGEABLE=/^(combat_idle|combat_walk|walk_backward|strafe_left|strafe_right|run|run_start)$/;
-const states=new Map(), launches=new Map(), thrown=new Map(), rocks=new Map(), bolts=new Map(), holes=new Map(), pools=new Map();
+const states=new Map(), launches=new Map(), thrown=new Map(), rocks=new Map(), bolts=new Map(), pools=new Map();
 
 // --- maths and world helpers ---------------------------------------------------------------
 const choose=list=>list[Math.floor(Math.random()*list.length)];
@@ -157,19 +158,19 @@ function voice(s,name,pitch,volume) {
     Object.assign(s,{rank,spoke:now,hush:now+length,murmur:now+Math.floor((MURMUR[0]+Math.random()*MURMUR[1])*(s.engaged?.5:1))});
     cry(s,name,pitch,volume);
 }
-function fx(dim,name,at) { try { dim.spawnParticle(name,at); } catch {} }
+function fx(dim,name,at) { try { if (decorativeFx(arenaState.effects,dim,name,at)) dim.spawnParticle(name,at); } catch {} }
 function shake(s,power,time) {
     const {dimension:dim,location}=s.boss;
     for (const p of dim.getEntities({type:"minecraft:player",location,maxDistance:14}))
-        try { p.runCommand(`camerashake add @s ${power} ${time} positional`); } catch {}
+        try { cameraShake(p,`camerashake add @s ${power} ${time} positional`); } catch {}
 }
 const chunkUnavailable=error=>error?.name==="LocationInUnloadedChunkError" || String(error).startsWith("LocationInUnloadedChunkError:");
 function accessible(dim,p) {
-    try { return dim.getBlock(p)!==undefined; }
+    try { return blockAt(dim,p)!==undefined; }
     catch (error) { if (chunkUnavailable(error)) return false; throw error; }
 }
 function wall(dim,from,dir,reach) {
-    const hit=dim.getBlockFromRay(from,dir,{maxDistance:reach,includePassableBlocks:false});
+    const hit=terrainRay(dim,from,dir,{maxDistance:reach,includePassableBlocks:false});
     return hit ? length(diff(add(hit.block.location,hit.faceLocation),from)) : reach;
 }
 // Probed above a one-block step, which it walks straight over.
@@ -178,7 +179,7 @@ const clearance=(b,dir,reach)=>Math.min(...[1.6,3.4,4.8].map(h=>wall(b.dimension
 function groundAt(dim,p) {
     const x=Math.floor(p.x), y=Math.floor(p.y), z=Math.floor(p.z);
     for (let dy=1;dy>=-4;dy--) {
-        const below=dim.getBlock({x,y:y+dy-1,z}), at=dim.getBlock({x,y:y+dy,z});
+        const below=blockAt(dim,{x,y:y+dy-1,z}), at=blockAt(dim,{x,y:y+dy,z});
         if (!below || !at || below.typeId?.includes("lava") || at.typeId?.includes("lava")) return null;
         if (below.isAir===false && below.isLiquid!==true && at.isAir!==false) return dy;
     }
@@ -454,10 +455,10 @@ function landing(s,e,clip,away=ARRIVE[clip]) {
 }
 // Dry ground with headroom below p.
 function foothold(dim,p,depth,room) {
-    const floor=dim.getBlockFromRay(p,{x:0,y:-1,z:0},{maxDistance:depth,includePassableBlocks:false});
+    const floor=terrainRay(dim,p,{x:0,y:-1,z:0},{maxDistance:depth,includePassableBlocks:false});
     if (!floor) return null;
     const spot={x:p.x,y:floor.block.location.y+1,z:p.z};
-    if (spot.y>p.y || dim.getBlock(spot)?.isLiquid!==false) return null;
+    if (spot.y>p.y || blockAt(dim,spot)?.isLiquid!==false) return null;
     return [[0,0],[.9,.9],[.9,-.9],[-.9,.9],[-.9,-.9]].every(([x,z])=>wall(dim,{x:spot.x+x,y:spot.y+1.05,z:spot.z+z},{x:0,y:1,z:0},room)>=room)?spot:null;
 }
 // Nearest way out of the water.
@@ -465,9 +466,9 @@ function shore(b) {
     const dim=b.dimension, o=b.location;
     for (const r of [4,7,10,14,18,23]) for (let i=0;i<12;i++) {
         const p={x:o.x+r*Math.cos(i*Math.PI/6),y:o.y+9,z:o.z+r*Math.sin(i*Math.PI/6)};
-        if (!accessible(dim,p) || dim.getBlock(p)?.isAir===false) continue;
+        if (!accessible(dim,p) || blockAt(dim,p)?.isAir===false) continue;
         const spot=foothold(dim,p,14,4.2);
-        if (spot && dim.getBlock({...spot,y:spot.y-1})?.typeId?.includes("lava")!==true) return spot;
+        if (spot && blockAt(dim,{...spot,y:spot.y-1})?.typeId?.includes("lava")!==true) return spot;
     }
     return null;
 }
@@ -561,7 +562,7 @@ function finisher(s) {
     if (beside && (!s.mark || s.mark.id!==s.target?.id || Math.random()<.5)) { s.mark=beside; return "grab_slam"; }
     return s.mark?"grab_throw":choose(["grab_slam","grab_throw_up","grab_throw"]);
 }
-const clearSpot=(dim,p)=>[0,1].every(dy=>{ const c=dim.getBlock({x:Math.floor(p.x),y:Math.floor(p.y)+dy,z:Math.floor(p.z)}); return !!c && c.isAir!==false; });
+const clearSpot=(dim,p)=>[0,1].every(dy=>{ const c=blockAt(dim,{x:Math.floor(p.x),y:Math.floor(p.y)+dy,z:Math.floor(p.z)}); return !!c && c.isAir!==false; });
 // The only way a victim leaves the hand. Always puts them somewhere they fit.
 function release(s) {
     const g=s.grab;
@@ -671,7 +672,7 @@ function fly(l) {
 }
 function updateThrown() {
     for (const [id,l] of thrown) {
-        try { if (fly(l)) continue; } catch (error) { if (!chunkUnavailable(error)) console.warn("Mutant Enderman throw: "+error); }
+        try { if (fly(l)) continue; } catch (error) { if (!chunkUnavailable(error)) warnOnce("Mutant Enderman throw",error); }
         thrown.delete(id);
     }
 }
@@ -706,41 +707,23 @@ function setBlocks(s,mask) {
     s.blocks=mask;
     s.boss.setProperty("infected:blocks",mask);
 }
-// Take the ground under each hand. Returns what it looks like.
-function dig(s,row) {
+// Copy the surface appearance without changing terrain.
+function sampleTerrain(s,row) {
     const b=s.boss, dim=b.dimension;
     let look=-1;
     for (const [,at] of row.slice(1)) {
-        const p=bodyPoint(b,at), hit=dim.getBlockFromRay({x:p.x,y:b.location.y+1.9,z:p.z},{x:0,y:-1,z:0},{maxDistance:6,includePassableBlocks:false});
+        const p=bodyPoint(b,at), hit=terrainRay(dim,{x:p.x,y:b.location.y+1.9,z:p.z},{x:0,y:-1,z:0},{maxDistance:6,includePassableBlocks:false});
         if (!hit) continue;
         const cell={...hit.block.location};
-        let block=dim.getBlock(cell);
-        if (/snow_layer|carpet|leaf_litter|petals/.test(block?.typeId)) block=dim.getBlock({...cell,y:--cell.y});
+        let block=blockAt(dim,cell);
+        if (/snow_layer|carpet|leaf_litter|petals/.test(block?.typeId)) block=blockAt(dim,{...cell,y:--cell.y});
         if (!block || block.isAir) continue;
         const id=block.typeId.replace(/^.*:/,"");
         const kind=looks.findIndex(r=>r.test(id)), top={x:cell.x+.5,y:cell.y+1,z:cell.z+.5};
         if (look<0) look=kind;
         fx(dim,"infected:slam_dirt_impact",top);
-        const key=[dim.id,cell.x,cell.y,cell.z].join();
-        if (!arenaState.griefingEnabled || !LOOKS[kind][2] || holes.has(key) || dim.getBlock({...cell,y:cell.y+1})?.isAir!==true || dim.getEntities({location:top,maxDistance:1.4,excludeFamilies:["inanimate"]}).length) continue;
-        holes.set(key,{dim,cell,permutation:block.permutation,due:system.currentTick+BLOCK.heal});
-        block.setType("minecraft:air");
     }
     return Math.max(0,look);
-}
-function healHoles() {
-    for (const [key,h] of holes) {
-        if (system.currentTick<h.due) continue;
-        try {
-            const block=h.dim.getBlock(h.cell);
-            if (!block) continue; // wait until the area is loaded again
-            if (block.isAir || block.isLiquid) {
-                if (h.dim.getEntities({location:{x:h.cell.x+.5,y:h.cell.y+.2,z:h.cell.z+.5},maxDistance:1.3}).length) continue;
-                block.setPermutation(h.permutation);
-            }
-            holes.delete(key);
-        } catch (error) { if (!chunkUnavailable(error)) holes.delete(key); }
-    }
 }
 // Let go of the block in one hand. Without a power it just drops.
 function toss(s,[hand,at],power,foe,side=0) {
@@ -775,8 +758,10 @@ function inPath(s,dim,p,v,width) {
 }
 // True while the block is still flying.
 function advance(r) {
-    const {s,body,p,v,power}=r, dim=body.dimension;
-    if (!body.isValid() || ++r.age>90 || !accessible(dim,add(p,v))) return false;
+    const {s,body,p,v,power}=r;
+    if (!body.isValid() || ++r.age>90) return false;
+    const dim=body.dimension;
+    if (!accessible(dim,add(p,v))) return false;
     const n=length(v), free=n>.01?wall(dim,p,scale(v,1/n),n+.4)-.4:0, stop=n>.01 && free<n, k=stop?Math.max(0,free)/n:1, next=add(p,scale(v,k));
     if (power && s.boss.isValid()) {
         const hit=inPath(s,dim,p,scale(v,k),.75);
@@ -801,7 +786,7 @@ function shatter({s,body,power},at,victim) {
 }
 function updateRocks() {
     for (const [id,r] of rocks) {
-        try { if (advance(r)) continue; } catch (error) { if (!chunkUnavailable(error)) console.warn("Mutant Enderman block: "+error); }
+        try { if (advance(r)) continue; } catch (error) { if (!chunkUnavailable(error)) warnOnce("Mutant Enderman block",error); }
         rocks.delete(id);
         try { r.body.remove(); } catch {}
     }
@@ -835,7 +820,7 @@ function blockBeat(s,t) {
     }
     if (i<0) return;
     if (a.startsWith("block_pickup")) {
-        s.look=dig(s,row); s.sore=0; s.braced=false;
+        s.look=sampleTerrain(s,row); s.sore=0; s.braced=false;
         b.setProperty("infected:block_look",s.look);
         setBlocks(s,row.length>2?15:1);
         cry(s,"dig.stone",.5,2.5); cry(s,"ender_slam",1.2,1.6); shake(s,row.length>2?.4:.2,.3);
@@ -930,7 +915,7 @@ function glide(m) {
 }
 function updateBolts() {
     for (const [id,m] of bolts) {
-        try { if (glide(m)) continue; } catch (error) { if (!chunkUnavailable(error)) console.warn("Mutant Enderman bolt: "+error); }
+        try { if (glide(m)) continue; } catch (error) { if (!chunkUnavailable(error)) warnOnce("Mutant Enderman bolt",error); }
         bolts.delete(id);
     }
 }
@@ -1670,10 +1655,11 @@ function adopt(b) {
 }
 world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage,damageSource:source})=>{
     const s=states.get(b?.id);
-    if (s?.dead || b?.isValid() && b.typeId===ENDERMAN && b.getProperty("infected:dying")) return;
+    if (!b?.isValid()) return;
+    if (s?.dead || b.typeId===ENDERMAN && b.getProperty("infected:dying")) return;
     if (s?.grab) s.burden+=damage;
     if (s) s.sore+=damage;
-    if (s && source?.damagingEntity) {
+    if (s && source?.damagingEntity?.isValid()) {
         const foe=source.damagingEntity;
         s.grudge.set(foe.id,system.currentTick);
         const bolt=source.damagingProjectile, d=hdist(foe.location,b.location), mind=s.minds.get(foe.id);
@@ -1714,18 +1700,16 @@ system.afterEvents.scriptEventReceive.subscribe(({id,message})=>{
 });
 system.runInterval(()=>{
     const seen=new Set();
-    for (const id of ["overworld","nether","the_end"]) {
-        const dim=world.getDimension(id);
-        for (const b of dim.getEntities({type:ENDERMAN})) {
-            seen.add(b.id);
-            try {
-                if (!(b.getComponent("minecraft:health")?.currentValue>0)) continue;
-                const s=states.get(b.id) ?? adopt(b);
-                s.boss=b;
-                if (accessible(dim,b.location)) tickBoss(s);
-            } catch (error) {
-                if (!chunkUnavailable(error)) console.warn("Mutant Enderman: "+error+"\n"+(error?.stack ?? ""));
-            }
+    for (const b of loadedBosses(ENDERMAN)) {
+        seen.add(b.id);
+        try {
+            const dim=b.dimension;
+            if (!(b.getComponent("minecraft:health")?.currentValue>0)) continue;
+            const s=states.get(b.id) ?? adopt(b);
+            s.boss=b;
+            if (accessible(dim,b.location)) tickBoss(s);
+        } catch (error) {
+            if (!chunkUnavailable(error)) warnOnce("Mutant Enderman",error);
         }
     }
     for (const [id,s] of states) {
@@ -1736,6 +1720,7 @@ system.runInterval(()=>{
     updateThrown();
     updateRocks();
     updateBolts();
-    healHoles();
     flushPools();
 },1);
+
+export function endermanStats() { return `rocks ${rocks.size}, void bolts ${bolts.size}, throws ${thrown.size}`; }

@@ -86,7 +86,7 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
     const math=Object.create(Math,{random:{value:()=>sim.random()}});
     for (const k of Object.getOwnPropertyNames(Math)) if (k!=="random") Object.defineProperty(math,k,{value:Math[k]});
     sim.apis=scripts.map(({files,names})=>Function("world","system","GameMode","EntityDamageCause","arenaState","applyBossScaling","getDuelPartner","handleDuelDeath","held","Math","console",
-        files.map(f=>fs.readFileSync(path.join(dir,f),"utf8")).join("\n").replace(/^import .*;/gm,"").replaceAll("export ","")+
+        ["runtime.js",...files].map(f=>fs.readFileSync(path.join(dir,f),"utf8")).join("\n").replace(/^import .*;/gm,"").replaceAll("export ","")+
         "\nreturn {"+names+"};"
     )(world,sim.system,{creative:"creative",spectator:"spectator"},{entityAttack:"entityAttack",entityExplosion:"entityExplosion"},sim.arena,
         b=>sim.scaled.push(b.id),id=>sim.duels.get(id) ?? null,b=>sim.duelDeaths.push(b.id),sim.held,

@@ -22,7 +22,9 @@
         },
         "minecraft:herd": {
           "min_size": 1,
-          "max_size": 1
+          "max_size": 1,
+          "event": "infected:natural_spawn",
+          "event_skip_count": 0
         },
         "minecraft:density_limit": {
           "surface": 1
