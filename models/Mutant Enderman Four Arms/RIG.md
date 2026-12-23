@@ -228,6 +228,19 @@ These times and the energy points live in `CASTS` in the exporter. Check with `p
 
 These times live in `BEATS` in the exporter. Check with `python scripts/check_melee.py react`.
 
+## Phase and death library
+
+`python scripts/phase.py --save` rebuilds these 3 clips. Run it after `react.py`.
+
+| Clip | Seconds | Starts / ends on | Moments |
+|---|---:|---|---|
+| enrage | 2.80 | stance / stance | roar 1.00 (phase 2, 60% health) |
+| awaken | 3.80 | stance / stance | rises, blast 2.30, lands 3.03 (phase 3, 30% health) |
+| death | 5.80 | stance / folded into nothing | flickers 0.90, 1.88, 3.34; knees 2.37; light 3.70; gone 5.10 |
+
+These times live in `BEATS` in the exporter, which also writes the death timer into the server entity and one texture
+per phase (`skins()`: burning crystals, then void light in the armor). Check with `python scripts/check_melee.py phase`.
+
 ## Minecraft export
 
 From the repository root, after changing the model or clips:

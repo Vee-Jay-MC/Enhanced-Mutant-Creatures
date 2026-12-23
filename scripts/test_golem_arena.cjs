@@ -24,4 +24,9 @@ send("enrage"); assert.match(hud(),/P2 OVERDRIVE/);
 send("overdrive"); assert.match(hud(),/P3 CRITICAL/); send("overdrive");
 assert.deepEqual(events,["infected:enrage","infected:enter_critical"],"forced once");
 send("heal"); assert.equal(events.at(-1),"infected:reset_boss");
+// The enderman's last phase is forced the same way and has its own HUD line.
+golem.typeId="infected:mutant_enderman"; for (const k of Object.keys(props)) delete props[k]; events.length=0;
+const other=()=>{ tools.updateSpectatorHud([golem],{endermanLabel:()=>"void beam"}); return bars.at(-1); };
+{ const get=world.getDimension; world.getDimension=n=>({getEntities:({type})=>n==="overworld" && type===golem.typeId?[golem]:[]});
+  assert.match(other(),/P1.*void beam/); send("enrage"); assert.match(other(),/P2 ENRAGED/); send("overdrive"); assert.match(other(),/P3 VOID/); send("overdrive"); assert.deepEqual(events,["infected:enrage","infected:enter_critical"]); world.getDimension=get; }
 console.log("PASS: Golem arena scaling, forced phases, heal, griefing toggle and HUD");

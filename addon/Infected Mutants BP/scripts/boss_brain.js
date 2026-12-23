@@ -77,6 +77,7 @@ export function selectPriorityTarget(boss, candidates, duelPartnerId = null) {
     let bestScore = Infinity;
     for (const candidate of candidates) {
         if (!candidate || candidate.id === boss.id || !isValidTarget(candidate)) continue;
+        if (candidate.getProperty?.("infected:dying")) continue; // its death scene is already playing
         const s = scoreTarget(boss, candidate, duelPartnerId);
         if (s < bestScore) {
             bestScore = s;

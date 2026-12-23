@@ -9,6 +9,8 @@
       },
       "textures": {
         "default": "textures/entity/mutant_enderman",
+        "enraged": "textures/entity/mutant_enderman_enraged",
+        "void": "textures/entity/mutant_enderman_void",
         "grass_side": "textures/blocks/grass_side_carried",
         "grass_cap": "textures/blocks/grass_carried",
         "dirt_side": "textures/blocks/dirt",
@@ -177,6 +179,9 @@
         "guard_break": "animation.infected_mutant_enderman.guard_break",
         "spell_break": "animation.infected_mutant_enderman.spell_break",
         "water_hurt": "animation.infected_mutant_enderman.water_hurt",
+        "enrage": "animation.infected_mutant_enderman.enrage",
+        "awaken": "animation.infected_mutant_enderman.awaken",
+        "death": "animation.infected_mutant_enderman.death",
         "actions": "controller.animation.infected_mutant_enderman"
       },
       "scripts": {

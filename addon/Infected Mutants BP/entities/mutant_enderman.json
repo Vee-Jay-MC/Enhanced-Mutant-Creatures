@@ -21,7 +21,7 @@
           "type": "int",
           "range": [
             0,
-            119
+            122
           ],
           "default": 0,
           "client_sync": true
@@ -42,6 +42,21 @@
             17
           ],
           "default": 0,
+          "client_sync": true
+        },
+        "infected:enraged": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:critical": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:dying": {
+          "type": "bool",
+          "default": false,
           "client_sync": true
         }
       }
@@ -162,6 +177,16 @@
           {
             "cause": "fall",
             "deals_damage": "no"
+          },
+          {
+            "on_damage": {
+              "filters": {
+                "test": "has_damage",
+                "value": "fatal"
+              },
+              "event": "infected:start_dying"
+            },
+            "deals_damage": "no"
           }
         ]
       }
@@ -169,8 +194,96 @@
     "events": {
       "infected:reset_boss": {
         "set_property": {
-          "infected:reset": true
+          "infected:reset": true,
+          "infected:enraged": false,
+          "infected:critical": false
         }
+      },
+      "infected:enrage": {
+        "set_property": {
+          "infected:enraged": true
+        }
+      },
+      "infected:enter_critical": {
+        "set_property": {
+          "infected:enraged": true,
+          "infected:critical": true
+        }
+      },
+      "infected:start_dying": {
+        "add": {
+          "component_groups": [
+            "infected:dying"
+          ]
+        },
+        "set_property": {
+          "infected:dying": true,
+          "infected:blocks": 0,
+          "infected:pose": 122
+        }
+      },
+      "infected:die": {
+        "remove": {
+          "component_groups": [
+            "infected:dying"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:cleanup"
+          ]
+        },
+        "queue_command": {
+          "command": [
+            "loot spawn ~ ~0.5 ~ loot \"entities/mutant_enderman\""
+          ]
+        }
+      },
+      "infected:despawn": {
+        "add": {
+          "component_groups": [
+            "infected:dead"
+          ]
+        }
+      }
+    },
+    "component_groups": {
+      "infected:dying": {
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "cause": "all",
+              "deals_damage": "no"
+            }
+          ]
+        },
+        "minecraft:timer": {
+          "time": 5.9,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:die"
+          }
+        }
+      },
+      "infected:cleanup": {
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "cause": "all",
+              "deals_damage": "no"
+            }
+          ]
+        },
+        "minecraft:timer": {
+          "time": 0.15,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:despawn"
+          }
+        }
+      },
+      "infected:dead": {
+        "minecraft:instant_despawn": {}
       }
     }
   }

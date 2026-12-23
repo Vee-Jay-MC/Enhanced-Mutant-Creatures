@@ -49,6 +49,7 @@ const ironGolem = {
 
 // High-HP Warden beats closer pig!
 assert.equal(brain.selectPriorityTarget(brainBoss, [pig, warden, ironGolem]).id, "warden");
+assert.equal(brain.selectPriorityTarget(brainBoss, [pig, { ...warden, getProperty: (k) => k === "infected:dying" }, ironGolem]).id, "golem", "ignores a dying rival");
 // Duel partner beats everyone!
 assert.equal(brain.selectPriorityTarget(brainBoss, [pig, warden, ironGolem], "golem").id, "golem");
 

@@ -38,6 +38,7 @@ BLEND = {"idle": .15, "walk": .12, "run": .12, "spawn": 0, "turn_left": .05, "tu
          "teleport_out": 0, "teleport_dodge": 0}
 # Keys closer than this to the line between their neighbours are dropped (degrees, units, factor).
 TOLERANCE = {"rotation": .04, "position": .01, "scale": .002}
+PLATES = ("Cuirass", "Plackart", "Abdominal", "Pauldron", "Bracer", "Greave", "Helm", "Debris whorl", "Hand guard", "Side plate", "Tasset", "Pectoral")
 GLOWING = {"Eye", "Maw", "Radiant palate", "Mouth rear", "Mouth lining"}
 
 # Contact windows in seconds and the limbs that connect. A list holds one window per blow.
@@ -94,7 +95,10 @@ CASTS = {"ender_charge_start": [(.62, "core")], "ender_charge_loop": [(0, "core"
          "void_vortex_start": [(.83, "core")], "void_vortex_end": [(.43, "core")], "summon_minions": [(1.1, "core")],
          "ender_scream": [(.7, "mouth"), (1.2, "mouth"), (1.7, "mouth")], "void_explosion": [(1.5, "core")]}
 # Damage reactions: seconds at which something lands: knees or hands on the ground, the counter, the roar.
-BEATS = {"knockback": [.33], "stagger_heavy": [.67], "stun_start": [.93], "stun_end": [.87], "guard_counter": [.3], "guard_break": [.97], "water_hurt": [.13, .37, .6]}
+BEATS = {"knockback": [.33], "stagger_heavy": [.67], "stun_start": [.93], "stun_end": [.87], "guard_counter": [.3], "guard_break": [.97], "water_hurt": [.13, .37, .6],
+         "enrage": [1.0], "awaken": [2.3, 3.03],
+         # hit, flicker, hit, flicker, knees, flicker, light breaks out, gone
+         "death": [.13, .9, 1.17, 1.88, 2.37, 3.34, 3.7, 5.1]}
 # Moments inside a clip when the body is invisible and the entity may be moved.
 WARPS = {"teleport_chain": [.7, 1.35]}
 
@@ -271,6 +275,33 @@ def texture(model):
     return Image.fromarray(px), int(glow.sum())
 
 
+def skins(model):
+    """The look of each phase: as built, burning crystals, and void light in the seams of the armor."""
+    base = np.array(texture(model)[0])
+    areas = {True: np.zeros(base.shape[:2], bool), False: np.zeros(base.shape[:2], bool)}
+    for e in model["elements"]:
+        crystal = e["name"].startswith("Crystal")
+        if not crystal and not e["name"].startswith(PLATES):
+            continue
+        for f in e["faces"].values():
+            if f.get("texture") is None:
+                continue
+            u = f["uv"]
+            x, y = sorted((u[0], u[2])), sorted((u[1], u[3]))
+            areas[crystal][int(np.floor(y[0])):int(np.ceil(y[1])), int(np.floor(x[0])):int(np.ceil(x[1]))] = True
+    solid = base[..., 3] == 255
+    enraged = base.copy()
+    burn = areas[True] & solid
+    enraged[burn, :3] = np.clip(enraged[burn, :3] * 1.25 + (25, 5, 35), 0, 255)
+    enraged[burn, 3] = 6
+    void, shade = enraged.copy(), base[..., :3].mean(-1)
+    plate = areas[False] & ~areas[True] & solid
+    dark = plate & (shade <= np.percentile(shade[plate], 14))
+    void[dark, :3] = np.array([150, 40, 225]) + np.outer(shade[dark] / max(1, shade[dark].max()), (60, 55, 30))
+    void[dark, 3] = 6
+    return {"default": Image.fromarray(base), "enraged": Image.fromarray(enraged), "void": Image.fromarray(void)}
+
+
 def controllers(poses):
     states = {}
     for i, a in enumerate(poses):
@@ -334,13 +365,15 @@ def client(poses):
     textures, geometry, renders = block_looks("held")
     entity = {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": "infected:" + NAME, "materials": {"default": "entity_emissive_alpha", "block": "entity"},
-        "textures": {"default": "textures/entity/" + NAME, **textures}, "geometry": {"default": "geometry." + ART, **geometry},
+        "textures": {"default": "textures/entity/" + NAME, "enraged": f"textures/entity/{NAME}_enraged", "void": f"textures/entity/{NAME}_void", **textures}, "geometry": {"default": "geometry." + ART, **geometry},
         "render_controllers": [render, *renders],
         "animations": {**{p: PREFIX + p for p in poses}, "actions": "controller.animation." + ART},
         "scripts": {"animate": ["actions"]},
         "spawn_egg": {"base_color": "#17131C", "overlay_color": "#D65CFF"}}}}
     body = {"format_version": "1.8.0", "render_controllers": {render: {
-        "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}}}
+        "arrays": {"textures": {"Array.skin": ["Texture.default", "Texture.enraged", "Texture.void"]}},
+        "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
+        "textures": ["Array.skin[q.property('infected:enraged') + q.property('infected:critical')]"]}}}
     return entity, body
 
 
@@ -387,8 +420,9 @@ def main():
     assert set(old) <= set(names), "a shipped pose disappeared"
     poses = old + [n for n in names if n not in old]
     dump(rp / f"models/entity/{NAME}.geo.json", geo)
-    image, glow = texture(model)
-    image.save(rp / f"textures/entity/{NAME}.png")
+    glow = texture(model)[1]
+    for look, image in skins(model).items():
+        image.save(rp / f"textures/entity/{NAME}{'' if look == 'default' else '_' + look}.png")
     dump(rp / f"animations/{NAME}.animation.json", {"format_version": "1.8.0", "animations": clips})
     dump(rp / f"animation_controllers/{NAME}.animation_controllers.json",
          {"format_version": "1.10.0", "animation_controllers": controllers(poses)})
@@ -408,6 +442,27 @@ def main():
         data["minecraft:entity"]["description"]["properties"].update({
             "infected:blocks": {"type": "int", "range": [0, 15], "default": 0, "client_sync": True},
             "infected:block_look": {"type": "int", "range": [0, len(LOOKS) - 1], "default": 0, "client_sync": True}})
+        flag = {"type": "bool", "default": False, "client_sync": True}
+        data["minecraft:entity"]["description"]["properties"].update({"infected:enraged": flag, "infected:critical": flag, "infected:dying": flag})
+        # A fatal hit starts the death scene instead; the timer ends it even if the script is not running.
+        rooted = {"minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]}}
+        timer = lambda t, event: {"minecraft:timer": {"time": t, "looping": False, "time_down_event": {"event": event}}}
+        data["minecraft:entity"]["component_groups"] = {
+            "infected:dying": {**rooted, **timer(round(clips[PREFIX + "death"]["animation_length"] + .1, 2), "infected:die")},
+            "infected:cleanup": {**rooted, **timer(.15, "infected:despawn")}, "infected:dead": {"minecraft:instant_despawn": {}}}
+        data["minecraft:entity"]["components"]["minecraft:damage_sensor"] = {"triggers": [
+            {"on_damage": {"filters": {"test": "is_family", "subject": "other", "value": NAME}}, "deals_damage": "no"},
+            {"cause": "fall", "deals_damage": "no"},
+            {"on_damage": {"filters": {"test": "has_damage", "value": "fatal"}, "event": "infected:start_dying"}, "deals_damage": "no"}]}
+        off = {"infected:enraged": False, "infected:critical": False}
+        data["minecraft:entity"]["events"] = {
+            "infected:reset_boss": {"set_property": {"infected:reset": True, **off}},
+            "infected:enrage": {"set_property": {"infected:enraged": True}},
+            "infected:enter_critical": {"set_property": {"infected:enraged": True, "infected:critical": True}},
+            "infected:start_dying": {"add": {"component_groups": ["infected:dying"]}, "set_property": {"infected:dying": True, "infected:blocks": 0, "infected:pose": poses.index("death")}},
+            "infected:die": {"remove": {"component_groups": ["infected:dying"]}, "add": {"component_groups": ["infected:cleanup"]},
+                             "queue_command": {"command": [f"loot spawn ~ ~0.5 ~ loot \"entities/{NAME}\""]}},
+            "infected:despawn": {"add": {"component_groups": ["infected:dead"]}}}
         write_file(server, data)
     print(f"Enderman: {len(poses)} poses, {glow} glowing pixels")
 

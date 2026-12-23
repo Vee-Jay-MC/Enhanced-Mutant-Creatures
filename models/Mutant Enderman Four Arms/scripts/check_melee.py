@@ -5,9 +5,9 @@ from check_motion import *
 import sys
 from melee import CLIPS,P0,SETUP
 from combos import NAMES
-import teleport, grab, block, void, react
-# "combos", "teleport", "grab", "block", "void" or "react" checks that library instead of the basic melee.
-TODO=NAMES if "combos" in sys.argv else teleport.NAMES if "teleport" in sys.argv else grab.NAMES if "grab" in sys.argv else block.NAMES if "block" in sys.argv else void.NAMES if "void" in sys.argv else react.NAMES if "react" in sys.argv else [n for n in CLIPS if n not in NAMES+teleport.NAMES+grab.NAMES+block.NAMES+void.NAMES+react.NAMES]
+import teleport, grab, block, void, react, phase
+# "combos", "teleport", "grab", "block", "void", "react" or "phase" checks that library instead of the basic melee.
+TODO=NAMES if "combos" in sys.argv else teleport.NAMES if "teleport" in sys.argv else grab.NAMES if "grab" in sys.argv else block.NAMES if "block" in sys.argv else void.NAMES if "void" in sys.argv else react.NAMES if "react" in sys.argv else phase.NAMES if "phase" in sys.argv else [n for n in CLIPS if n not in NAMES+teleport.NAMES+grab.NAMES+block.NAMES+void.NAMES+react.NAMES+phase.NAMES]
 names={g['uuid']:n for n,g in groups.items()}
 def owner():
     out={}

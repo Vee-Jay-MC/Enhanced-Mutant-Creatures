@@ -329,7 +329,7 @@ export function handleScriptEvent(ev, helpers = {}) {
     if (id === "infected:overdrive") {
         let count = 0;
         for (const b of bosses) {
-            if (b.typeId === GOLEM) { // its third phase is the critical core
+            if (b.typeId === GOLEM || b.typeId === ENDERMAN) { // critical core and void awakening
                 try {
                     if (b.getProperty("infected:dying") || b.getProperty("infected:emerging") || b.getProperty("infected:critical")) continue;
                     b.triggerEvent("infected:enter_critical");
@@ -414,6 +414,8 @@ export function updateSpectatorHud(bosses, helpers = {}) {
                 ? "§cP3 CRITICAL"
                 : golem && nearest.getProperty?.("infected:enraged")
                 ? "§6P2 OVERDRIVE"
+                : enderman && nearest.getProperty?.("infected:critical")
+                ? "§5P3 VOID"
                 : nearest.typeId === BOSS_ID && nearest.getProperty?.("infected:overdrive")
                 ? "§5P3 OVERDRIVE"
                 : nearest.getProperty?.("infected:enraged")

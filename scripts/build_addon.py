@@ -284,7 +284,7 @@ def validate_enderman():
     model, geo, clips, names = X.build()
     poses = X.shipped_poses()
     same = lambda path, data: read_json(path) == json.loads(json.dumps(data))
-    assert sorted(poses) == sorted(names) and len(names) == 120
+    assert sorted(poses) == sorted(names) and len(names) == 123
     assert same(RP_DIR / f"models/entity/{name}.geo.json", geo), "run export_enderman.py"
     assert same(RP_DIR / f"animations/{name}.animation.json", {"format_version": "1.8.0", "animations": clips}), "run export_enderman.py"
     assert same(RP_DIR / f"animation_controllers/{name}.animation_controllers.json",
@@ -297,9 +297,10 @@ def validate_enderman():
     assert same(RP_DIR / f"entity/{name}_block.entity.json", flying) and same(RP_DIR / f"animations/{name}_block.animation.json", spin)
     for owner in (name, name + "_block"):
         assert read_json(BP_DIR / f"entities/{owner}.json")["minecraft:entity"]["description"]["properties"]["infected:block_look"]["range"] == [0, len(X.LOOKS) - 1]
-    image, glow = X.texture(model)
-    with X.Image.open(RP_DIR / f"textures/entity/{name}.png") as shipped:
-        assert glow > 100 and np.array_equal(np.array(shipped), np.array(image))
+    assert X.texture(model)[1] > 100
+    for look, image in X.skins(model).items():
+        with X.Image.open(RP_DIR / f"textures/entity/{name}{'' if look == 'default' else '_' + look}.png") as shipped:
+            assert np.array_equal(np.array(shipped), np.array(image)), look
 
     bones = {b["name"] for b in geo["minecraft:geometry"][0]["bones"]}
     assert len(bones) == 88 and sum(len(b.get("cubes", [])) for b in geo["minecraft:geometry"][0]["bones"]) == 321
@@ -332,6 +333,8 @@ def validate_enderman():
     props = server["description"]["properties"]
     assert props["infected:pose"]["range"] == [0, len(poses) - 1] and props["infected:pose"]["default"] == poses.index("spawn")
     assert (BP_DIR / server["components"]["minecraft:loot"]["table"]).exists()
+    assert server["events"]["infected:start_dying"]["set_property"]["infected:pose"] == poses.index("death")
+    assert abs(server["component_groups"]["infected:dying"]["minecraft:timer"]["time"] - clips[X.PREFIX + "death"]["animation_length"] - .1) < .01
     script = (BP_DIR / "scripts/enderman.js").read_text(encoding="utf-8")
     bank = read_json(RP_DIR / "sounds/sound_definitions.json")["sound_definitions"]
     for event in set(re.findall(r'cry\(s,"(\w+)"', script)):

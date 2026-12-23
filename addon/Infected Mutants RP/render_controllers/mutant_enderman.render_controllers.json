@@ -2,6 +2,15 @@
   "format_version": "1.8.0",
   "render_controllers": {
     "controller.render.infected_mutant_enderman": {
+      "arrays": {
+        "textures": {
+          "Array.skin": [
+            "Texture.default",
+            "Texture.enraged",
+            "Texture.void"
+          ]
+        }
+      },
       "geometry": "Geometry.default",
       "materials": [
         {
@@ -9,7 +18,7 @@
         }
       ],
       "textures": [
-        "Texture.default"
+        "Array.skin[q.property('infected:enraged') + q.property('infected:critical')]"
       ]
     }
   }

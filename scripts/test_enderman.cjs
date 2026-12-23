@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
 const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
-const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,GRAB,THROW,GRIPS,PALM,BLOCK,TOSSES,LOOKS,rocks,holes,haul,thrown,snatch,clutch,endermen,endermanLabel,VOID,CASTS,bolts,cast,POISE,WEAK,GUARD,WATER,BEATS";
+const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,GRAB,THROW,GRIPS,PALM,BLOCK,TOSSES,LOOKS,rocks,holes,haul,thrown,snatch,clutch,endermen,endermanLabel,VOID,CASTS,bolts,cast,POISE,WEAK,GUARD,WATER,BEATS,RAGE";
 const world=seed=>create(dir,{seed,files:["enderman_clips.js","enderman.js"],names});
 const boss=(sim,at={x:.5,y:0,z:.5})=>{
     const b=sim.spawn("infected:mutant_enderman",at,{hp:1000,tall:5.2,radius:.95,families:["mutant_enderman","mob"]});
@@ -214,10 +214,12 @@ for (const clip of ["gravity_push","ender_scream","void_explosion"]) {
   for (const c of ["ender_blast","ender_barrage","void_beam_start","void_vortex_start","gravity_pull","gravity_push","ender_scream","void_explosion","summon_minions"]) assert(used[c]>=3,c+" "+JSON.stringify(used)); if (process.env.COUNTS) console.log(used); }
 
 // Damage reactions.
+const CHANGING=/^(enrage|awaken)$/;
+const hdist2=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const idle=(sim,s)=>{ sim.api.start(s,"combat_idle",40); }, note=s=>{ grabbed.add(s.action); return s.action; };
 { const at={front:[0,5],back:[0,-5],right:[-5,0],left:[5,0]}; for (const [side,[x,z]] of Object.entries(at)) { const sim=world(1), b=boss(sim), v=mob(sim,.5+x,.5+z,1e6,true), s=ready(sim,b,v); idle(sim,s); b.rot={x:0,y:0};
   sim.hurt(b,4,v); assert.equal(s.action,"combat_idle","small hits do not interrupt"); sim.hurt(b,12,v); assert.equal(note(s),"hurt_"+side); const from={...b.location}; sim.steps(8); assert((b.location.x-from.x)*x+(b.location.z-from.z)*z<=0,"pushed away from the hit"); idle(sim,s); sim.hurt(b,12,v); assert.equal(s.action,"combat_idle","not every hit"); } }
-{ const sim=world(1), {api}=sim, b=boss(sim), v=mob(sim,.5,5,1e6,true), s=ready(sim,b,v); idle(sim,s); s.flinchReady=Infinity;
+{ const sim=world(1), {api}=sim, b=boss(sim), v=mob(sim,.5,5,1e6,true), s=ready(sim,b,v); idle(sim,s); s.flinchReady=Infinity; b.health.currentValue=1e5;
   sim.hurt(b,30,v); assert.equal(s.action,"combat_idle"); sim.hurt(b,30,v); assert.equal(note(s),"stagger_light"); sim.hurt(b,200,v); assert.equal(s.action,"stagger_light","no chain staggers");
   s.steady=0; idle(sim,s); sim.hurt(b,120,v); assert.equal(note(s),"stagger_heavy"); const hp=b.health.currentValue; sim.hurt(b,20,v); assert.equal(b.health.currentValue,hp-20*api.WEAK.stagger_heavy);
   s.steady=0; idle(sim,s); sim.hurt(b,120,v); assert.equal(note(s),"stun_start"); let n=0; sim.until(()=>{ note(s); if (s.action==="stun_loop") n++; return s.action==="stun_end"; },300); assert(n>=api.ticks.stun_loop*2-1); sim.until(()=>s.action==="combat_idle",60);
@@ -257,6 +259,43 @@ for (const ledge of [false,true]) { const sim=world(1), b=boss(sim), v=mob(sim,.
 // A held victim is dropped when it is staggered out of the water or a spell; previews never react.
 { const sim=world(1), b=boss(sim), z=mob(sim,.5,4), g=giant(sim,.5,15), s=ready(sim,b,g); s.prey=z; caught(sim,s,"grab_hold"); b.isInWater=true; sim.until(()=>s.action==="water_hurt",40); assert.equal(s.grab,null); assert.equal(sim.held.size,0); }
 { const sim=world(1), b=boss(sim), v=mob(sim,.5,5,1e6,true), s=ready(sim,b,v); sim.script("infected:enderman_play","stun_loop"); sim.hurt(b,300,v); sim.steps(80); assert.equal(s.action,"stun_loop"); assert.equal(sim.api.endermanLabel(b.id),"stunned"); }
+
+// Phases: it transforms between actions at 60% and 30% health, hits harder and rests less.
+{ const sim=world(1), {api}=sim, b=boss(sim), foes=[[0,5],[5,0],[-5,0]].map(([x,z])=>mob(sim,.5+x,.5+z,1e6)), s=ready(sim,b,foes[0]); b.health.currentValue=590; sim.api.run(s,"hammer_fist"); sim.steps(10); assert.equal(s.action,"hammer_fist","finishes the blow first");
+  sim.until(()=>s.action==="enrage",120); note(s); assert(b.props["infected:enraged"] && !b.props["infected:critical"]); assert(b.effects.includes("resistance")); sim.damage.length=0; sim.hurt(b,200,foes[0]); b.health.currentValue=590; assert.equal(s.action,"enrage","cannot be interrupted");
+  foes.forEach((e,i)=>e.location={x:b.location.x+[0,5,-5][i],y:0,z:b.location.z+[5,0,0][i]}); sim.steps(api.BEATS.enrage[0]+2); for (const e of foes) assert(total(sim,e)>0); assert.equal(s.phase,1); let n=0; sim.steps(600,()=>{ if (s.action==="enrage") n++; }); assert(n<=api.ticks.enrage,"once");
+  b.health.currentValue=290; sim.until(()=>s.action==="awaken",400); note(s); sim.until(()=>s.action!=="awaken",100); assert.equal(s.phase,2); assert(sim.entities.some(e=>e.valid && e.typeId==="infected:ender_minion"),"calls for help");
+  sim.api.run(s,"kick"); sim.damage.length=0; for (const e of foes) e.valid=false; const v=mob(sim,b.location.x,b.location.z+3.5,1e6,true); b.rot={x:0,y:0}; s.target=v; sim.steps(20); assert(Math.abs(hitsOn(sim,v)[0].amount-20*1.3)<.01,"damage "+hitsOn(sim,v)[0].amount);
+  b.props["infected:reset"]=true; b.health.currentValue=1000; sim.tick(); assert.equal(s.phase,0); assert(!b.props["infected:enraged"] && !b.props["infected:critical"]); sim.steps(200); assert.equal(s.phase,0); }
+{ const sim=world(1), b=boss(sim), v=mob(sim,.5,5,1e6), s=ready(sim,b,v); b.health.currentValue=200; const seen=new Set(); sim.steps(300,()=>seen.add(s.action)); assert(seen.has("awaken") && !seen.has("enrage"),"straight to the last phase"); }
+{ const sim=world(1), b=boss(sim), s=ready(sim,b,mob(sim,.5,5,1e6)); sim.arena.hpMultiplier=.5; b.health.currentValue=500; sim.steps(100); assert.equal(s.phase,0,"scaled health counts as full"); sim.arena.hpMultiplier=1; }
+// The last phase keeps up the pressure.
+{ const count=hp=>{ let hits=0; for (let seed=1;seed<=6;seed++) { const sim=world(seed*31), b=boss(sim), g=giant(sim,.5,8), s=ready(sim,b,g); Object.assign(s,{voidReady:0,warpReady:0,blockReady:0}); sim.steps(2000,()=>{ b.health.currentValue=hp; }); hits+=total(sim,g); } return hits; }; const calmly=count(1000), raging=count(250); if (process.env.COUNTS) console.log("damage",calmly,raging); assert(raging>calmly*1.3 && raging<calmly*4,calmly+" -> "+raging); }
+// Death: lets go of everything, plays once, hurts nobody, and ends the duel exactly once.
+{ const sim=world(1), {api}=sim, b=boss(sim), z=mob(sim,.5,4), g=giant(sim,.5,15), s=ready(sim,b,g); sim.api.run(s,"summon_minions"); sim.steps(30); s.prey=z; caught(sim,s,"grab_hold"); assert(s.minions.length); const by=mob(sim,5,5,1e6);
+  b.props["infected:dying"]=true; sim.tick(); assert.equal(note(s),"death"); assert.equal(sim.held.size,0); assert.equal(s.minions.length,0); assert(!sim.entities.some(e=>e.valid && e.typeId==="infected:ender_minion")); assert.deepEqual(sim.duelDeaths,[b.id]);
+  sim.damage.length=0; const at={...b.location}, x=by.location.x; sim.hurt(b,0,g); b.props["infected:reset"]=true; sim.script("infected:enderman_play","kick"); sim.steps(api.ticks.death+30); assert.equal(s.action,"death"); assert(hdist2(b.location,at)<.3); assert(by.location.x>x+1,"last shove"); assert(sim.damage.every(d=>d.amount<=0) || !sim.damage.length);
+  assert(sim.particles.some(p=>p.name==="infected:ender_nova")); b.valid=false; sim.steps(3); assert.equal(api.states.size,0); assert.deepEqual(sim.duelDeaths,[b.id]); }
+{ const sim=world(1), b=boss(sim); Object.assign(b.props,{"infected:emerging":false,"infected:dying":true,"infected:enraged":true}); sim.steps(200); assert.equal(sim.particles.length,0,"a reload does not replay the scene"); assert.deepEqual(sim.duelDeaths,[]); }
+
+// Water burns it during a transformation but does not cut it short.
+{ const sim=world(1), {api}=sim, b=boss(sim), v=mob(sim,.5,12,1e6,true), s=ready(sim,b,v); s.wetReady=0; for (const [hp,clip] of [[590,"enrage"],[290,"awaken"]]) { b.isInWater=false; b.health.currentValue=hp; sim.until(()=>s.action===clip,400); b.isInWater=true; let n=0; sim.until(()=>{ n++; return s.action!==clip; },200); assert(n>=api.ticks[clip]-1,clip+" ran "+n); sim.until(()=>s.action==="water_hurt",60); b.isInWater=false; } }
+// Dying from any moment: straight into the scene, which nothing interrupts.
+for (const from of ["teleport_out","grab_hold","block_hold_quad","void_beam_loop","void_vortex_loop","stun_loop","jump","awaken","guard_loop","death"]) {
+  const sim=world(3), {api}=sim, b=boss(sim), z=mob(sim,.5,4), g=giant(sim,.5,14), s=ready(sim,b,g); if (from==="grab_hold") { s.prey=z; caught(sim,s,"grab_hold"); sim.until(()=>s.action==="grab_hold",60); } else if (from==="death") sim.script("infected:enderman_play","death"); else api.run(s,from);
+  sim.steps(3); b.props["infected:dying"]=true; sim.tick(); assert.equal(s.action,"death",from); assert.equal(b.health.currentValue,1); assert.equal(api.POSES[b.props["infected:pose"]],"death"); b.isInWater=true; sim.steps(api.ticks.death,()=>assert.equal(s.action,"death",from)); assert.equal(sim.held.size,0); }
+// Experience goes to the player who hit it last, not to anyone else.
+for (const last of ["player","mob"]) { const sim=world(1), b=boss(sim), g=giant(sim,.5,12), p=sim.spawn("minecraft:player",{x:8,y:0,z:8},{hp:1e6}), s=ready(sim,b,g), got=[]; p.runCommand=c=>got.push(c); sim.hurt(b,5,p); if (last==="mob") sim.hurt(b,5,g); b.props["infected:dying"]=true; sim.steps(120); assert.equal(got.filter(c=>c.startsWith("xp ")).length,last==="player"?1:0); }
+// Whole fights from full health to death.
+{ const phases=[0,1,2].map(()=>({ticks:0,open:0,damage:0})); for (let seed=1;seed<=10;seed++) { const sim=world(seed*211), {api}=sim, b=boss(sim), far=seed%4===0, g=giant(sim,.5,far?14:6); g.typeId="infected:mutant_iron_golem"; g.still=false; const s=ready(sim,b,g), runs=[]; Object.assign(s,{voidReady:0,warpReady:0,grabReady:0,blockReady:0,dodgeReady:0,guardReady:0}); for (let i=0;i<3;i++) mob(sim,6-i*5,-6,20);
+  let next=20, hits=0;
+  for (let i=0;i<9000 && !(s.dead && s.age>=api.ticks.death);i++) { const x=b.location.x-g.location.x, z=b.location.z-g.location.z, n=Math.hypot(x,z); if (n>(far?12:4)) { g.location.x+=x/n*.15; g.location.z+=z/n*.15; }
+    if (!s.dead && --next<=0 && (far || n<7) && !/^teleport_(out|dodge)/.test(s.action)) { next=(far?14:26)+sim.random()*10; const power=(far?12:20+sim.random()*20)*(CHANGING.test(s.action) || /^guard_[slh]/.test(s.action)?.3:1); if (power>=b.health.currentValue-1) b.props["infected:dying"]=true; else sim.hurt(b,power,g); }
+    sim.tick(); const p=phases[s.phase]; if (!s.dead) { p.ticks++; if (/^(hurt|stagger|knockback|stun|spell_break|guard_break)/.test(s.action)) p.open++; while (hits<sim.damage.length) p.damage+=sim.damage[hits].target===g?sim.damage[hits++].amount:(hits++,0); }
+    if (runs[runs.length-1]?.[0]===s.action) runs[runs.length-1][1]++; else runs.push([s.action,1]); }
+  const played=runs.filter(([a])=>/^(enrage|awaken|death)$/.test(a)); assert.deepEqual(played.map(r=>r[0]),["enrage","awaken","death"],"seed "+seed); for (const [a,n] of played.slice(0,2)) assert(n>=api.ticks[a]-1,a+" "+n);
+  assert.equal(sim.duelDeaths.length,1); assert.equal(sim.held.size,0); assert(!sim.entities.some(e=>e.valid && e.typeId==="infected:ender_minion")); }
+  const rows=phases.map(p=>({open:p.open/p.ticks,dps:p.damage/p.ticks*20,seconds:p.ticks/200})); if (process.env.COUNTS) console.log(rows); for (const r of rows) assert(r.open<.33); assert(rows[2].dps>rows[0].dps*1.2,"last phase hits harder"); }
 
 // Nothing is hit behind it or out of range.
 { const sim=world(1), {api}=sim, b=boss(sim), far=sim.spawn("minecraft:zombie",{x:.5,y:0,z:14}), back=sim.spawn("minecraft:zombie",{x:.5,y:0,z:-4}), s=ready(sim,b,far);
@@ -299,4 +338,4 @@ for (let seed=1;seed<=14;seed++) {
 
 const {POSES,FIDGETS}=world(1).api, calm=new Set(["spawn","spawn_roar","aggro","idle","walk_start","walk","walk_stop","turn_right",...FIDGETS]);
 assert.deepEqual(POSES.filter(p=>!poses.has(p) && !calm.has(p)),[],"every clip is reachable in play");
-console.log(`PASS: Mutant Enderman entrance, idle life, turns, every melee and signature blow, chase, jumps and landings, preview, death, teleports, enemy hopping, dodges, crowd control, grabs, thrown mobs and blocks, spells and summons, flinches, staggers, stuns, guard and water (${poses.size} combat poses)`);
+console.log(`PASS: Mutant Enderman entrance, idle life, turns, every melee and signature blow, chase, jumps and landings, preview, death, teleports, enemy hopping, dodges, crowd control, grabs, thrown mobs and blocks, spells and summons, flinches, staggers, stuns, guard and water, phases and death (${poses.size} combat poses)`);
