@@ -5,9 +5,9 @@ from check_motion import *
 import sys
 from melee import CLIPS,P0,SETUP
 from combos import NAMES
-import teleport, grab, block, void, react, phase
-# "combos", "teleport", "grab", "block", "void", "react" or "phase" checks that library instead of the basic melee.
-TODO=NAMES if "combos" in sys.argv else teleport.NAMES if "teleport" in sys.argv else grab.NAMES if "grab" in sys.argv else block.NAMES if "block" in sys.argv else void.NAMES if "void" in sys.argv else react.NAMES if "react" in sys.argv else phase.NAMES if "phase" in sys.argv else [n for n in CLIPS if n not in NAMES+teleport.NAMES+grab.NAMES+block.NAMES+void.NAMES+react.NAMES+phase.NAMES]
+import teleport, grab, block, void, react, phase, spawn
+# "combos", "teleport", "grab", "block", "void", "react", "phase" or "spawn" checks that library instead of the basic melee.
+TODO=NAMES if "combos" in sys.argv else teleport.NAMES if "teleport" in sys.argv else grab.NAMES if "grab" in sys.argv else block.NAMES if "block" in sys.argv else void.NAMES if "void" in sys.argv else react.NAMES if "react" in sys.argv else phase.NAMES if "phase" in sys.argv else spawn.NAMES if "spawn" in sys.argv else [n for n in CLIPS if n not in NAMES+teleport.NAMES+grab.NAMES+block.NAMES+void.NAMES+react.NAMES+phase.NAMES+spawn.NAMES]
 names={g['uuid']:n for n,g in groups.items()}
 def owner():
     out={}
@@ -25,15 +25,16 @@ def run(n):
     c=next(a for a in model['animations'] if a['name']==prefix+n);d=c['length']
     opened=SETUP.get(n,{}).get('open','')
     for t in [t for t,end in ((0,'a'),(d,'z')) if end not in opened]:
+        rest=pose('idle',0) if n=='spawn_roar' else P0      # the entrance leads into idle
         q=sample(c,t)
-        for k,v in q.items():assert np.allclose(v,P0.get(k,[1]*3 if k.endswith('.scale') else [0]*3),atol=.002),(n,t,k,v,P0.get(k))
+        for k,v in q.items():assert np.allclose(v,rest.get(k,[1]*3 if k.endswith('.scale') else [0]*3),atol=.002),(n,t,k,v,rest.get(k))
     lines=[];T=np.arange(0,d+.001,1/30);floor=[];reach=0
     for t in T:
         p=sample(c,t);g,h=clearance(p);floor.append(g);lines.append((h[0],round(float(t),2),*h[1:]))
     lines.sort(reverse=True,key=lambda x:x[0])
     return n,round(float(min(floor)),2),round(float(T[int(np.argmin(floor))]),2),lines[:5:2]
 if __name__=='__main__':
-    if TODO in (grab.NAMES,block.NAMES,void.NAMES,react.NAMES):
+    if TODO in (grab.NAMES,block.NAMES,void.NAMES,react.NAMES,spawn.NAMES):
         get=lambda n:next(a for a in model['animations'] if a['name']==prefix+n)
         for n in TODO:
             for end,(other,i) in SETUP.get(n,{}).get('join',{}).items():

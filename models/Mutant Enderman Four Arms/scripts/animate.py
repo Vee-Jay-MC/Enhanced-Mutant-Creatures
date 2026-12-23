@@ -1,4 +1,4 @@
-"""Author the four-arm boss's first 30 clips. Run after build.py, or on the existing rig."""
+"""Author the four-arm boss's calm and locomotion clips. Run after build.py, or on the existing rig."""
 import json, uuid, sys
 from pathlib import Path
 from math import sin, cos, atan2, acos, sqrt, degrees, radians, pi, tau
@@ -11,7 +11,7 @@ from mouth import install, offsets
 install(model)
 groups={g['name']:g for g in model['groups']}
 prefix='animation.mutant_enderman_four_arms.'
-durations=dict(spawn=2.4,spawn_roar=2.2,idle=6,idle_look_around=5.4,idle_head_twitch=1.6,
+durations=dict(idle=6,idle_look_around=5.4,idle_head_twitch=1.6,
     idle_finger_flex=3.6,idle_knuckle_crack=3.8,idle_armor_adjust=3.4,idle_inspect_hand=4.6,
     idle_stretch=4.4,aggro=1.6,combat_idle=3.6,disengage=2,
     walk_start=.8,walk=1.6,walk_stop=.8,run_start=.6,run=.8,run_stop=.6,
@@ -75,9 +75,8 @@ def pose(n,t):
     if n.startswith('idle_'):
         breathing=.6*wave(t)*sin(pi*t)**2
         sway=.28*wave(2*t)*sin(pi*t)**2
-    emerge=1-r(.10,.91) if n=='spawn' else 0
-    roar=h(.13,.34,.57,.92) if n in ('spawn_roar','aggro') else 0
-    prep=h(0,.13,.13,.31) if n in ('spawn_roar','aggro') else 0
+    roar=h(.13,.34,.57,.92) if n=='aggro' else 0
+    prep=h(0,.13,.13,.31) if n=='aggro' else 0
     stretch=h(.05,.48,.65,.98) if n=='idle_stretch' else 0
     inspect=h(.04,.36,.68,.98) if n=='idle_inspect_hand' else 0
     adjust=h(.04,.35,.64,.98) if n=='idle_armor_adjust' else 0
@@ -86,7 +85,7 @@ def pose(n,t):
     air=1 if n=='fall' else r(.29,.85) if n=='jump' else 1-r(0,.22) if n.startswith('land') else 0
     load=h(0,.35,.35,.7)*7 if n=='jump' else 0
     if n.startswith('land'):load=h(0,.2,.24,1)*(14 if n=='land_heavy' else 5)
-    crouch=emerge*14+load
+    crouch=load
     beat=cos(2*tau*phase)
     swing=cos(tau*phase)
     px=.68*sway+stride*1.48*wave(phase)
@@ -163,7 +162,7 @@ def pose(n,t):
                    -drive*7-12*lift+drift*3,s*(4 if upper else 0),s*(-5 if upper else -3)]
             wrist=[-12-4*drift+5*drive,s*4*drift,s*(4+drive*6)]
             clav=[breathing*2,drive*4*s,s*(breathing*2+lift*7+drift)]
-            if n=='land_heavy' or n=='spawn':
+            if n=='land_heavy':
                 weight=crouch/14
                 if not upper:
                     arm[2]+=s*29.45*weight

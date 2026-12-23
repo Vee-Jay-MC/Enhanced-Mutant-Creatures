@@ -48,7 +48,8 @@ the entity through 90 degrees over 1.2 seconds. For turn_180, ease through two
 successive left turns of 90 degrees over one second each. Use smoothstep for
 each quarter turn. The root does not turn on its own.
 
-- Spawn ends at idle. Play spawn_roar after spawn for a longer entrance.
+- `python scripts/spawn.py --save` rebuilds the entrance; run it after animate.py. spawn starts with the body below the
+  ground, claws its way out and ends in a crouch where spawn_roar begins. spawn_roar ends on idle; the roar is at 0.60 s.
 - Start idle variations at the idle loop boundary. Aggro ends at combat_idle.
   Disengage returns to idle.
 - Play walk_start or run_start into phase zero of the corresponding loop.
@@ -64,7 +65,7 @@ The resting snarl uses zero rotation and translation. A narrow violet seam remai
 moves Jaw by [0, -4.3, 0] and MouthInterior by [0, -4.9, -0.85] while rotating
 Jaw about -26 degrees on X. Interpolate both translations with the same
 opening fraction and return them to zero as the jaw shuts. Copy the tracks
-from spawn_roar or use offsets() in scripts/mouth.py. Aggro, spawn_roar and
+from aggro or use offsets() in scripts/mouth.py. Aggro, spawn_roar and
 the melee clips open the mouth.
 
 ## Basic melee library
