@@ -5,9 +5,9 @@ from check_motion import *
 import sys
 from melee import CLIPS,P0,SETUP
 from combos import NAMES
-import teleport, grab, block, void
-# "combos", "teleport", "grab", "block" or "void" checks that library instead of the basic melee.
-TODO=NAMES if "combos" in sys.argv else teleport.NAMES if "teleport" in sys.argv else grab.NAMES if "grab" in sys.argv else block.NAMES if "block" in sys.argv else void.NAMES if "void" in sys.argv else [n for n in CLIPS if n not in NAMES+teleport.NAMES+grab.NAMES+block.NAMES+void.NAMES]
+import teleport, grab, block, void, react
+# "combos", "teleport", "grab", "block", "void" or "react" checks that library instead of the basic melee.
+TODO=NAMES if "combos" in sys.argv else teleport.NAMES if "teleport" in sys.argv else grab.NAMES if "grab" in sys.argv else block.NAMES if "block" in sys.argv else void.NAMES if "void" in sys.argv else react.NAMES if "react" in sys.argv else [n for n in CLIPS if n not in NAMES+teleport.NAMES+grab.NAMES+block.NAMES+void.NAMES+react.NAMES]
 names={g['uuid']:n for n,g in groups.items()}
 def owner():
     out={}
@@ -33,7 +33,7 @@ def run(n):
     lines.sort(reverse=True,key=lambda x:x[0])
     return n,round(float(min(floor)),2),round(float(T[int(np.argmin(floor))]),2),lines[:5:2]
 if __name__=='__main__':
-    if TODO in (grab.NAMES,block.NAMES,void.NAMES):
+    if TODO in (grab.NAMES,block.NAMES,void.NAMES,react.NAMES):
         get=lambda n:next(a for a in model['animations'] if a['name']==prefix+n)
         for n in TODO:
             for end,(other,i) in SETUP.get(n,{}).get('join',{}).items():

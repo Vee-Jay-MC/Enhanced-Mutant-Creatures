@@ -205,6 +205,29 @@ Saving leaves out keyframe ids, which Blockbench recreates, to stay under Blocks
 
 These times and the energy points live in `CASTS` in the exporter. Check with `python scripts/check_melee.py void`.
 
+## Damage reaction library
+
+`python scripts/react.py --save` rebuilds these 17 clips. Run it after `melee.py`.
+
+| Clip | Seconds | Starts / ends on | Moment |
+|---|---:|---|---|
+| hurt_front, hurt_back, hurt_left, hurt_right | 0.70 | stance / stance | named after the side that was hit |
+| knockback | 1.40 | stance / stance | lands 0.33 |
+| stagger_light | 1.30 | stance / stance | |
+| stagger_heavy | 2.30 | stance / stance | hands hit the ground 0.67 |
+| stun_start | 1.30 | stance / stun | drops 0.93 |
+| stun_loop | 1.80 loop | stun / stun | |
+| stun_end | 1.60 | stun / stance | roars 0.87 |
+| guard_start | 0.40 | stance / guard | |
+| guard_loop | 1.00 loop | guard / guard | |
+| guard_hit | 0.40 | guard / guard | |
+| guard_counter | 1.50 | guard / stance | shove 0.30 |
+| guard_break | 1.40 | guard / stun | drops 0.97, continue with stun_loop |
+| spell_break | 1.60 | stance / stance | bursts 0.17 |
+| water_hurt | 1.40 | stance / stance | stamps 0.13, 0.37, 0.60 |
+
+These times live in `BEATS` in the exporter. Check with `python scripts/check_melee.py react`.
+
 ## Minecraft export
 
 From the repository root, after changing the model or clips:
