@@ -1571,10 +1571,10 @@ function cheer(s) {
     s.cheerBy=0;
     start(s,"spawn_roar");
 }
-cheers.set(ENDERMAN,b=>{
+cheers.set(ENDERMAN,(b,wait=CHEER_WAIT)=>{
     const s=states.get(b.id);
     if (!s || s.dead || s.demo) return;
-    s.cheerBy=system.currentTick+CHEER_WAIT;
+    s.cheerBy=system.currentTick+wait;
     if (!s.queue.length && s.air===0 && (CALM.has(s.action) || s.action==="combat_idle")) cheer(s);
 });
 function decide(s,d) {
@@ -1599,7 +1599,7 @@ function decide(s,d) {
         s.queue=[];
     }
     if (transform(s)) return;
-    if (s.cheerBy>system.currentTick && !getDuelPartner(b.id)) return cheer(s);
+    if (s.cheerBy>system.currentTick && !(s.target && getDuelPartner(b.id))) return cheer(s);
     if (!s.target && a==="run") return start(s,"run_stop");
     if (!s.target) return s.engaged ? (s.engaged=false,start(s,"disengage")) : calm(s);
     const off=wrap(yaw(diff(s.target.location,b.location))-b.getRotation().y);
@@ -1637,6 +1637,17 @@ flow.moves.set(ENDERMAN,{
     lock(b,foe,time) { const s=states.get(b.id); s.lock=foe; run(s,"guard_start",...Array(Math.max(1,Math.ceil(time/ticks.guard_loop))).fill("guard_loop")); voice(s,"ender_effort",.9,2); },
     unlock(b) { const s=states.get(b.id); if (!s) return; s.lock=null; if (/^guard_(start|loop|hit)$/.test(s.action)) { s.queue=[]; start(s,"combat_idle",4); } },
     throw(b) { const s=states.get(b.id); s.lock=null; run(s,"guard_counter"); return -1; }, // its counter-shove throws
+    // In the Zombie's arms it can only shove back: no warp takes it out.
+    pin(b,left,by) {
+        const s=states.get(b.id);
+        if (!s || s.dead || s.demo || s.grab || /^spawn/.test(s.action) || HIDDEN.has(s.action)) return false;
+        if (s.lock===by && /^guard_/.test(s.action) && s.action!=="guard_counter") return true;
+        s.lock=by;
+        run(s,...Array(Math.max(1,1+Math.ceil(left/ticks.guard_loop))).fill("guard_loop"));
+        voice(s,"ender_pain",.9,2);
+        return true;
+    },
+    unpin(b) { flow.moves.get(ENDERMAN).unlock(b); },
     react(b,tier,from) {
         const s=states.get(b.id);
         if (!s || s.dead || s.demo || s.action==="spawn" || s.action==="spawn_roar" || AIR.has(s.action) || s.grab || HIDDEN.has(s.action)) return false;

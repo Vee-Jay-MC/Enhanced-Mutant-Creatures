@@ -1,4 +1,7 @@
 import { berserk, rageHit, rageLabel, forgetRage, pruneRage, lastStand, grudge, heat, pounce, shield, isRageDamage, desperate } from "./berserker.js";
+import { infection } from "./infection.js";
+import { clinch } from "./boss_grapple.js";
+import { falseDeath } from "./false_death.js";
 import { flow, flowStats } from "./fight_flow.js";
 import { combat } from "./battle_sense.js";
 import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, isPosing, strikePose } from "./runtime.js";
@@ -62,6 +65,7 @@ const activeProjectiles = new Map();
 const splashedProjectiles = new Map();
 const recentMeleeStrike = new Map();
 const crystalSplashTargets = new Map();
+const lastFoe = new Map(); // boss id -> whoever hurt it last
 const pendingMeleeHits = [];
 let meleeFlushScheduled = false;
 
@@ -206,9 +210,10 @@ function findThrowTarget(boss) {
     return bestTarget;
 }
 
-function setSpecialBreather(boss, tick, durationTicks) {
+// extra: more claw work after a crystal move, so those stay special.
+function setSpecialBreather(boss, tick, durationTicks, extra = 0) {
     const enraged = Boolean(boss.getProperty?.("infected:enraged"));
-    const gap = enraged ? 32 : 42; // 1.6s–2.1s melee breather after a special so Cleave & Uppercut land reliably
+    const gap = (enraged ? 32 : 42) + extra; // 1.6s–2.1s melee breather after a special so Cleave & Uppercut land reliably
     specialBreatherUntil.set(boss.id, Math.max(specialBreatherUntil.get(boss.id) ?? 0, tick + durationTicks + Math.round(gap * (1 - 0.4 * heat(boss.id)))));
 }
 
@@ -723,6 +728,8 @@ registerBattleToolEvents({
         cancelSkyDunk(boss);
         cancelVortex(boss);
         cancelBarrage(boss);
+        clinch.reset(boss.id);
+        infection.cure(boss.id);
     },
 });
 
@@ -767,6 +774,8 @@ system.runInterval(() => {
             if (checkOverdrive(boss, combatHelpers)) {
                 recordMove(boss.id, "overdrive", "Crystal Cataclysm!");
             }
+
+            if (boss.getProperty("infected:feigning")) continue; // rising from its false death
 
             // If ANY scripted special is currently running, NEVER interrupt or abort it!
             if (
@@ -823,14 +832,22 @@ system.runInterval(() => {
             const partnerId = getDuelPartner(boss.id);
             const priorityTarget = partnerId ? world.getEntity(partnerId) : combat.teams.has(boss.id) ? combat.rival(boss) : findBossTarget(boss, 48.0, grudge(boss.id));
             if (combat.teams.has(boss.id) && !priorityTarget) continue;
+            if (partnerId && priorityTarget?.getProperty?.("infected:dying")) { zombieTargets.delete(boss.id); letGo(boss); continue; } // down, for now at least
             if (partnerId && (!priorityTarget?.isValid() || priorityTarget.dimension.id!==boss.dimension.id)) continue;
             const profile=combat.observe(boss,priorityTarget);
             const inBreather = tick < (specialBreatherUntil.get(boss.id) ?? 0);
             if (priorityTarget) zombieTargets.set(boss.id,priorityTarget); else zombieTargets.delete(boss.id);
-            if (holding.get(boss.id)?.mode === "reel") continue; // knocked out of rhythm for a moment
+            if (["reel", "pinned"].includes(holding.get(boss.id)?.mode)) continue; // knocked out of rhythm for a moment
             const cue=flow.plan(boss,priorityTarget);
             if (cue && heed(boss,priorityTarget,cue,tick)) continue;
             if (!cue) letGo(boss);
+            // Up close it would rather get its hands on a boss, special breather or not.
+            const grip = priorityTarget && !cue && !holding.has(boss.id) && clinch.attempt(boss, priorityTarget, combatHelpers.getDamageScale(boss));
+            if (grip) {
+                recordMove(boss.id, grip, grip);
+                setSpecialBreather(boss, tick, 40);
+                continue;
+            }
             if (priorityTarget && !inBreather) {
                 const newMove=berserk(boss,priorityTarget,tick,combatHelpers.getDamageScale(boss));
                 if (newMove) {
@@ -865,21 +882,21 @@ system.runInterval(() => {
                     }
                 } else if (move === "barrage") {
                     if (updateBarrage(boss, tick, barrageHelpers)) {
-                        setSpecialBreather(boss, tick, 113);
+                        setSpecialBreather(boss, tick, 113, 24);
                         started = true;
                         break;
                     }
                 } else if (move === "vortex") {
                     if (updateVortex(boss, tick, combatHelpers)) {
                         recordMove(boss.id, "vortex", "Crystal Vortex");
-                        setSpecialBreather(boss, tick, 52);
+                        setSpecialBreather(boss, tick, 52, 24);
                         started = true;
                         break;
                     }
                 } else if (move === "slam") {
                     if (updateSlam(boss, tick, combatHelpers)) {
                         recordMove(boss.id, "slam", "Ground Slam");
-                        setSpecialBreather(boss, tick, 36);
+                        setSpecialBreather(boss, tick, 36, 16);
                         started = true;
                         break;
                     }
@@ -926,7 +943,7 @@ system.runInterval(() => {
         }
     }
 
-    if (arenaState.hudEnabled) updateSpectatorHud(liveBosses.concat(archers(), golems(), endermen()), { getActiveMoveLabel, archerLabel, golemLabel, endermanLabel, damagedParts, rageLabel });
+    if (arenaState.hudEnabled) updateSpectatorHud(liveBosses.concat(archers(), golems(), endermen()), { getActiveMoveLabel, archerLabel, golemLabel, endermanLabel, damagedParts, rageLabel: (id) => [rageLabel(id), infection.label(id)].filter(Boolean).join(", ") });
 }, 10);
 
 // Shots cross the arena faster than the director looks, so it watches for them on its own clock.
@@ -1046,7 +1063,7 @@ world.afterEvents.entityDie.subscribe((ev) => {
 // Its walk and swing belong to the engine, so while it holds back the script takes both away (the rage group: no
 // melee, no stride) and moves it itself. It has no sidestep clip: it stalks at range instead of strafing.
 const zombieTargets = new Map(), holding = new Map(); // boss id -> {until, mode, foe, cue}
-const SPECIALS = ["infected:throwing","infected:teleporting","infected:vortexing","infected:barraging","infected:slamming","infected:roaring","infected:dying","infected:emerging"];
+const SPECIALS = ["infected:throwing","infected:teleporting","infected:vortexing","infected:barraging","infected:slamming","infected:roaring","infected:dying","infected:emerging","infected:feigning"];
 const busy = (b) => SPECIALS.some((k) => b.getProperty(k)) || isPosing(b) || activeThrows.has(b.id) || activeTeleports.has(b.id) ||
     isSkyDunkActive(b.id) || isBarrageActive(b.id) || isVortexActive(b.id) || isSlamActive(b.id);
 function holdBack(b, ticks, mode, foe = null, cue = null) {
@@ -1104,11 +1121,22 @@ flow.moves.set(BOSS_ID, {
     adopt: (b) => { if (!holding.has(b.id) && !busy(b)) b.triggerEvent("infected:finish_rage"); },
     // No knockdown clip: it reels where it stands, out of the fight for a moment.
     react(b, tier) {
-        if (busy(b)) return false;
+        if (busy(b) || holding.get(b.id)?.mode === "pinned") return false;
         holdBack(b, tier === "down" ? 30 : tier === "break" ? 20 : 12, "reel");
         b.dimension.spawnParticle("infected:crystal_guard_flare", b.getHeadLocation());
         return true;
     },
+    // In another Zombie's hands: whatever it was about to do is off.
+    pin(b, left) {
+        if (holding.get(b.id)?.mode === "pinned") return true;
+        if (SPECIALS.some((k) => b.getProperty(k)) || isSkyDunkActive(b.id)) return false;
+        for (const h of clinch.holds.values()) if (h.b.id === b.id) clinch.drop(b.id);
+        if (isPosing(b)) b.triggerEvent("infected:finish_rage");
+        holdBack(b, left + 2, "pinned");
+        b.setProperty("infected:gripping", true); // no roar either
+        return true;
+    },
+    unpin(b) { letGo(b); if (b.isValid()) b.setProperty("infected:gripping", false); },
     lock(b, foe, ticks) { holdBack(b, ticks + 4, "lock", foe); strikePose(b, "rage_grapple"); },
     // Out of a struggle at once, grapple pose and all: a thrown loser has to be free to reel.
     unlock(b) {
@@ -1250,7 +1278,26 @@ world.afterEvents.dataDrivenEntityTrigger.subscribe((ev) => {
     try {
         const boss = ev.entity;
         if (!boss || !boss.isValid() || boss.typeId !== BOSS_ID) return;
+        if (ev.eventId === "infected:play_dead") {
+            const foe = lastFoe.get(boss.id) ?? zombieTargets.get(boss.id);
+            cancelSkyDunk(boss);
+            cancelVortex(boss);
+            cancelBarrage(boss);
+            clinch.drop(boss.id);
+            holding.delete(boss.id);
+            clearBrainState(boss.id);
+            falseDeath.play(boss, foe, (b) => combat.pairs.has(b.id) || combat.teams.has(b.id) ? combat.rival(b) : findBossTarget(b, 13), combatHelpers);
+            return;
+        }
+        if (ev.eventId === "infected:finish_feign") {
+            falseDeath.finished(boss, combatHelpers);
+            recordMove(boss.id, null, "Back from the Dead");
+            return;
+        }
         if (ev.eventId === "infected:start_dying") {
+            clinch.reset(boss.id);
+            infection.cure(boss.id);
+            lastFoe.delete(boss.id);
             handleDuelDeath(boss);
             cancelSkyDunk(boss);
             cancelVortex(boss);
@@ -1320,7 +1367,7 @@ world.afterEvents.entityHurt.subscribe((ev) => {
         const attacker = ev.damageSource?.damagingEntity;
 
         if (attacker?.isValid?.()) {
-            if (hurt.typeId===BOSS_ID) rageHit(hurt,attacker,ev.damage,true);
+            if (hurt.typeId===BOSS_ID) { rageHit(hurt,attacker,ev.damage,true); clinch.hurt(hurt,ev.damage); lastFoe.set(hurt.id,attacker); }
             if (attacker.typeId===BOSS_ID) rageHit(attacker,hurt,ev.damage,false);
         }
         // Mid-fight persistence lock + Crystal Hide single-hit burst cap + Phase 3 check
@@ -1364,6 +1411,8 @@ world.afterEvents.entityHurt.subscribe((ev) => {
         if (ev.damageSource?.damagingProjectile) return;
 
         const tick = system.currentTick;
+        if (ev.damage === 1 || infection.isBurst(hurt)) return; // 1: the arena's nudge that keeps two fighters angry, no blow
+        if (isRageDamage(attacker, hurt, tick)) infection.infect(attacker, hurt);
         if (
             isSlamDamage(attacker, hurt, tick) ||
             isVortexDamage(attacker, hurt, tick) ||
@@ -1375,6 +1424,7 @@ world.afterEvents.entityHurt.subscribe((ev) => {
             return;
         }
 
+        infection.infect(attacker, hurt);
         // Snapshot the variant in case the data-driven event arrives late.
         pendingMeleeHits.push({
             boss: attacker, target: hurt, tick,

@@ -4,7 +4,7 @@ const assert=require("node:assert/strict"), fs=require("node:fs"), path=require(
 const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const arena=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"arena_harness.cjs")).find(f=>fs.existsSync(f)));
 const NAMES=["zombie","skeleton_archer","iron_golem","enderman"], MELEE=new Set(["zombie","iron_golem","enderman"]);
-const down=e=>e.props["infected:dying"];
+const down=e=>e.props["infected:dying"] && !e.props["infected:feigning"];
 const phased=e=>e.groups.has("infected:phase_normal") || e.groups.has("infected:phase_enraged");
 
 function duel(first,second,seed,{limit=9000,lock}={}) {
@@ -106,7 +106,10 @@ for (const names of [["zombie","enderman"],NAMES]) {
     assert(firstDown!==null,`${label}: somebody falls within ${(9000/20)|0} s`);
     assert(gap<400,`${label}: no long lull (${gap} ticks)`);
     sim.steps(160);
-    for (const z of bosses.filter(e=>e.typeId.endsWith("zombie") && !down(e))) assert(phased(z) || z.props["infected:rage_move"] || z.props["infected:roaring"],label+": the Zombie walks and swings again");
+    // It may be holding back for a moment just then (rage group, no pose), but not for long.
+    const z=bosses.find(e=>e.typeId.endsWith("zombie") && !down(e));
+    for (let i=0;z && i<100 && !phased(z);i++) sim.tick();
+    if (z && !down(z)) assert(phased(z) || z.props["infected:rage_move"] || z.props["infected:roaring"],label+": the Zombie walks and swings again");
     assert.deepEqual(sim.warnings,[],label+": no script errors");
     console.log(`  ${label}: first fall after ${((firstDown-start)/20).toFixed(0)} s, longest lull ${gap} ticks`);
 }

@@ -9,7 +9,7 @@ function duel(first,second,seed) {
     const pair=[sim.boss(first,{x:.5,y:0,z:.5-7*side},side>0?0:180),sim.boss(second,{x:.5,y:0,z:.5+7*side},side>0?180:0)];
     sim.steps(130);
     for (const e of pair) wand(referee,e);
-    const from=sim.system.currentTick, down=e=>e.props["infected:dying"];
+    const from=sim.system.currentTick, down=e=>e.props["infected:dying"] && !e.props["infected:feigning"];
     while (!pair.some(down) && sim.system.currentTick-from<LIMIT) sim.tick();
     const winner=pair.find(e=>!down(e));
     return {time:(sim.system.currentTick-from)/20,won:pair.map(e=>pair.some(down) && !down(e)),left:pair.some(down) && winner?winner.health.currentValue/winner.health.effectiveMax:1};

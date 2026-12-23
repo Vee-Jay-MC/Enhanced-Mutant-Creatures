@@ -35,7 +35,7 @@
         "rage_rush": "animation.mutant_zombie.rage_rush",
         "rage_pursuit": "animation.mutant_zombie.rage_pursuit",
         "rage_grapple": "animation.mutant_zombie.rage_grapple",
-        "victory": "animation.mutant_zombie.victory",
+        "victory": "animation.mutant_zombie.victory", "rise": "animation.mutant_zombie.rise", "boss_grab": "animation.mutant_zombie.boss_grab", "boss_climb": "animation.mutant_zombie.boss_climb",
         "move_controller": "controller.animation.mutant_zombie.move",
         "hurt_controller": "controller.animation.mutant_zombie.hurt",
         "look_controller": "controller.animation.mutant_zombie.look"

@@ -86,7 +86,7 @@ export function setEffectPreset(value) { preset=value; }
 export function cameraShake(entity,command) {
     if (preset==="performance") return;
     if (preset==="balanced") command=command.replace(/(add \S+ )([0-9.]+)/,(_,prefix,n)=>prefix+(Number(n)*.65).toFixed(3));
-    entity.runCommand(command);
+    try { entity.runCommand(command); } catch (error) { warnOnce("Camera shake",error); } // cosmetic: never cuts a move short
 }
 const detail = /(?:^|:)(?:basic_smoke_particle|golem_smoke|golem_tracer|ender_spark|bolt_impact|slam_dirt_crumble|ender_trail)$/;
 const budgets = {performance:[3,24,32],balanced:[2,64,56],cinematic:[1,160,96]};
@@ -110,7 +110,7 @@ export function decorativeFx(mode,dim,name,p) {
 // The Zombie's whole-body clips, played by its animation controller: infected:rage_move value, length in ticks.
 // playAnimation() would add them on top of the run or idle pose and bend the body twice. The Zombie neither walks nor
 // swings until one is over.
-export const RAGE_CLIPS={rage_counter:[1,19],rage_eruption:[2,22],rage_rush:[3,23],rage_pursuit:[4,26],rage_grapple:[5,28],victory:[6,56]};
+export const RAGE_CLIPS={rage_counter:[1,19],rage_eruption:[2,22],rage_rush:[3,23],rage_pursuit:[4,26],rage_grapple:[5,28],victory:[6,56],rise:[7,46],boss_grab:[8,46],boss_climb:[9,68]};
 const posing=new Map();
 export function strikePose(b,name) {
     const [move,length]=RAGE_CLIPS[name], until=system.currentTick+length;

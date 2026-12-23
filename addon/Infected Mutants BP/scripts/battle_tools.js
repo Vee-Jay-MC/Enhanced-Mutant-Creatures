@@ -198,7 +198,7 @@ export function provokeMutualAggro(entityA, entityB) {
 // Launches and long chases can carry two fighters out of each other's sight for good. Bring one of ours back into the ring.
 const APART=64, regrouped=new Map(); // fighter id -> tick
 function regroup(e, foe) {
-    if (!combat.own(e) || !e.isValid() || !foe?.isValid() || held.has(e.id) || e.dimension.id!==foe.dimension.id) return false;
+    if (!combat.own(e) || !e.isValid() || !foe?.isValid() || held.has(e.id) || e.dimension.id!==foe.dimension.id || [e,foe].some(o=>o.getProperty?.("infected:dying"))) return false;
     const p=e.location, q=foe.location, dim=e.dimension, now=system.currentTick, gap=Math.hypot(p.x-q.x,p.z-q.z);
     if (gap<=APART || now-(regrouped.get(e.id) ?? -1e4)<60) return false;
     regrouped.set(e.id,now);
@@ -341,6 +341,7 @@ function maintainTeams() {
             if (match.running) return endTeams("Battle stopped: fighter unloaded or changed dimension.");
             removeMember(e);
         } else if (combat.own(e)) {
+            if (e.getProperty("infected:feigning")) continue; // it only looks dead
             if (e.getProperty("infected:dying")) eliminate(e);
             else if (match.running && !r.bench) regroup(e,combat.rival(e,1e4));
         }
@@ -452,7 +453,7 @@ export function maintainActiveDuels(tick) {
                 const bLoc = duel.b.location;
                 const dist = Math.hypot(aLoc.x - bLoc.x, aLoc.y - bLoc.y, aLoc.z - bLoc.z);
                 if (dist > APART) regroup(duel.a, duel.b) || regroup(duel.b, duel.a);
-                if (dist <= 64) {
+                if (dist <= 64 && ![duel.a,duel.b].some(e=>e.getProperty?.("infected:dying"))) {
                     duel.lastNudgeTick = tick;
                     provokeMutualAggro(duel.a, duel.b);
                 }

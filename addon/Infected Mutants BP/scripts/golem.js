@@ -1324,10 +1324,10 @@ function cheer(s) {
     s.savour=system.currentTick+ticks.idle_vent;
     start(s,"idle_vent");
 }
-cheers.set(GOLEM,b=>{
+cheers.set(GOLEM,(b,wait=CHEER_WAIT)=>{
     const s=states.get(b.id);
     if (!s || s.dead) return;
-    s.cheerBy=system.currentTick+CHEER_WAIT;
+    s.cheerBy=system.currentTick+wait;
     if (!s.queue.length && (CALM.has(s.action) || STANCE.includes(s.action))) cheer(s);
 });
 // --- the fight director (fight_flow.js) ----------------------------------------------------
@@ -1367,6 +1367,18 @@ flow.moves.set(GOLEM,{
         cry(s,"golem_clang",.7,1.8);
         return true;
     },
+    // The Zombie is on its back: it sags to its knees under the pounding.
+    pin(b,left) {
+        const s=states.get(b.id);
+        if (!s || s.dead || s.action==="spawn") return false;
+        if (/^stun_/.test(s.action)) return true;
+        if (s.pinned || AIRBORNE.test(s.action) || HOLDING.has(s.action)) return false;
+        s.pinned=true; s.lock=null; gunMode(s,"none");
+        run(s,"stun_start",["stun_loop",Math.max(10,left-ticks.stun_start)],"stun_end");
+        cry(s,"golem_clang",.7,1.8);
+        return true;
+    },
+    unpin(b) { const s=states.get(b.id); if (s) s.pinned=false; },
     // A Skeleton bolt on its way: up goes the armoured cannon arm.
     cover(b,from) {
         const s=states.get(b.id);
@@ -1382,7 +1394,7 @@ function decide(s,d) {
     if (hook) return hook(s);
     if (a==="crusher_impact" && s.after) { const [next]=s.after; s.after=null; return start(s,next); }
     // A won duel cuts the rest of a combo short, never in the air or with a rival in its grip.
-    if (s.cheerBy>system.currentTick && s.queue.length && !getDuelPartner(b.id) && !AIRBORNE.test(a) && !HOLDING.has(a)) {
+    if (s.cheerBy>system.currentTick && s.queue.length && !(s.target && getDuelPartner(b.id)) && !AIRBORNE.test(a) && !HOLDING.has(a)) {
         const tail=s.queue.filter(c=>/_(lower|recover|end|land)$/.test(c)).slice(-1); // its own wind-down first, then the cheer
         s.queue=[];
         return tail.length ? begin(s,tail[0]) : cheer(s);
@@ -1404,7 +1416,7 @@ function decide(s,d) {
         layer(s,"furnace","furnace_pulse");
         return phase===2 ? run(s,"critical_transition") : run(s,"enrage_start","enrage_powerup","enrage_end");
     }
-    if (s.cheerBy>system.currentTick && !getDuelPartner(b.id)) return cheer(s);
+    if (s.cheerBy>system.currentTick && !(s.target && getDuelPartner(b.id))) return cheer(s);
     if (s.target) { s.engaged=true; if (reconsider(s)) d=hdist(s.target.location,b.location); }
     else return s.engaged ? (s.engaged=false,start(s,"disengage")) : calm(s);
     const off=wrap(yaw(diff(s.target.location,b.location))-b.getRotation().y);

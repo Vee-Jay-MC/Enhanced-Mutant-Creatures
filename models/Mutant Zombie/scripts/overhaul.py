@@ -959,7 +959,7 @@ def throw_barrage():
 
 # ---------------- rage moves and victory: whole-body clips that start and end in the idle hunch ----------------
 # The hit times are the script's: berserker.js deals its damage on tick 5, 7, 13, 8 and 7/19 after the move starts.
-RAGE={'rage_counter','rage_eruption','rage_rush','rage_pursuit','rage_grapple','victory'}
+RAGE={'rage_counter','rage_eruption','rage_rush','rage_pursuit','rage_grapple','victory','rise','boss_grab','boss_climb'}
 HUNCH=(-2.2,0,0,0,-14,0,11)      # hips height, advance, pitch, yaw, chest pitch, yaw, head pitch
 HANG=(14,9,22,12)                # shoulder pitch, flare, elbow, wrist
 def reach(trunk,s,target):
@@ -1062,6 +1062,65 @@ def victory():
         {1:arm,-1:arm},[(.62,5)],T([(0,8),(.40,20),(.62,-16),(2.0,-14),(2.5,8),(2.8,8)]),
         extra=T([(0,0),(.50,0,'lin'),(.64,1,'out3'),(1.95,.9),(2.3,0),(2.8,0)]))
 
+@clip
+def rise():
+    """Out of its false death: starts on the last frame of `death`. A hand twitches, it heaves itself up and lunges. 2.30 s.
+    Beats of false_death.js: looks up 1.40, jumps 1.65, hands close 2.00."""
+    grab=(92,-6,14,-10)
+    arm=lambda k:[(0,(104,20,30,0)),(1.0,(104,20,30,0)),(1.30,(84,24,44,10)),(1.50,(46,30,64,8)),(1.65,(-8,34,66,-8)),(1.85,(112,8,16,-14)),(2.0,grab),(2.12,(88,-8,20,6)),(2.3,HANG)]
+    c=rage('rise',2.3,
+        [(0,(-11,0,-20,0,-30,0,20)),(1.0,(-11,0,-20,0,-30,0,20)),(1.30,(-11,0,-20,0,-32,0,10)),(1.50,(-9,-1,-16,0,-26,0,36)),(1.65,(-8.5,0,-12,0,-20,0,34)),(1.85,(-2,3,-14,0,-14,0,30)),(2.0,(-4,4,-12,0,-16,0,28)),(2.12,(-4.6,3,-8,0,-18,0,22)),(2.3,HUNCH)],
+        {1:arm(1),-1:arm(-1)},[(1.02,5),(2.0,5)],T([(0,6),(1.3,20),(1.6,16),(1.8,-18),(2.0,20),(2.3,8)]),
+        extra=T([(0,0),(1.25,0,'lin'),(1.4,.9),(1.8,.5),(2.3,0)]),drool=1.7)
+    d=death();end=lambda k:np.array(d.tr[k][-1],float)
+    hold=T([(0,1),(.92,1,'lin'),(1.42,0)]);late=T([(0,1),(.86,1,'lin'),(1.36,0)])       # arms and head wake before the trunk
+    tw=T([(0,0),(.18,0),(.24,1,'out'),(.34,.1),(.40,.8,'out'),(.52,0),(.70,0),(.78,1.3,'out'),(.95,.6),(1.1,0),(2.3,0)])
+    for k in set(c.tr)|set(d.tr):
+        bone,ch=k;rest=np.array([1.,1,1] if ch=='scale' else [0.,0,0])
+        a=end(k) if k in d.tr else rest;w=late if any(x in bone for x in('shoulder','elbow','wrist','finger','Head')) else hold
+        c.tr.setdefault(k,[None]*(c.N+1))
+        for f,t in c.frames():
+            v=np.array(c.tr[k][f] if c.tr[k][f] is not None else rest,float);u=w(t)
+            c.tr[k][f]=list(a*u+v*(1-u))
+    for f,t in c.frames():
+        u=tw(t)
+        c.add('Right elbow',f,[10*u,0,0]);c.add('Right wrist',f,[-22*u,0,0]);c.add('Head',f,[0,-6*u*(t>.6),0])
+        for i in (1,2,3):c.add(f'Right finger {i}',f,[(-26 if i%2 else 22)*u,0,0])
+    return c
+@clip
+def boss_grab():
+    """Clamps onto another boss: hands close .40, bite .85, headbutt 1.40, hoist 1.65, hurled over the shoulder line 1.95. 2.30 s."""
+    clamp=(92,-10,18,8);hug=lambda sum_:(66-sum_,-13,16,12);over=(158,4,30,6)
+    arm=[(0,HANG),(.16,(24,34,60,-14)),(.30,(88,16,12,-16)),(.40,clamp),(.62,hug(-6)),(.76,hug(0)),(.85,hug(-34)),(1.0,hug(-34)),(1.12,hug(-11)),(1.26,hug(20)),(1.40,hug(-40)),(1.52,hug(-27)),(1.65,(98,-10,20,10)),(1.82,over),(1.95,(80,2,4,-16)),(2.08,(56,10,16,-8)),(2.3,HANG)]
+    return rage('boss_grab',2.3,
+        [(0,HUNCH),(.16,(-5,-2,-2,0,-12,0,8)),(.30,(-3.6,3,-10,0,-16,0,22)),(.40,(-4,4,-10,0,-16,0,20)),(.62,(-3,2,-2,0,-4,0,30)),(.76,(-3,1.6,0,0,0,0,36)),(.85,(-5,5,-10,0,-26,0,-4)),(1.0,(-5,5,-10,8,-25,8,2)),(1.12,(-3.4,2,-3,-4,-8,-4,16)),
+         (1.26,(-1.6,-1.5,8,0,16,0,16)),(1.40,(-4.6,5.5,-14,0,-28,0,-14)),(1.52,(-4.4,4,-9,0,-18,0,10)),(1.65,(-7,2,-8,0,-20,0,16)),(1.82,(-.4,-1,6,0,14,0,-6)),(1.95,(-6,5,-12,0,-28,0,26)),(2.08,(-5.4,3.4,-8,0,-22,0,22)),(2.3,HUNCH)],
+        {1:arm,-1:arm},[(.40,5),(.85,6),(1.40,9),(1.95,8)],T([(0,8),(.18,-18),(.32,-16),(.42,24),(1.88,24),(1.96,-18),(2.3,8)]),
+        {1:stride(.16,.36,6,1.98,2.25),-1:stride(1.72,1.92,6,2.0,2.25)},drool=.88)
+@clip
+def boss_climb():
+    """Up the back of something it cannot lift: springs .40, clings, pounds the head .85/1.40/1.95 (R, L, R), double hammer 2.55,
+    kicks off 2.75 and lands. 3.40 s."""
+    cling=(74,12,44,10);up=(152,14,40,-6);down=(66,-4,6,-4)
+    def arm(beats):
+        k=[(0,HANG),(.18,(-24,24,50,-8)),(.40,(120,10,16,-14)),(.66,cling)]
+        for b in (.85,1.40,1.95):
+            k+=[(b-.12,up),(b,down),(b+.12,(62,2,20,4)),(b+.24,cling)] if b in beats else [(b-.05,cling)]
+        return k+[(2.34,(160,8,34,-6)),(2.42,(160,8,34,-6)),(2.55,(64,-6,6,-2)),(2.70,(70,0,30,4)),(2.86,(40,40,20,-10)),(3.10,(10,34,30,0)),(3.4,HANG)]
+    wrap=T([(0,0),(.40,0,'in'),(.62,1,'out'),(2.70,1,'lin'),(2.95,0),(3.4,0)])
+    def climb_legs(c,f,t,y,fw):
+        w=wrap(t);legs(c,f,y,fw,spread=4)
+        for side,s in SIDES:
+            for part,q in (('thigh',(62,0,s*20)),('shin',(-34,0,0)),('ankle',(24,0,0))):
+                v=c.tr[(side+part,'rotation')][f];c.k(side+part,f,[a+(b-a)*w for a,b in zip(v,q)])
+    return rage('boss_climb',3.4,
+        [(0,HUNCH),(.18,(-8,0,-8,0,-24,0,20)),(.40,(0,2,2,0,2,0,-4)),(.62,(-1,1,-8,0,-14,0,18)),
+         (.74,(0,0,-2,-8,0,-16,6)),(.85,(-1.6,1,-12,10,-22,16,26)),(1.09,(-1,1,-8,0,-14,0,18)),
+         (1.28,(0,0,-2,8,0,16,6)),(1.40,(-1.6,1,-12,-10,-22,-16,26)),(1.64,(-1,1,-8,0,-14,0,18)),
+         (1.83,(0,0,-2,-8,0,-16,6)),(1.95,(-1.6,1,-12,10,-22,16,26)),(2.18,(-1,1,-8,0,-14,0,18)),
+         (2.36,(1,-1,5,0,14,0,-8)),(2.42,(1,-1,5,0,14,0,-8)),(2.55,(-2,1.6,-15,0,-30,0,34)),(2.72,(-1.6,1,-10,0,-20,0,24)),(2.88,(0,-1,6,0,0,0,8)),(3.10,(-8,0,-6,0,-26,0,24)),(3.4,HUNCH)],
+        {1:arm((.85,1.95)),-1:arm((1.40,))},[(.85,7),(1.40,7),(1.95,7),(2.55,10),(3.10,6)],T([(0,8),(.2,-10),(.40,-18),(.62,20),(2.72,20),(2.86,-14),(3.4,8)]),legs_fn=climb_legs,drool=.9)
+
 # The attack clips are keyed from the upright bind pose. Idle and run are hunched, so without this the Zombie would
 # straighten up at both ends of every swing. Only the upper body, and only outside the wind-up and the recovery.
 SETTLED={'attack','attack_cleave','attack_uppercut','throw','teleport','roar','vortex','throw_barrage','spawn'}
@@ -1126,7 +1185,7 @@ def check(c,a):
             if c.name not in RAGE|{'spawn'} and c.loop!='loop':assert at(ch,v(ks[0])),(c.name,an['name'],ch,v(ks[0]))
             if c.loop=='once' and c.name not in RAGE:assert at(ch,v(ks[-1])),(c.name,an['name'],ch,v(ks[-1]))
 
-ORDER=['idle','walk','run','attack','attack_cleave','attack_uppercut','throw','teleport','roar','hurt','look_at_target','spawn','death','vortex','throw_barrage','rage_counter','rage_eruption','rage_rush','rage_pursuit','rage_grapple','victory']
+ORDER=['idle','walk','run','attack','attack_cleave','attack_uppercut','throw','teleport','roar','hurt','look_at_target','spawn','death','vortex','throw_barrage','rage_counter','rage_eruption','rage_rush','rage_pursuit','rage_grapple','victory','rise','boss_grab','boss_climb']
 args=[x for x in sys.argv[1:] if x!='--write'];WRITE='--write' in sys.argv or not args
 only=args or list(CLIPS)
 frozen={x['name']:json.dumps(x,sort_keys=True) for x in m['animations'] if x['name'] not in only}

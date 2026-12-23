@@ -66,6 +66,7 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
             getComponent:k=>k==="minecraft:health"?(hp?health:undefined):k==="minecraft:type_family"?{hasTypeFamily:f=>families.includes(f)}:k==="minecraft:projectile" && e.projectile?e.projectile:undefined,
             getHeadLocation(){ return add(this.location,{x:0,y:tall*.9,z:0}); }, getRotation(){ return this.rot; }, setRotation(r){ this.rot=r; },
             getVelocity(){ return {...this.vel}; }, applyImpulse(v){ this.vel=add(this.vel,v); }, clearVelocity(){ this.vel={x:0,y:0,z:0}; },
+            runCommand(c){ if (/(^|\s)-?\.\d/.test(c)) throw new Error("CommandError: bare decimal in "+c); }, // the game rejects ".2"
             applyKnockback(v,lift,strength,y){ this.vel=typeof v==="number"?{x:v*strength,y,z:lift*strength}:{x:v.x,y:lift,z:v.z}; }, getGameMode:()=>e.mode, mode,
             teleport(p){ for (const k of "xyz") if (!Number.isFinite(p[k])) throw new Error("bad teleport"); this.location={...p}; this.vel={x:0,y:0,z:0}; },
             tryTeleport(p){ if (this.still || filled(p) || filled({...p,y:p.y+1}) ) return false; this.location={...p}; return true; },

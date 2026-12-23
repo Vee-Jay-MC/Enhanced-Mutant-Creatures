@@ -36,7 +36,7 @@ export const combat = (() => {
         const focus=match.focus.get(row.side), p=b.location;
         let best=null, low=Infinity;
         for (const {entity:e} of teams.values()) {
-            if (!allowed(b,e) || !e.isValid() || e.dimension.id!==b.dimension.id || hp(e)?.currentValue<=0) continue;
+            if (!allowed(b,e) || !e.isValid() || e.dimension.id!==b.dimension.id || hp(e)?.currentValue<=0 || e.getProperty?.("infected:dying")) continue;
             const q=e.location, gap=Math.hypot(q.x-p.x,q.z-p.z,q.y-p.y);
             if (gap>range) continue;
             const score=gap-(focus?.id===e.id && focus.until>now()?12:0);
@@ -152,7 +152,7 @@ export const combat = (() => {
             b.dimension.spawnParticle("minecraft:critical_hit_emitter",p);
             b.dimension.spawnParticle("infected:golem_sparks",p);
             b.dimension.playSound("mace.heavy_smash_ground",p,{volume:big?2:1.4,pitch:big?.7:.9});
-            cameraShake(a,`camerashake add @a[r=22] ${big?.32:.18} .15 positional`);
+            cameraShake(a,`camerashake add @a[r=22] ${big?.32:.18} 0.15 positional`);
         } catch {}
         return n;
     }
@@ -284,7 +284,7 @@ export const combat = (() => {
     // Scripted blows between our own bosses in duels and team fights, tuned with scripts/test_matchups.cjs so that every
     // pairing can go either way. Against a foreign colossus the lighter two bite deeper, as they can barely shift it.
     const edge={
-        "infected:mutant_zombie":{base:640,"infected:mutant_skeleton_archer":1.65,"infected:mutant_iron_golem":1.85,"infected:mutant_enderman":1.4},
+        "infected:mutant_zombie":{base:640,"infected:mutant_skeleton_archer":1,"infected:mutant_iron_golem":2.2,"infected:mutant_enderman":1.62},
         "infected:mutant_skeleton_archer":{base:480,"infected:mutant_iron_golem":2.3,"infected:mutant_enderman":.95},
         // The two heavyweights take turns (fight_flow.js), so their blows land harder to keep the fights as long. No foreign bonus.
         "infected:mutant_iron_golem":{base:Infinity,"infected:mutant_enderman":1.2},

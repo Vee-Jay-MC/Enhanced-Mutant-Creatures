@@ -117,7 +117,8 @@ function spawnRing(dim, origin, radius, points, particleId) {
     }
 }
 
-export function triggerOverdrive(boss, helpers = {}) {
+// quiet: no shockwave, for when it rises straight into a grab.
+export function triggerOverdrive(boss, helpers = {}, quiet = false) {
     if (!boss || (typeof boss.isValid === "function" && !boss.isValid())) return false;
     if (boss.getProperty?.("infected:dying") || boss.getProperty?.("infected:emerging")) return false;
     if (triggered.has(boss.id) || boss.getProperty?.("infected:overdrive")) return false;
@@ -171,7 +172,7 @@ export function triggerOverdrive(boss, helpers = {}) {
     const pushQueue = [];
     let candidates = [];
     try {
-        candidates = dim.getEntities({
+        if (!quiet) candidates = dim.getEntities({
             location: origin,
             maxDistance: Math.hypot(OVERDRIVE.shockwaveRadius, OVERDRIVE.shockwaveHeight) + 0.5,
         });
@@ -228,6 +229,8 @@ export function checkOverdrive(boss, helpers = {}) {
     if (!boss || (typeof boss.isValid === "function" && !boss.isValid())) return false;
     if (boss.getProperty?.("infected:dying") || boss.getProperty?.("infected:emerging")) return false;
     if (triggered.has(boss.id) || boss.getProperty?.("infected:overdrive")) return false;
+
+    if (boss.getProperty?.("infected:undying")) return false; // its comeback is the false death (false_death.js)
 
     try {
         const health = boss.getComponent?.("minecraft:health");

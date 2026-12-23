@@ -1,5 +1,6 @@
 // Team battles, gauntlets and tournaments with the whole pack loaded: friendly fire, targeting tags, scores and cleanup.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
+const down=e=>e.props["infected:dying"] && !e.props["infected:feigning"]; // a Zombie plays dead once
 const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const arena=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"arena_harness.cjs")).find(f=>fs.existsSync(f)));
 const tags=e=>[...e.tags].filter(t=>t.startsWith("im_")).join();
@@ -40,11 +41,11 @@ const until=(sim,test,max=12000)=>{ for (let i=0;i<max;i++) { if (test()) return
     assert.equal(sim.friendly.length,0,"friendly fire "+JSON.stringify(sim.friendly.slice(0,4)));
     const report=sim.messages.findLast(m=>/wins!|Draw/.test(m));
     const side=/^(\w+) wins!/.exec(report)?.[1], losers=all.filter(e=>e.wanted!==side);
-    assert(side && losers.every(e=>!e.valid || e.props["infected:dying"]),report);
-    assert.equal([...report.matchAll(/(\d+) KO/g)].reduce((n,m)=>n+ +m[1],0),all.filter(e=>!e.valid || e.props["infected:dying"]).length,report);
+    assert(side && losers.every(e=>!e.valid || down(e)),report);
+    assert.equal([...report.matchAll(/(\d+) KO/g)].reduce((n,m)=>n+ +m[1],0),all.filter(e=>!e.valid || down(e)).length,report);
     assert.match(report,/\d+ dealt \/ \d+ taken/); assert.match(report,/clashes/);
     // Winners stand down together instead of turning on each other.
-    const left=all.filter(e=>e.valid && !e.props["infected:dying"]); sim.early.length=0; sim.steps(120);
+    const left=all.filter(e=>e.valid && !down(e)); sim.early.length=0; sim.steps(120);
     assert(left.length && left.every(e=>tags(e)==="im_bench" && !e.props["infected:mirror"])); assert.equal(sim.early.length,0);
     sim.script("infected:team","clear");
     assert(left.every(e=>tags(e)==="")); assert.equal(sim.combat.teams.size,0);
@@ -60,9 +61,9 @@ const until=(sim,test,max=12000)=>{ for (let i=0;i<max;i++) { if (test()) return
     enlist(sim,all); sim.script("infected:team","gauntlet");
     assert.deepEqual(all.map(tags),["im_red","im_blue","im_bench","im_bench"]);
     const [first,challenger,reserve,second]=all; first.health.currentValue=1800; sim.early.length=0;
-    until(sim,()=>challenger.props["infected:dying"] || first.props["infected:dying"]); sim.steps(20);
+    until(sim,()=>down(challenger) || down(first)); sim.steps(20);
     assert.equal(sim.early.length,0,"the bench stays out of it");
-    if (challenger.props["infected:dying"]) assert.equal(tags(second),"im_blue"); else assert.equal(tags(reserve),"im_red");
+    if (down(challenger)) assert.equal(tags(second),"im_blue"); else assert.equal(tags(reserve),"im_red");
     until(sim,()=>!sim.combat.match.running); assert.equal(sim.friendly.length,0);
     assert(sim.messages.some(m=>/enters$/.test(m)));
 }
@@ -70,12 +71,12 @@ const until=(sim,test,max=12000)=>{ for (let i=0;i<max;i++) { if (test()) return
     const {sim,all}=setup(11,[["skeleton_archer","red"],["skeleton_archer","red"],["iron_golem","red"],["zombie","red"]]);
     enlist(sim,all); sim.script("infected:team","tournament"); let bouts=new Set();
     until(sim,()=>{
-        const live=all.filter(e=>e.valid && /im_(red|blue)/.test(tags(e)) && !e.props["infected:dying"]); assert(live.length<=2);
+        const live=all.filter(e=>e.valid && /im_(red|blue)/.test(tags(e)) && !down(e)); assert(live.length<=2);
         if (live.length===2) { const key=live.map(e=>e.id).join(); if (!bouts.has(key)) { bouts.add(key); for (const e of live) assert(e.health.currentValue>=e.health.effectiveMax*.9,"fresh "+e.id+" "+e.health.currentValue); } }
         return !sim.combat.match.running;
     },40000);
     assert.equal(bouts.size,3); assert.match(sim.messages.findLast(m=>/tournament|Draw/.test(m)),/wins the tournament!/);
-    assert.equal(all.filter(e=>e.valid && !e.props["infected:dying"]).length,1);
+    assert.equal(all.filter(e=>e.valid && !down(e)).length,1);
 }
 { // Vanilla mobs need a poke before they fight; the poke is no score. An unloaded fighter stops the match.
     const sim=arena(dir,{seed:1}), combat=sim.module("battle_sense.js").combat;

@@ -67,7 +67,7 @@ module.exports=function arena(dir,{seed=1}={}) {
         for (const [k,v] of Object.entries(d?.description.properties ?? {})) e.props[k]=v.default;
         e.addTag=t=>{ e.tags.add(t); return true; }; e.removeTag=t=>e.tags.delete(t); e.hasTag=t=>e.tags.has(t); e.getTags=()=>[...e.tags];
         e.triggerEvent=id=>fire(e,id); e.getDynamicProperty=k=>e.saved?.[k]; e.setDynamicProperty=(k,v)=>(e.saved??={})[k]=v;
-        e.playAnimation=c=>(e.clips??=[]).push(c); e.runCommand=()=>{};
+        e.playAnimation=c=>(e.clips??=[]).push(c); e.runCommand=c=>{ if (/(^|\s)-?\.\d/.test(c)) throw new Error("CommandError: bare decimal in "+c); }; // the game rejects ".2"
         e.getViewDirection=()=>{ const r=e.rot.y*Math.PI/180; return {x:-Math.sin(r),y:0,z:Math.cos(r)}; };
         const buff=e.addEffect; e.addEffect=(id,n,o)=>{ e.buffs[id]={until:system.currentTick+n,level:(o?.amplifier ?? 0)+1}; buff.call(e,id,n,o); };
         const gone=e.remove; e.remove=()=>{ if (!e.valid) return; gone.call(e); each("entityRemove",{removedEntityId:e.id,typeId:type}); };
@@ -92,6 +92,7 @@ module.exports=function arena(dir,{seed=1}={}) {
     };
     sim.fatal=(e,o)=>{
         const killer=o?.damagingEntity;
+        if (e.props["infected:undying"]) return fire(e,"infected:play_dead"); // the first two triggers of its damage sensor
         if (e.def?.events?.["infected:start_dying"]) return fire(e,"infected:start_dying");
         sim.die(e,{damagingEntity:killer});
         e.remove();

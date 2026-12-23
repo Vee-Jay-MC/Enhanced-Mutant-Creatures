@@ -1091,7 +1091,7 @@ function decide(s,d) {
     if (s.action==="run" && s.combo && !s.unloaded) { s.combo=false; return start(s,"shoot_quick"); }
     if (s.target && d<4.5 && swatting(s)) return beatOff(s); // melee needs no bolt: small fry in reach first
     if (s.unloaded) { s.combo=false; return start(s,RELOAD); }
-    if (s.cheerBy>system.currentTick && !getDuelPartner(b.id)) return start(s,"victory");
+    if (s.cheerBy>system.currentTick && !(s.target && getDuelPartner(b.id))) return start(s,"victory");
     if (!s.target) return start(s,choose(["idle","idle","idle_look_around","idle_adjust_crossbow","idle_bone_crack"]));
     if (s.action.startsWith("turn_")) return start(s,"aggro");
     if (s.action==="aim" && s.quick) { s.quick=false; return start(s,"shoot"); }
@@ -1289,6 +1289,15 @@ function pests(s,a,t) {
 flow.moves.set(ARCHER,{
     target:b=>states.get(b.id)?.target,
     free:()=>false, // it never grapples
+    pin(b,left) {
+        const s=states.get(b.id);
+        if (!s || s.deadeye || /^(death|spawn|leap_backward|deadeye_escape|harpoon_zip)$/.test(s.action)) return false;
+        if (s.action==="stagger" && s.pinned) return true;
+        s.pinned=true; s.combo=false;
+        start(s,"stagger",Math.max(4,left+2)); // the clip holds its last frame
+        return true;
+    },
+    unpin(b) { const s=states.get(b.id); if (s) s.pinned=false; },
     react(b,tier) {
         const s=states.get(b.id);
         if (!s || s.deadeye || /^(death|spawn|leap_backward|deadeye_escape|harpoon_zip)$/.test(s.action) || !b.isOnGround) return false;
@@ -1567,10 +1576,10 @@ world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount,damageSource
     if (movement.includes(s.action) || s.action==="combat_idle" || s.action==="idle_bone_crack") if (combat.interrupt(b)) start(s,amount>=30?"stagger":amount>=16?"knockback":"hurt");
 });
 // A won duel. It usually celebrates by itself as soon as the target is gone; otherwise after the current move.
-cheers.set(ARCHER,b=>{
+cheers.set(ARCHER,(b,wait=CHEER_WAIT)=>{
     const s=states.get(b.id);
     if (!s || s.action==="victory") return;
-    s.cheerBy=system.currentTick+CHEER_WAIT;
+    s.cheerBy=system.currentTick+wait;
     if (!s.target && !s.unloaded && /^(idle|combat_idle)/.test(s.action)) start(s,"victory");
 });
 // Kills earn the big cackle (the victory pose follows once the target is gone).

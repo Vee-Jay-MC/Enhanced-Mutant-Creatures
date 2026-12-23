@@ -10,6 +10,8 @@ import { cameraShake, loadedBosses, terrainRay, warnOnce } from "./runtime.js";
 //   lock(b,foe,ticks)    start its struggle pose; unlock(b) back to the fight; throw(b,foe) ticks until its throw lands,
 //                        or -1 when its own clip throws the loser
 //   turtled(b)           (Golem) planted behind its cannon
+//   pin(b,left,by)       called every tick while the Zombie has hold of it: helpless for `left` more ticks. False if it
+//                        cannot be held right now. unpin(b) back to the fight
 // A boss asks plan(b,foe) before it picks an attack and does what comes back:
 //   null                 attack as usual            {do:"circle",side,near,far}  keep that range, strafing to `side`
 //   {do:"rest"}          winded: its tired pose     {do:"taunt"}  roar at the rival      {do:"lock"}  it is in a struggle
@@ -174,6 +176,14 @@ export const flow=(()=>{
             combat.toss(e,dx/n,dz/n,5,.35);
         }
         for (const p of pairs.values()) if (p.x.id===b.id || p.y.id===b.id) { if (p.phase!=="fight") fight(p); give(p,b); }
+    }
+
+    // Back from its false death: fresh, with the initiative, and its second wind used up.
+    function risen(b,foe) {
+        const f=me(b);
+        Object.assign(f,{tired:0,rest:false,winded:0,wind:"spent"});
+        const p=foe && pairs.get(keyOf(b.id,foe.id));
+        if (p) { fight(p); give(p,b); }
     }
 
     // --- clashes -------------------------------------------------------------------------------
@@ -373,6 +383,6 @@ export const flow=(()=>{
         const lock=locks.get(id); if (lock) unlock(lock);
     }
     function flowStats() { return `pairs ${pairs.size}, locks ${new Set(locks.values()).size}`; }
-    return {plan,swing,react,roared,clash,guard,guarded,turtled,opened,locked,forget,moves,FLOW,OURS,stats:flowStats,peek:()=>({pairs,fighters,locks})};
+    return {plan,swing,react,roared,risen,clash,guard,guarded,turtled,opened,locked,forget,moves,FLOW,OURS,stats:flowStats,peek:()=>({pairs,fighters,locks})};
 })();
 export function flowStats() { return flow.stats(); }

@@ -473,7 +473,15 @@ def validate_battles():
     used = re.findall(r'commit\("[^"]+",\d+,"(\w+)"\)', rage)
     poses = {name: (int(move), int(ticks)) for name, move, ticks in
              re.findall(r"(\w+):\[(\d+),(\d+)\]", re.search(r"RAGE_CLIPS=\{(.*?)\}", (BP_DIR / "scripts/runtime.js").read_text(encoding="utf-8"))[1])}
-    assert len(used) == rage.count("return commit(") and set(used) | {"victory"} == set(poses), used
+    assert len(used) == rage.count("return commit(") and set(used) | {"victory", "rise", "boss_grab", "boss_climb"} == set(poses), used
+    # Beats of the boss grapple and the false death stay inside their clips, and the reload timer outlasts the scene.
+    grip = (BP_DIR / "scripts/boss_grapple.js").read_text(encoding="utf-8")
+    feign = (BP_DIR / "scripts/false_death.js").read_text(encoding="utf-8")
+    beat = lambda src, name: int(re.search(rf"\b{name}:(\d+)", src)[1])
+    assert beat(grip, "end") == poses["boss_grab"][1] and beat(grip, "hurl") < poses["boss_grab"][1] and beat(grip, "off") < poses["boss_climb"][1]
+    assert beat(feign, "grab") < poses["rise"][1] and beat(feign, "twitch") >= round(clips["animation.mutant_zombie.death"]["animation_length"] * 20)
+    events = read_json(BP_DIR / "entities/mutant_zombie.json")["minecraft:entity"]
+    assert events["component_groups"]["infected:feigning"]["minecraft:timer"]["time"] * 20 > beat(feign, "twitch") + beat(feign, "grab") + 20
     # Full-body clips must come from the controller: playAnimation() adds them to whatever pose is already playing.
     assert not [p.name for p in (BP_DIR / "scripts").glob("*.js") if ".playAnimation" in p.read_text(encoding="utf-8")]
     states = read_json(RP_DIR / "animation_controllers/mutant_zombie.animation_controllers.json")["animation_controllers"]["controller.animation.mutant_zombie.move"]["states"]
@@ -487,7 +495,8 @@ def validate_battles():
     import export_zombie
     assert not export_zombie.differences(), "run export_zombie.py"
     particles = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
-    assert set(re.findall(r'spawnParticle\("(infected:\w+)"', rage)) <= particles
+    infect = (BP_DIR / "scripts/infection.js").read_text(encoding="utf-8")
+    assert set(re.findall(r'spawnParticle\("(infected:\w+)"', rage + grip + feign + infect)) <= particles
 
 
 def check_js_and_tests(bp_root: pathlib.Path, label: str) -> None:

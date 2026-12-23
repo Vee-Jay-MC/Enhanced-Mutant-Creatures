@@ -7,7 +7,8 @@ const entityJson = JSON.parse(
     fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/entities/mutant_zombie.json"), "utf8")
 );
 const triggers = entityJson["minecraft:entity"].component_groups["infected:alive"]["minecraft:damage_sensor"].triggers;
-assert.equal(triggers[0].on_damage.event, "infected:start_dying", "fatal guard must stay first");
+assert.equal(triggers[0].on_damage.event, "infected:play_dead", "the first fatal blow only seems to land");
+assert.equal(triggers[1].on_damage.event, "infected:start_dying", "fatal guard must stay before every damage rule");
 assert.equal(triggers[0].deals_damage, "no");
 
 const VALID_BEDROCK_CAUSES = new Set([
@@ -37,7 +38,7 @@ assert.equal(triggers.at(-1).cause, "all", "catch-all multiplier must be last tr
 assert.equal(triggers.at(-1).damage_multiplier, 0.75);
 
 // 2. Test dynamic Resistance I/II and single-hit damage cap in main.js
-const source = ["battle_sense.js","runtime.js","fight_flow.js","berserker.js","main.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replaceAll("export ","");
+const source = ["battle_sense.js","runtime.js","fight_flow.js","berserker.js","infection.js","boss_grapple.js","false_death.js","main.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replaceAll("export ","");
 const handlers = {};
 const intervals = [];
 const effects = [];
@@ -160,7 +161,7 @@ const mocks = {
 };
 
 Function(...Object.keys(mocks), source.replace(/^import[\s\S]*?;\s*$/gm, ""))(...Object.values(mocks));
-const scan = intervals.find(f=>!String(f).includes("tickFlings")); // main.js's scanner, not fight_flow's loop
+const scan = intervals.find(f=>String(f).includes("liveBosses")); // main.js's scanner, not fight_flow's loop
 assert.equal(typeof scan, "function");
 
 // Phase 1 idle: no status resistance effect

@@ -52,6 +52,11 @@ function meter(b) {
     s.at=now;
     return s;
 }
+// A scripted blow from another module (the boss grapple).
+export function rageStrike(b,e,power) {
+    blows.set(e.id,{by:b.id,at:system.currentTick});
+    return combat.strike(b,e,power,{cause:EntityDamageCause.entityAttack,damagingEntity:b});
+}
 export function rageHit(b,e,power,received) {
     if (!e?.isValid?.() || e.typeId==="minecraft:player" || !combat.allowed(b,e) || power<=1) return;
     const s=meter(b);

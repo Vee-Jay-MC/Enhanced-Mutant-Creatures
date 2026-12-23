@@ -104,7 +104,7 @@
           "default": 0,
           "range": [
             0,
-            6
+            9
           ],
           "client_sync": true
         },
@@ -112,6 +112,19 @@
           "type": "bool",
           "default": false,
           "client_sync": true
+        },
+        "infected:undying": {
+          "type": "bool",
+          "default": true
+        },
+        "infected:feigning": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
+        },
+        "infected:gripping": {
+          "type": "bool",
+          "default": false
         }
       }
     },
@@ -189,6 +202,26 @@
         },
         "minecraft:damage_sensor": {
           "triggers": [
+            {
+              "on_damage": {
+                "filters": {
+                  "all_of": [
+                    {
+                      "test": "has_damage",
+                      "value": "fatal"
+                    },
+                    {
+                      "test": "bool_property",
+                      "subject": "self",
+                      "domain": "infected:undying",
+                      "value": true
+                    }
+                  ]
+                },
+                "event": "infected:play_dead"
+              },
+              "deals_damage": "no"
+            },
             {
               "on_damage": {
                 "filters": {
@@ -724,6 +757,11 @@
                     "test": "bool_property",
                     "domain": "infected:enraged",
                     "value": false
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:gripping",
+                    "value": false
                   }
                 ]
               },
@@ -770,6 +808,11 @@
                     "test": "bool_property",
                     "domain": "infected:roar_ready",
                     "value": true
+                  },
+                  {
+                    "test": "bool_property",
+                    "domain": "infected:gripping",
+                    "value": false
                   }
                 ]
               },
@@ -923,6 +966,30 @@
         "minecraft:movement": {
           "value": 0.0
         }
+      },
+      "infected:feigning": {
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:pushable": {
+          "is_pushable": false,
+          "is_pushable_by_piston": false
+        },
+        "minecraft:damage_sensor": {
+          "triggers": [
+            {
+              "cause": "all",
+              "deals_damage": "no"
+            }
+          ]
+        },
+        "minecraft:timer": {
+          "time": 8.0,
+          "looping": false,
+          "time_down_event": {
+            "event": "infected:finish_feign"
+          }
+        }
       }
     },
     "components": {
@@ -1004,7 +1071,10 @@
           "infected:in_melee_range": false,
           "infected:persistent_locked": false,
           "infected:overdrive": false,
-          "infected:griefing": false
+          "infected:griefing": false,
+          "infected:undying": true,
+          "infected:feigning": false,
+          "infected:gripping": false
         }
       },
       "infected:emerge_break": {
@@ -1054,7 +1124,8 @@
       "infected:enter_overdrive": {
         "set_property": {
           "infected:overdrive": true,
-          "infected:enraged": true
+          "infected:enraged": true,
+          "infected:undying": false
         }
       },
       "infected:reset_boss": {
@@ -1086,7 +1157,9 @@
           "infected:vortexing": false,
           "infected:barraging": false,
           "infected:roar_ready": true,
-          "infected:rage_move": 0
+          "infected:rage_move": 0,
+          "infected:undying": true,
+          "infected:gripping": false
         }
       },
       "infected:lock_persistence": {
@@ -1833,7 +1906,8 @@
             "infected:barrage_active",
             "infected:despawnable",
             "infected:boss_persistent",
-            "infected:rage_active"
+            "infected:rage_active",
+            "infected:feigning"
           ]
         },
         "add": {
@@ -1851,7 +1925,8 @@
           "infected:throwing": false,
           "infected:teleporting": false,
           "infected:emerging": false,
-          "infected:rage_move": 0
+          "infected:rage_move": 0,
+          "infected:gripping": false
         }
       },
       "infected:die": {
@@ -1944,7 +2019,8 @@
               ]
             },
             "set_property": {
-              "infected:rage_move": 0
+              "infected:rage_move": 0,
+              "infected:gripping": false
             }
           },
           {
@@ -2042,6 +2118,89 @@
                   "value": true
                 }
               ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_enraged"
+              ]
+            }
+          }
+        ]
+      },
+      "infected:play_dead": {
+        "remove": {
+          "component_groups": [
+            "infected:alive",
+            "infected:phase_normal",
+            "infected:phase_enraged",
+            "infected:roar_active",
+            "infected:roar_cooldown",
+            "infected:throw_active",
+            "infected:teleport_active",
+            "infected:slam_active",
+            "infected:vortex_active",
+            "infected:barrage_active",
+            "infected:rage_active"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "infected:feigning"
+          ]
+        },
+        "set_property": {
+          "infected:slamming": false,
+          "infected:vortexing": false,
+          "infected:barraging": false,
+          "infected:dying": true,
+          "infected:chasing": false,
+          "infected:roaring": false,
+          "infected:throwing": false,
+          "infected:teleporting": false,
+          "infected:rage_move": 0,
+          "infected:undying": false,
+          "infected:feigning": true,
+          "infected:gripping": false
+        }
+      },
+      "infected:finish_feign": {
+        "sequence": [
+          {
+            "remove": {
+              "component_groups": [
+                "infected:feigning",
+                "infected:rage_active"
+              ]
+            },
+            "add": {
+              "component_groups": [
+                "infected:alive"
+              ]
+            },
+            "set_property": {
+              "infected:feigning": false,
+              "infected:dying": false,
+              "infected:rage_move": 0,
+              "infected:gripping": false
+            }
+          },
+          {
+            "filters": {
+              "test": "bool_property",
+              "domain": "infected:enraged",
+              "value": false
+            },
+            "add": {
+              "component_groups": [
+                "infected:phase_normal"
+              ]
+            }
+          },
+          {
+            "filters": {
+              "test": "bool_property",
+              "domain": "infected:enraged",
+              "value": true
             },
             "add": {
               "component_groups": [
