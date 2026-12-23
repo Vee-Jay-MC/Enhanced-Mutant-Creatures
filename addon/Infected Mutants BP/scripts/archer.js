@@ -76,10 +76,15 @@ export const KITE = { leapReach:12, clearMin:3, backClear:3, leapSpeed:1.0, leap
     // Tempo: keep drifting while aiming/reloading.
     drift:.075, stepTicks:8, ragedStepTicks:5, dodgeCooldown:60, ragedDodgeCooldown:44,
     rushSpeed:.45, rushRange:12, threatRange:14 };
+// Pests: in a free-for-all, whatever bites it from close by while its rival is farther off (summoned Endermen,
+// a third boss) gets dealt with first. It goes back to the rival once the pest is dead or left behind.
+// Small ones (max health under `small`) get quick shots and melee, not the signature moves.
+export const PEST = { memory:60, reach:6, margin:3, drop:20, small:60, sweep:4 };
 const ZOMBIE = "infected:mutant_zombie";
 const ZOMBIE_THREATS = ["infected:slamming","infected:roaring","infected:vortexing","infected:teleporting"];
 const DRIFTING = new Set(["aim","aim_hold","combat_idle","land"]);
 const DODGEABLE = new Set(["walk_backward","strafe_left","strafe_right","run","walk","combat_idle","aim","aim_hold",RELOAD,"idle_bone_crack"]);
+const SWAT = new Set([...DODGEABLE,"aggro","land","shoot_quick","shoot","charged_shot","multi_shot","bolt_storm_loop"]); // see pests()
 // Personality: it cackles at its own handiwork and taunts rivals it is out-ranging.
 const VOICE = {cackle:{ticks:25,pitch:1},chuckle:{ticks:12,pitch:1.05},gap:70,
     tauntChance:.14,tauntRange:16,tauntMax:24,tauntCooldown:500,ragedTauntCooldown:360};
@@ -1084,6 +1089,7 @@ function decide(s,d) {
     if (s.action==="leap_backward" && !b.isOnGround) return start(s,"land");
     if (s.up && movement.includes(s.action)) return start(s,s.action,6); // keep walking while the upper layer fires
     if (s.action==="run" && s.combo && !s.unloaded) { s.combo=false; return start(s,"shoot_quick"); }
+    if (s.target && d<4.5 && swatting(s)) return beatOff(s); // melee needs no bolt: small fry in reach first
     if (s.unloaded) { s.combo=false; return start(s,RELOAD); }
     if (s.cheerBy>system.currentTick && !getDuelPartner(b.id)) return start(s,"victory");
     if (!s.target) return start(s,choose(["idle","idle","idle_look_around","idle_adjust_crossbow","idle_bone_crack"]));
@@ -1103,9 +1109,10 @@ function decide(s,d) {
     }
     if (s.action==="enrage") return start(s,"roar");
     if (s.action==="aggro") return start(s,"combat_idle",3);
+    const small=swatting(s); // small fry: quick shots and melee only
     if (d>=5 && d<=42 && combat.finishable(b,s.target)) { flow.swing(b,s.target,3); return beginDeadeye(s); }
     // Taunt: out of reach and nothing pressing, it cracks its neck and cackles.
-    if (s.target && !combat.external(s.target) && !combat.teams.has(b.id) && !s.unloaded && d>=VOICE.tauntRange && d<=VOICE.tauntMax && s.action!=="idle_bone_crack" &&
+    if (s.target && !small && !combat.external(s.target) && !combat.teams.has(b.id) && !s.unloaded && d>=VOICE.tauntRange && d<=VOICE.tauntMax && s.action!=="idle_bone_crack" &&
         system.currentTick>=(s.tauntAt??0) && Math.random()<VOICE.tauntChance) {
         s.tauntAt=system.currentTick+(s.raged?VOICE.ragedTauntCooldown:VOICE.tauntCooldown);
         start(s,"idle_bone_crack");
@@ -1115,14 +1122,19 @@ function decide(s,d) {
     const cue=flow.plan(b,s.target);
     if (cue && heed(s,cue,d)) return;
     // Independent roll on each fresh decision, even after another Deadeye.
-    if (!melee[s.action] && Math.random()<DEADEYE.chance) { flow.swing(b,s.target,3); return beginDeadeye(s); }
+    if (!small && !melee[s.action] && Math.random()<DEADEYE.chance) { flow.swing(b,s.target,3); return beginDeadeye(s); }
     // Reload flows straight into the next decision: no idle beat.
     const away=scale(s.forward,-1);
-    if (d<KITE.closeRange && !melee[s.action] && !landed) {
+    if (d<KITE.closeRange && !small && !melee[s.action] && !landed) {
         // Close range: always disengage (leap or sprint) and fire after.
         s.combo=true;
         if (getaway(s,away)) return;
         s.combo=false;
+    }
+    if (small) { // and shot down before it gets close again
+        const pick=d<10?"shoot_quick":choose(["shoot_quick","shoot_quick","multi_shot","move_fire"]);
+        flow.swing(b,s.target,1);
+        return pick==="move_fire"?startMoveFire(s,d):start(s,pick);
     }
     if (d<4.5 && !melee[s.action] && !landed) {
         // Boxed in: zip out on the harpoon, or kick to make room.
@@ -1225,6 +1237,55 @@ function heed(s,cue,d) {
     return false;
 }
 const landedPose=s=>s.action==="land" || s.action==="leap_backward";
+// --- pests (see PEST) ------------------------------------------------------------------------
+// Small fry in reach gets beaten off: bash, kick, punch, one after another.
+function beatOff(s) {
+    const a=s.action, pick=a==="crossbow_bash"?"kick":a==="kick"?choose(["crossbow_bash","melee_punch"]):choose(["crossbow_bash","crossbow_bash","kick","melee_punch"]);
+    s.combo=false;
+    flow.swing(s.boss,s.target,1);
+    return start(s,pick);
+}
+// Busy with small fry it left its rival for: those rules only apply then (a fight with only small mobs keeps the full kit).
+const swatting=s=>!!s.main && pestSized(s.target);
+function pestSized(e) {
+    try { return e?.typeId!=="minecraft:player" && (e.getComponent("minecraft:health")?.effectiveMax ?? 0)<PEST.small; } catch { return false; }
+}
+const stillThere=(s,e)=>{
+    const b=s.boss;
+    return hostile(e,b) && e.dimension.id===b.dimension.id && length(diff(e.location,b.location))<=combat.leash(b,60) && accessible(b.dimension,e.location);
+};
+function pests(s,a,t) {
+    const b=s.boss, now=system.currentTick;
+    // Between moves, or mid-shot (the shot goes at the new target); never through a harpoon, a lobbed volley or an execution.
+    const free=!s.harpoon && (SWAT.has(a) || t>=s.duration && !/^(harpoon|bolt_storm|deadeye)/.test(a));
+    if (s.main && !stillThere(s,s.main)) s.main=null; // the rival it left is gone: the pest is the fight now
+    // Back to the rival once the pest is left behind, or at once if the rival closes in.
+    if (s.main && (!s.harpoon && a!=="arrow_rain" && hdist(s.main.location,b.location)<KITE.closeRange || free && hdist(s.target.location,b.location)>PEST.drop)) {
+        s.target=s.main; s.main=null; s.lastD=s.zombie=undefined;
+        if (a==="bolt_storm_loop") { start(s,"bolt_storm_end"); return true; }
+        return;
+    }
+    if (!s.grudge?.size || now%4 && t<s.duration) return;
+    if (getDuelPartner(b.id) || combat.teams.has(b.id)) return s.grudge.clear(); // organised fights: only the rival can reach it
+    if (!free) return;
+    const far=hdist((s.main ?? s.target).location,b.location);
+    if (far<KITE.closeRange+2) return; // the rival is right there: it comes first
+    if (s.main && hdist(s.target.location,b.location)<=PEST.reach) return; // already busy with one in reach
+    let pest=null, best=PEST.reach;
+    for (const [id,at] of s.grudge) {
+        if (now-at>PEST.memory) { s.grudge.delete(id); continue; }
+        const e=id!==s.target.id && world.getEntity?.(id);
+        if (!e || !hostile(e,b) || e.dimension.id!==b.dimension.id) continue;
+        const gap=hdist(e.location,b.location);
+        if (gap<=best && gap+PEST.margin<far) { best=gap; pest=e; }
+    }
+    if (!pest) return;
+    s.main??=s.target;
+    s.target=pest;
+    s.lastD=s.zombie=undefined;
+    if (a==="bolt_storm_loop") { start(s,"bolt_storm_end"); return true; } // cuts the storm short to turn on it
+    if (best<4.5 && pestSized(pest) && DODGEABLE.has(a) && !s.up) { beatOff(s); return true; } // in reach: straight at it
+}
 flow.moves.set(ARCHER,{
     target:b=>states.get(b.id)?.target,
     free:()=>false, // it never grapples
@@ -1257,7 +1318,8 @@ function tickBoss(s) {
         b.setProperty("infected:reset",false);
         flow.forget(b.id);
         s.raged=false;
-        s.target=null;
+        s.target=s.main=null;
+        s.grudge?.clear();
         start(s,s.unloaded?RELOAD:"idle");
     }
     const t=++s.age, a=s.action;
@@ -1289,11 +1351,15 @@ function tickBoss(s) {
         !accessible(b.dimension,s.target.location);
     if (s.target && (unavailable || !hostile(s.target,b) || b.dimension.id!==s.target.dimension.id ||
         length(diff(s.target.location,b.location))>combat.leash(b,60))) {
-        s.target=null;
+        const back=s.main;
+        s.target=s.main=null;
         s.combo=false;
         s.ammo=null;
         s.lastD=s.zombie=undefined;
-        if (!committed && a!==RELOAD) return start(s,s.unloaded?RELOAD:unavailable?"idle":"victory");
+        if (back && stillThere(s,back)) { // a pest is down: straight back to the real fight, no victory pose
+            s.target=back;
+            if (!committed && a!==RELOAD) return start(s,s.unloaded?RELOAD:"combat_idle",s.unloaded?undefined:3);
+        } else if (!committed && a!==RELOAD) return start(s,s.unloaded?RELOAD:unavailable?"idle":"victory");
     }
     if (committed && !s.target) {
         if (t>=s.duration) {
@@ -1313,6 +1379,7 @@ function tickBoss(s) {
     }
     let d=0;
     if (s.target) {
+        if (!s.deadeye && !committed && pests(s,a,t)) return;
         if (system.currentTick%12===0 && getDuelPartner(b.id) && getDuelPartner(b.id)!==s.target.id) s.target=acquire(b) ?? s.target;
         const delta=diff(s.target.location,b.location);
         d=Math.hypot(delta.x,delta.z);
@@ -1324,7 +1391,7 @@ function tickBoss(s) {
             return tickDeadeye(s,a,t,d);
         }
         const projectile=DODGEABLE.has(a) && combat.incoming(b,s.target);
-        const threat=projectile?"projectile":readThreat(s,d) ?? (d<KITE.closeRange && system.currentTick>=(s.closeAt??0) ? "close" : undefined);
+        const threat=projectile?"projectile":readThreat(s,d) ?? (d<KITE.closeRange && !swatting(s) && system.currentTick>=(s.closeAt??0) ? "close" : undefined);
         const close=threat==="close";
         const sprinting=!!s.flee && (close || threat==="rush"); // already running away
         if (threat && !sprinting && DODGEABLE.has(a) && b.isOnGround && (close || system.currentTick>=(s.dodgeAt??0))) {
@@ -1426,6 +1493,14 @@ function tickBoss(s) {
                 shove(s.target,f.x*melee[a][2],f.z*melee[a][2],.34);
                 sound(b,"infected.mutant.stomp",1.25);
             }
+            // The swing also catches small fry crowding in front (a pack of summoned Endermen).
+            for (const e of b.dimension.getEntities({location:b.location,maxDistance:PEST.sweep})) {
+                if (e.id===s.target.id || !pestSized(e) || !hostile(e,b)) continue;
+                const to=diff(e.location,b.location), n=Math.hypot(to.x,to.z) || 1;
+                if ((to.x*f.x+to.z*f.z)/n<.3) continue;
+                damage(b,e,melee[a][1],false);
+                shove(e,to.x/n*melee[a][2],to.z/n*melee[a][2],.34);
+            }
         }
     }
     if (a==="bolt_storm_loop" && t%3===0 && t<s.duration) stormShot(s);
@@ -1481,8 +1556,9 @@ function tickBoss(s) {
     if (s.age>=s.duration) decide(s,d);
 }
 
-world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount})=>{
-    const s=states.get(b.id);
+world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount,damageSource:source})=>{
+    const s=states.get(b.id), by=source?.damagingEntity;
+    try { if (s && by?.isValid() && by.id!==b.id) (s.grudge??=new Map()).set(by.id,system.currentTick); } catch {}
     if (amount<=1 || !s || !b.isValid() || s.paused || b.getProperty("infected:dying")) return;
     if (combat.protectedNow(b) || /^(hurt|knockback|stagger|recover)$/.test(s.action)) return;
     // Only a heavy hit breaks the storm; it then reloads after stagger.
@@ -1510,7 +1586,7 @@ function pause(id) {
     retryAt.set(id,system.currentTick+20);
     const s=states.get(id);
     if (s) {
-        s.target=null;
+        s.target=s.main=null;
         s.paused=true;
     }
 }
