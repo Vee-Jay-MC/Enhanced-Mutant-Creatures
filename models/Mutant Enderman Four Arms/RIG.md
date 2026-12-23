@@ -92,3 +92,18 @@ The striking forearm or shin grows up to 1.5x at impact through a uniform scale 
 Edit the `k=` values in `melee.py` to change it. Some fast arm swings use split keyframes (a pre and a post
 value) where the rotation notation flips; an exporter must keep both values.
 `check_melee.py` tests ends, ground and limb contact. `check_melee_flicker.py` lists overlapping faces.
+
+## Minecraft export
+
+From the repository root, after changing the model or clips:
+
+    python scripts/export_enderman.py
+    python scripts/build_addon.py
+
+The exporter skips `rig_test`, thins redundant keys (0.04 degrees), keeps both values of split keys, marks the
+eyes and throat as glowing, and solves fist and foot contact points into `enderman_clips.js`.
+Contact times live in `CUES` in the exporter: update them when a strike's timing changes.
+Damage, reach, knockback and combos are at the top of `addon/Infected Mutants BP/scripts/enderman.js`.
+
+In game, `/scriptevent infected:enderman_play hammer_fist` repeats any clip on every loaded Mutant Enderman.
+`/scriptevent infected:enderman_play off` resumes the fight.

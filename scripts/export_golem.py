@@ -16,7 +16,10 @@ from PIL import Image
 from export_addon import ADDON_DIR, BP_NAME, RP_NAME, WORKSPACE, convert_channel_vec, export_geometry, num, write_file
 
 NAME = "mutant_iron_golem"
-PREFIX = f"animation.{NAME}."
+SOURCE_PREFIX = f"animation.{NAME}."
+# Resource identifiers are shared by every active pack, and other add-ons ship a "mutant_iron_golem" too.
+SPACE = "infected_"
+PREFIX = f"animation.{SPACE}{NAME}."
 SOURCE = WORKSPACE / "models/Mutant Iron Golem"
 rp, bp = ADDON_DIR / RP_NAME, ADDON_DIR / BP_NAME
 
@@ -82,7 +85,7 @@ def source_cues():
 def export_clips(model):
     clips = {}
     for a in model["animations"]:
-        short = a["name"].removeprefix(PREFIX)
+        short = a["name"].removeprefix(SOURCE_PREFIX)
         bones, away = {}, False
         for an in a["animators"].values():
             chans = {}
@@ -256,7 +259,7 @@ def conflicts(clips, poses):
 
 
 def controllers(poses):
-    root = "controller.animation." + NAME
+    root = "controller.animation." + SPACE + NAME
     def machine(prop, names, blend):
         states = {}
         for i, a in enumerate(names):
@@ -296,10 +299,10 @@ def projectile(name, boxes, colors):
             "north": face(size[0], size[1]), "south": face(size[0], size[1]), "east": face(size[2], size[1]),
             "west": face(size[2], size[1]), "up": face(size[0], size[2]), "down": face(size[0], size[2])}})
     write_file(rp / f"models/entity/{name}.geo.json", {"format_version": "1.16.0", "minecraft:geometry": [{
-        "description": {"identifier": "geometry." + name, "texture_width": 32, "texture_height": 16,
+        "description": {"identifier": "geometry." + SPACE + name, "texture_width": 32, "texture_height": 16,
                         "visible_bounds_width": 3, "visible_bounds_height": 3, "visible_bounds_offset": [0, 0, 0]},
         "bones": [{"name": "root", "pivot": [0, 0, 0], "cubes": cubes}]}]})
-    flight = f"animation.{name}.flight"
+    flight = f"animation.{SPACE}{name}.flight"
     write_file(rp / f"animations/{name}.animation.json", {"format_version": "1.8.0", "animations": {flight: {
         "loop": True, "bones": {"root": {"rotation": [
             "q.property('infected:pitch')", "q.property('infected:yaw') - q.body_y_rotation", 0]}}}}})
@@ -307,7 +310,7 @@ def projectile(name, boxes, colors):
 
 
 def client(name, animations, animate, material, extra=None, scripts=None):
-    render = "controller.render." + name
+    render = "controller.render." + SPACE + name
     body = {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}
     if name == NAME:  # furnace heat washes over the plating as the phases advance
         hot = "q.property('infected:critical')"
@@ -319,7 +322,7 @@ def client(name, animations, animate, material, extra=None, scripts=None):
                {"format_version": "1.8.0", "render_controllers": {render: body}})
     write_file(rp / f"entity/{name}.entity.json", {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": "infected:" + name, "materials": {"default": material},
-        "textures": {"default": "textures/entity/" + name}, "geometry": {"default": "geometry." + name},
+        "textures": {"default": "textures/entity/" + name}, "geometry": {"default": "geometry." + SPACE + name},
         "render_controllers": [render], "animations": animations,
         "scripts": {**(scripts or {}), "animate": animate}, **(extra or {})}}})
 
@@ -414,7 +417,7 @@ def build():
     """Everything derived from the model, without touching the disk."""
     model, cues = load_model(), source_cues()
     cues["rampage_kick"] = (.35,)
-    geo = export_geometry(model, NAME, str, (13, 11, 3))
+    geo = export_geometry(model, SPACE + NAME, str, (13, 11, 3))
     clips = export_clips(model)
     assert len(clips) == 144
     clips[PREFIX + "saw_cyclone"] = cyclone(clips)
@@ -432,7 +435,7 @@ def build():
 def clip_module(clips, names, poses, cues):
     ticks = {n: tick(clips[PREFIX + n]["animation_length"], n) for n in names}
     rig_clips = {k: v for k, v in clips.items() if k not in (PREFIX + LIVE, PREFIX + AIM)}
-    geo = export_geometry(load_model(), NAME, str)
+    geo = export_geometry(load_model(), SPACE + NAME, str)
     data = {
         "ticks": ticks,
         "RATES": RATE,
@@ -470,7 +473,7 @@ def main():
     ctl = controllers(poses)
     dump(rp / f"animation_controllers/{NAME}.animation_controllers.json",
          {"format_version": "1.10.0", "animation_controllers": ctl})
-    root = "controller.animation." + NAME
+    root = "controller.animation." + SPACE + NAME
     layers = {l + "_layer": f"{root}.{l}" for l in LAYERS}
     smooth = lambda v, p: f"v.{v} = v.{v} + (q.property('infected:{p}') - v.{v}) * math.min(1, q.delta_time * 14);"
     client(NAME, {**{k.removeprefix(PREFIX): k for k in clips}, "actions": root, **layers}, ["actions", *layers, AIM],

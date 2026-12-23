@@ -1,7 +1,8 @@
-// Small Bedrock stand-in for the golem tests: voxel floor and walls, gravity, health, properties.
+// Small Bedrock stand-in for the golem and enderman tests: voxel floor and walls, gravity, health, properties.
 const fs=require("node:fs"), path=require("node:path");
 const add=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
-module.exports=function create(dir,{seed=1}={}) {
+const GOLEM_API="states,shots,waves,held,pools,start,run,decide,stun,MOVES,MELEE,SAW,GRAB,OVERLOAD,CRUSHER,BARRAGE,GUN,WEAK,PHASE,ticks,POSES,LOOPS,LAYERS,CUES,CONFLICTS,POINTS,DEATH,aimAngles,gunMuzzle,golemLabel,golems,bodyPoint,options,layer,launches,ON,RATES,launch,acquire,POISE,COMBO,STANDOFF,retreatSpot,muzzleAt";
+module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],names=GOLEM_API}={}) {
     const sim={solid:()=>false,lava:()=>false,entities:[],sounds:[],particles:[],damage:[],warnings:[],loaded:()=>true};
     let n=seed; // deterministic fights
     sim.random=()=>{ n=(n*1664525+1013904223)%4294967296; return n/4294967296; };
@@ -51,17 +52,17 @@ module.exports=function create(dir,{seed=1}={}) {
         sim.entities.push(e);
         return e;
     };
-    let loop, hurt;
-    sim.system={currentTick:100,runInterval:f=>loop=f};
+    let loop, hurt, die, script;
+    sim.system={currentTick:100,runInterval:f=>loop=f,afterEvents:{scriptEventReceive:{subscribe:f=>script=f}}};
     sim.arena={damageMultiplier:1,hpMultiplier:1};
     sim.duelDeaths=[]; sim.duels=new Map(); sim.scaled=[];
-    const world={afterEvents:{entityHurt:{subscribe:f=>hurt=f}},getDimension:id=>id==="overworld"?dim:{getEntities:()=>[]}};
-    const source=["golem_clips.js","golem.js"].map(f=>fs.readFileSync(path.join(dir,f),"utf8")).join("\n");
+    const world={afterEvents:{entityHurt:{subscribe:f=>hurt=f},entityDie:{subscribe:f=>die=f}},sendMessage(){},getDimension:id=>id==="overworld"?dim:{getEntities:()=>[]}};
+    const source=files.map(f=>fs.readFileSync(path.join(dir,f),"utf8")).join("\n");
     const math=Object.create(Math,{random:{value:()=>sim.random()}});
     for (const k of Object.getOwnPropertyNames(Math)) if (k!=="random") Object.defineProperty(math,k,{value:Math[k]});
     sim.api=Function("world","system","GameMode","EntityDamageCause","arenaState","applyBossScaling","getDuelPartner","handleDuelDeath","Math","console",
         source.replace(/^import .*;/gm,"").replaceAll("export ","")+
-        "\nreturn {states,shots,waves,held,pools,start,run,decide,stun,MOVES,MELEE,SAW,GRAB,OVERLOAD,CRUSHER,BARRAGE,GUN,WEAK,PHASE,ticks,POSES,LOOPS,LAYERS,CUES,CONFLICTS,POINTS,DEATH,aimAngles,gunMuzzle,golemLabel,golems,bodyPoint,options,layer,launches,ON,RATES,launch,acquire,POISE,COMBO,STANDOFF,retreatSpot,muzzleAt};"
+        "\nreturn {"+names+"};"
     )(world,sim.system,{creative:"creative",spectator:"spectator"},{entityAttack:"entityAttack",entityExplosion:"entityExplosion"},sim.arena,
         b=>sim.scaled.push(b.id),id=>sim.duels.get(id) ?? null,b=>sim.duelDeaths.push(b.id),
         math,{warn:m=>sim.warnings.push(m)});
@@ -97,5 +98,7 @@ module.exports=function create(dir,{seed=1}={}) {
     sim.steps=(k,each)=>{ for (let i=0;i<k;i++) sim.tick(each); };
     sim.until=(test,max=400)=>{ for (let i=0;i<max;i++) { if (test()) return i; sim.tick(); } throw new Error("timed out: "+test); };
     sim.hurt=(b,amount,from,cause="entityAttack")=>{ b.health.currentValue-=amount; hurt({hurtEntity:b,damage:amount,damageSource:{damagingEntity:from,cause}}); };
+    sim.die=b=>die({deadEntity:b});
+    sim.script=(id,message="")=>script({id,message});
     return sim;
 };

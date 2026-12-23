@@ -157,6 +157,7 @@ def validate_packs() -> int:
 
     validate_skeleton()
     validate_golem()
+    validate_enderman()
     return json_count
 
 
@@ -178,9 +179,9 @@ def validate_golem():
 
     # Every source key survives the axis conversion, including multi-turn rotations and root height.
     for a in model["animations"]:
-        clip = shipped[a["name"]]
+        clip = shipped[a["name"].replace(X.SOURCE_PREFIX, prefix)]
         assert abs(clip["animation_length"] - a["length"]) < 1e-4
-        rate = X.RATE.get(a["name"].removeprefix(prefix))
+        rate = X.RATE.get(a["name"].removeprefix(X.SOURCE_PREFIX))
         assert not rate or clip["anim_time_update"].endswith(f"* {rate}"), a["name"]
         assert (clip.get("loop") is True) == (a["loop"] == "loop") and not (a["loop"] == "hold" and clip.get("loop") != "hold_on_last_frame")
         for an in a["animators"].values():
@@ -205,7 +206,7 @@ def validate_golem():
         assert table[clip] == [X.tick(t, clip) for t in times] and all(0 <= t < ticks[clip] for t in table[clip])
 
     # Controllers: complete state machines in index order; together they play all source and generated clips.
-    root = "controller.animation." + name
+    root = "controller.animation." + X.SPACE + name
     assert client["scripts"]["animate"] == ["actions"] + [l + "_layer" for l in X.LAYERS] + [X.AIM]
     played = set()
     for prop, states, key in [("pose", listed, root)] + [(l, s, f"{root}.{l}") for l, s in X.LAYERS.items()]:
@@ -269,6 +270,68 @@ def validate_golem():
         c = read_json(RP_DIR / f"entity/{part}.entity.json")["minecraft:client_entity"]["description"]
         assert c["identifier"] == read_json(BP_DIR / f"entities/{part}.json")["minecraft:entity"]["description"]["identifier"]
         assert (RP_DIR / f"textures/entity/{part}.png").exists() and (RP_DIR / f"models/entity/{part}.geo.json").exists()
+    lang = (RP_DIR / "texts/en_US.lang").read_text(encoding="utf-8")
+    assert f"item.spawn_egg.entity.infected:{name}.name=" in lang and f"entity.infected:{name}.name=" in lang
+
+
+def validate_enderman():
+    """Shipped art must equal a fresh export, and every source key must survive it."""
+    import numpy as np
+    import export_enderman as X
+
+    name = X.NAME
+    model, geo, clips, names = X.build()
+    poses = X.shipped_poses()
+    same = lambda path, data: read_json(path) == json.loads(json.dumps(data))
+    assert sorted(poses) == sorted(names) and len(names) == 46
+    assert same(RP_DIR / f"models/entity/{name}.geo.json", geo), "run export_enderman.py"
+    assert same(RP_DIR / f"animations/{name}.animation.json", {"format_version": "1.8.0", "animations": clips}), "run export_enderman.py"
+    assert same(RP_DIR / f"animation_controllers/{name}.animation_controllers.json",
+                {"format_version": "1.10.0", "animation_controllers": X.controllers(poses)})
+    entity, body = X.client(poses)
+    assert same(RP_DIR / f"entity/{name}.entity.json", entity) and same(RP_DIR / f"render_controllers/{name}.render_controllers.json", body)
+    assert (BP_DIR / "scripts/enderman_clips.js").read_text(encoding="utf-8") == X.clip_module(geo, clips, poses)
+    image, glow = X.texture(model)
+    with X.Image.open(RP_DIR / f"textures/entity/{name}.png") as shipped:
+        assert glow > 100 and np.array_equal(np.array(shipped), np.array(image))
+
+    bones = {b["name"] for b in geo["minecraft:geometry"][0]["bones"]}
+    assert len(bones) == 88 and sum(len(b.get("cubes", [])) for b in geo["minecraft:geometry"][0]["bones"]) == 321
+    for a in model["animations"]:
+        clip = clips.get(a["name"].replace(X.SOURCE_PREFIX, X.PREFIX))
+        if not clip:
+            continue
+        assert set(clip["bones"]) <= bones
+        for an in a["animators"].values():
+            by_kind = {}
+            for k in an["keyframes"]:
+                by_kind.setdefault(k["channel"], []).append(k)
+            for kind, keys in by_kind.items():
+                out = clip["bones"][an["name"]][kind]
+                sign = np.array({"rotation": (-1, -1, 1), "position": (-1, 1, 1), "scale": (1, 1, 1)}[kind])
+                point = lambda p: np.array([float(p[c]) for c in "xyz"]) * sign
+                single = [k for k in keys if len(k["data_points"]) == 1]
+                split = [k for k in keys if len(k["data_points"]) > 1]
+                want = np.array([point(k["data_points"][0]) for k in single])
+                flat = [(float(t), x) for t, v in out.items() for x in ((v["pre"], v["post"]) if isinstance(v, dict) else (v,))] if isinstance(out, dict) else [(0, out)]
+                ts, vs = np.array([f[0] for f in flat]), np.array([f[1] for f in flat], float)
+                got = np.array([np.interp([X.num(k["time"]) for k in single], ts, axis) for axis in vs.T]).T
+                assert np.abs(got - want).max() < X.TOLERANCE[kind] + .02, (a["name"], an["name"], kind)
+                for k in split:
+                    pair = out[str(X.num(k["time"]))]
+                    for side, p in zip(("pre", "post"), k["data_points"]):
+                        assert np.abs(np.array(pair[side]) - point(p)).max() < 1e-3, (a["name"], an["name"], k["time"])
+
+    server = read_json(BP_DIR / f"entities/{name}.json")["minecraft:entity"]
+    props = server["description"]["properties"]
+    assert props["infected:pose"]["range"] == [0, len(poses) - 1] and props["infected:pose"]["default"] == poses.index("spawn")
+    assert (BP_DIR / server["components"]["minecraft:loot"]["table"]).exists()
+    script = (BP_DIR / "scripts/enderman.js").read_text(encoding="utf-8")
+    bank = read_json(RP_DIR / "sounds/sound_definitions.json")["sound_definitions"]
+    for event in set(re.findall(r'cry\(s,"(\w+)"', script)):
+        assert bank["infected.mutant." + event]["sounds"], event
+    particles = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
+    assert set(re.findall(r'"(infected:slam_\w+)"', script)) <= particles
     lang = (RP_DIR / "texts/en_US.lang").read_text(encoding="utf-8")
     assert f"item.spawn_egg.entity.infected:{name}.name=" in lang and f"entity.infected:{name}.name=" in lang
 

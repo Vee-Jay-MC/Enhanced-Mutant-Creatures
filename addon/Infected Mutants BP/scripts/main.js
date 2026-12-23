@@ -1,5 +1,6 @@
 import { archers, archerLabel } from "./archer.js";
 import { golems, golemLabel } from "./golem.js";
+import { endermen, endermanLabel } from "./enderman.js";
 import { world, system, EntityDamageCause, GameMode } from "@minecraft/server";
 import { updateSlam, interruptSlam, isSlamDamage, isSlamActive, scheduleRoarSlams } from "./slam.js";
 import { updateVortex, cancelVortex, isVortexDamage, isVortexActive } from "./vortex.js";
@@ -879,7 +880,7 @@ system.runInterval(() => {
         }
     }
 
-    if (arenaState.hudEnabled) updateSpectatorHud(liveBosses.concat(archers(), golems()), { getActiveMoveLabel, archerLabel, golemLabel });
+    if (arenaState.hudEnabled) updateSpectatorHud(liveBosses.concat(archers(), golems(), endermen()), { getActiveMoveLabel, archerLabel, golemLabel, endermanLabel });
 }, 10);
 
 // 2. Obsidian spike projectile impact splash + embed in ground for 60s

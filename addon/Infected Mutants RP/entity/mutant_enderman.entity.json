@@ -1,0 +1,78 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "infected:mutant_enderman",
+      "materials": {
+        "default": "entity_emissive_alpha"
+      },
+      "textures": {
+        "default": "textures/entity/mutant_enderman"
+      },
+      "geometry": {
+        "default": "geometry.infected_mutant_enderman"
+      },
+      "render_controllers": [
+        "controller.render.infected_mutant_enderman"
+      ],
+      "animations": {
+        "spawn": "animation.infected_mutant_enderman.spawn",
+        "spawn_roar": "animation.infected_mutant_enderman.spawn_roar",
+        "idle": "animation.infected_mutant_enderman.idle",
+        "idle_look_around": "animation.infected_mutant_enderman.idle_look_around",
+        "idle_head_twitch": "animation.infected_mutant_enderman.idle_head_twitch",
+        "idle_finger_flex": "animation.infected_mutant_enderman.idle_finger_flex",
+        "idle_knuckle_crack": "animation.infected_mutant_enderman.idle_knuckle_crack",
+        "idle_armor_adjust": "animation.infected_mutant_enderman.idle_armor_adjust",
+        "idle_inspect_hand": "animation.infected_mutant_enderman.idle_inspect_hand",
+        "idle_stretch": "animation.infected_mutant_enderman.idle_stretch",
+        "aggro": "animation.infected_mutant_enderman.aggro",
+        "combat_idle": "animation.infected_mutant_enderman.combat_idle",
+        "disengage": "animation.infected_mutant_enderman.disengage",
+        "walk_start": "animation.infected_mutant_enderman.walk_start",
+        "walk": "animation.infected_mutant_enderman.walk",
+        "walk_stop": "animation.infected_mutant_enderman.walk_stop",
+        "run_start": "animation.infected_mutant_enderman.run_start",
+        "run": "animation.infected_mutant_enderman.run",
+        "run_stop": "animation.infected_mutant_enderman.run_stop",
+        "combat_walk": "animation.infected_mutant_enderman.combat_walk",
+        "walk_backward": "animation.infected_mutant_enderman.walk_backward",
+        "strafe_left": "animation.infected_mutant_enderman.strafe_left",
+        "strafe_right": "animation.infected_mutant_enderman.strafe_right",
+        "turn_left": "animation.infected_mutant_enderman.turn_left",
+        "turn_right": "animation.infected_mutant_enderman.turn_right",
+        "turn_180": "animation.infected_mutant_enderman.turn_180",
+        "jump": "animation.infected_mutant_enderman.jump",
+        "fall": "animation.infected_mutant_enderman.fall",
+        "land_light": "animation.infected_mutant_enderman.land_light",
+        "land_heavy": "animation.infected_mutant_enderman.land_heavy",
+        "punch_upper_left": "animation.infected_mutant_enderman.punch_upper_left",
+        "punch_upper_right": "animation.infected_mutant_enderman.punch_upper_right",
+        "jab_lower_left": "animation.infected_mutant_enderman.jab_lower_left",
+        "jab_lower_right": "animation.infected_mutant_enderman.jab_lower_right",
+        "backhand_left": "animation.infected_mutant_enderman.backhand_left",
+        "backhand_right": "animation.infected_mutant_enderman.backhand_right",
+        "uppercut_left": "animation.infected_mutant_enderman.uppercut_left",
+        "uppercut_right": "animation.infected_mutant_enderman.uppercut_right",
+        "claw_swipe_left": "animation.infected_mutant_enderman.claw_swipe_left",
+        "claw_swipe_right": "animation.infected_mutant_enderman.claw_swipe_right",
+        "stomp_left": "animation.infected_mutant_enderman.stomp_left",
+        "stomp_right": "animation.infected_mutant_enderman.stomp_right",
+        "double_punch": "animation.infected_mutant_enderman.double_punch",
+        "hammer_fist": "animation.infected_mutant_enderman.hammer_fist",
+        "kick": "animation.infected_mutant_enderman.kick",
+        "melee_recover": "animation.infected_mutant_enderman.melee_recover",
+        "actions": "controller.animation.infected_mutant_enderman"
+      },
+      "scripts": {
+        "animate": [
+          "actions"
+        ]
+      },
+      "spawn_egg": {
+        "base_color": "#17131C",
+        "overlay_color": "#D65CFF"
+      }
+    }
+  }
+}

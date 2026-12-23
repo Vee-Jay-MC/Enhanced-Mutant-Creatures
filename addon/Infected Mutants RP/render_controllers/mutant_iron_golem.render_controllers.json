@@ -1,7 +1,7 @@
 {
   "format_version": "1.8.0",
   "render_controllers": {
-    "controller.render.mutant_iron_golem": {
+    "controller.render.infected_mutant_iron_golem": {
       "geometry": "Geometry.default",
       "materials": [
         {

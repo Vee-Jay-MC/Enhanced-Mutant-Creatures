@@ -1,7 +1,7 @@
 {
   "format_version": "1.8.0",
   "animations": {
-    "animation.mutant_iron_golem_shell.flight": {
+    "animation.infected_mutant_iron_golem_shell.flight": {
       "loop": true,
       "bones": {
         "root": {

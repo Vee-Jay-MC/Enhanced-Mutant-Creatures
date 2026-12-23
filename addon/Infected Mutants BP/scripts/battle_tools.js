@@ -5,8 +5,9 @@ export const CATALYST_ID = "infected:mutant_catalyst";
 const BOSS_ID = "infected:mutant_zombie";
 const ARCHER = "infected:mutant_skeleton_archer";
 const GOLEM = "infected:mutant_iron_golem";
-const BASE_HP = { [BOSS_ID]: 640, [ARCHER]: 480, [GOLEM]: 1800 };
-const BOSS_NAMES = { [BOSS_ID]: "Mutant Zombie", [ARCHER]: "Mutant Skeleton", [GOLEM]: "Mutant Iron Golem" };
+const ENDERMAN = "infected:mutant_enderman";
+const BASE_HP = { [BOSS_ID]: 640, [ARCHER]: 480, [GOLEM]: 1800, [ENDERMAN]: 1000 };
+const BOSS_NAMES = { [BOSS_ID]: "Mutant Zombie", [ARCHER]: "Mutant Skeleton", [GOLEM]: "Mutant Iron Golem", [ENDERMAN]: "Mutant Enderman" };
 const DIMENSIONS = ["overworld", "nether", "the_end"];
 
 export const arenaState = {
@@ -55,7 +56,7 @@ function getAllLoadedBosses() {
     for (const dimName of DIMENSIONS) {
         try {
             const dim = world.getDimension(dimName);
-            const list = [...dim.getEntities({ type: BOSS_ID }), ...dim.getEntities({ type: ARCHER }), ...dim.getEntities({ type: GOLEM })];
+            const list = [...dim.getEntities({ type: BOSS_ID }), ...dim.getEntities({ type: ARCHER }), ...dim.getEntities({ type: GOLEM }), ...dim.getEntities({ type: ENDERMAN })];
             for (const b of list) {
                 if (b && (!b.isValid || b.isValid())) out.push(b);
             }
@@ -81,7 +82,7 @@ export function applyBossScaling(boss) {
     if (boss.getProperty?.("infected:dying")) return;
 
     const baseHp = BASE_HP[boss.typeId] ?? 640;
-    if (boss.typeId !== ARCHER && boss.typeId !== GOLEM) try {
+    if (boss.typeId === BOSS_ID) try {
         if (arenaState.griefingEnabled && boss.getProperty?.("infected:griefing") === false) {
             boss.triggerEvent("infected:enable_griefing");
         } else if (!arenaState.griefingEnabled && boss.getProperty?.("infected:griefing") !== false) {
@@ -332,7 +333,7 @@ export function handleScriptEvent(ev, helpers = {}) {
                     b.triggerEvent("infected:enter_critical");
                     count++;
                 } catch {}
-            } else if (b.typeId !== ARCHER && helpers.triggerOverdrive?.(b)) count++;
+            } else if (b.typeId === BOSS_ID && helpers.triggerOverdrive?.(b)) count++;
         }
         notifyAllPlayers(`§d[Infected Arena] §5Forced Phase 3 Overdrive on ${count} boss(es).`);
         return true;
@@ -342,7 +343,7 @@ export function handleScriptEvent(ev, helpers = {}) {
         for (const b of bosses) {
             try {
                 if (b.getProperty("infected:dying")) continue;
-                if (b.typeId !== ARCHER && b.typeId !== GOLEM) helpers.resetBossState?.(b);
+                if (b.typeId === BOSS_ID) helpers.resetBossState?.(b);
                 b.triggerEvent("infected:reset_boss");
                 applyBossScaling(b);
             } catch {}
@@ -406,16 +407,17 @@ export function updateSpectatorHud(bosses, helpers = {}) {
             const max = Math.max(1, Math.round(h?.effectiveMax ?? 640));
             const skeleton = nearest.typeId === ARCHER;
             const golem = nearest.typeId === GOLEM;
+            const enderman = nearest.typeId === ENDERMAN;
             const phase = golem && nearest.getProperty?.("infected:critical")
                 ? "§cP3 CRITICAL"
                 : golem && nearest.getProperty?.("infected:enraged")
                 ? "§6P2 OVERDRIVE"
-                : !skeleton && !golem && nearest.getProperty?.("infected:overdrive")
+                : nearest.typeId === BOSS_ID && nearest.getProperty?.("infected:overdrive")
                 ? "§5P3 OVERDRIVE"
                 : nearest.getProperty?.("infected:enraged")
                   ? "§eP2 ENRAGED"
                   : "§aP1";
-            const move = skeleton ? helpers.archerLabel(nearest.id) : golem ? helpers.golemLabel(nearest.id) : helpers.getActiveMoveLabel?.(nearest.id) ?? "Combat";
+            const move = skeleton ? helpers.archerLabel(nearest.id) : golem ? helpers.golemLabel(nearest.id) : enderman ? helpers.endermanLabel(nearest.id) : helpers.getActiveMoveLabel?.(nearest.id) ?? "Combat";
 
             let rivalText = "";
             const partnerId = getDuelPartner(nearest.id);

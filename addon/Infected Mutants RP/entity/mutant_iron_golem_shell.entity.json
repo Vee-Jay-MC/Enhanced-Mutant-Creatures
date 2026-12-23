@@ -10,13 +10,13 @@
         "default": "textures/entity/mutant_iron_golem_shell"
       },
       "geometry": {
-        "default": "geometry.mutant_iron_golem_shell"
+        "default": "geometry.infected_mutant_iron_golem_shell"
       },
       "render_controllers": [
-        "controller.render.mutant_iron_golem_shell"
+        "controller.render.infected_mutant_iron_golem_shell"
       ],
       "animations": {
-        "flight": "animation.mutant_iron_golem_shell.flight"
+        "flight": "animation.infected_mutant_iron_golem_shell.flight"
       },
       "scripts": {
         "animate": [
