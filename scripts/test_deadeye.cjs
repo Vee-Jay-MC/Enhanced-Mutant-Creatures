@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.join(__dirname, "../addon/Infected Mutants BP/scripts");
-const source = ["battle_sense.js","runtime.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
+const source = ["battle_sense.js","runtime.js","fight_flow.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
 
 // Voxel arena: floor below y=0, plus whatever each scenario adds.
 let solid=()=>false, arrows=[], impulses=[];
@@ -33,7 +33,7 @@ function actor(id,typeId,location) {
         applyImpulse:v=>impulses.push(v),teleport(p){this.location=p},remove(){}};
 }
 const boss=actor("boss","infected:mutant_skeleton_archer",{x:.5,y:0,z:.5});
-const system={currentTick:5000,runInterval(){}};
+const system={currentTick:5000,runInterval(){},runTimeout(){}};
 const world={afterEvents:{entityHurt:{subscribe(){}}},getDimension:()=>dim};
 const api=Function("world","system","arenaState","EntityDamageCause","getDuelPartner","scoreTarget","handleDuelDeath","applyBossScaling",
     source.replace(/^import .*;/gm,"").replaceAll("export ","")+
@@ -91,6 +91,7 @@ target.location={x:.5,y:0,z:3.5};
 step(s);
 assert.equal(s.action,"kick");
 step(s,api.ticks.kick);
+for (let i=0;i<5 && s.action==="kick";i++) step(s); // the kick freezes on impact
 assert.equal(s.action,"deadeye_escape");
 assert.equal(s.leap.speed,1.2);
 target.location.z=15;

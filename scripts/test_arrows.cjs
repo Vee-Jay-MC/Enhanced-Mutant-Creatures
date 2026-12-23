@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.join(__dirname, "../addon/Infected Mutants BP/scripts");
-const source = ["battle_sense.js","runtime.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
+const source = ["battle_sense.js","runtime.js","fight_flow.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
 let block, hits=[], arrows=[], damage=[], effects=[], particles=[], sounds=[], mobs=[];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const dim={
@@ -26,7 +26,8 @@ const boss=actor("boss","infected:mutant_skeleton_archer",{x:0,y:0,z:0});
 const rival=actor("rival","infected:mutant_zombie",{x:0,y:0,z:20},640);
 const imp=actor("imp","minecraft:zombie",{x:0,y:0,z:12},20);
 let loop;
-const system={currentTick:100,runInterval:fn=>loop=fn};
+const later=[];
+const system={currentTick:100,runInterval:fn=>loop=fn,runTimeout:fn=>later.push(fn)};
 const world={afterEvents:{entityHurt:{subscribe(){}}},getDimension:id=>id==="overworld"?dim:{getEntities:()=>[]}};
 const api=Function("world","system","arenaState","EntityDamageCause","getDuelPartner","scoreTarget","handleDuelDeath","applyBossScaling",
     source.replace(/^import .*;/gm,"").replaceAll("export ","")+
@@ -106,6 +107,7 @@ assert.equal(damage.length,1,"blast hits the rival, never the shooter");
 assert.equal(damage[0].id,"rival");
 assert.equal(damage[0].options.cause,"entityExplosion");
 assert(damage[0].power>BLAST.edge && damage[0].power<=BLAST.core);
+system.currentTick+=8; later.splice(0).forEach(fn=>fn()); // the blast throws it once the hit-stop is over
 assert(rival.impulses.length>0);
 assert(sounds.includes("random.explode") && particles.includes("minecraft:huge_explosion_emitter"));
 // Direct hit detonates on impact.

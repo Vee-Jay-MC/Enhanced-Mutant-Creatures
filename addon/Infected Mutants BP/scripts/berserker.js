@@ -1,6 +1,7 @@
 import { system, EntityDamageCause } from "@minecraft/server";
 import { combat } from "./battle_sense.js";
 import { blockAt, strikePose, terrainRay, warnOnce } from "./runtime.js";
+import { flow } from "./fight_flow.js";
 
 // Zombie pressure builds against everyone it fights and cools off out of combat.
 const fury=new Map(), blows=new Map();
@@ -26,6 +27,11 @@ export function pounce(b) {
 export function shield(b) {
     const s=fury.get(b.id), e=s?.target;
     if (e?.isValid() && combat.allowed(b,e) && combat.brace(b,e,65)) s.guard=system.currentTick+25;
+}
+// Second wind spent and still losing: everything it has left, at once.
+export function desperate(b) {
+    const s=meter(b);
+    s.rage=100; s.ready=0; s.burst=0;
 }
 // Whoever landed the last heavy blow.
 export function grudge(id) {
@@ -151,8 +157,10 @@ export function berserk(b,e,tick,scale) {
         });
         return commit("Brutal Grapple",75,"rage_grapple");
     }
-    if (d>=7 && d<=22 && clear(p,q)) {
-        if (d<=14 && b.isOnGround && (s.combo%2===0 || burst)) {
+    // A Golem hiding behind its plating gets the shoulder-charge: the rush starts closer and goes through the guard.
+    const shell=flow.turtled(e);
+    if ((d>=7 || shell && d>=4) && d<=22 && clear(p,q)) {
+        if (d<=14 && b.isOnGround && (s.combo%2===0 || burst || shell)) {
             for (const n of [0,2,4,6,8,10]) later(n+1,()=>{
                 const at=b.location, to=e.location;
                 face(b,e);
@@ -165,7 +173,7 @@ export function berserk(b,e,tick,scale) {
                 b.applyImpulse({x:ux*.8,y:0,z:uz*.8});
                 dim.spawnParticle("infected:slam_dirt_crumble",at);
             });
-            later(13,()=>{ for (const t of near(b.location,4.5)) hit(t,24,1.1,.4); });
+            later(13,()=>{ for (const t of near(b.location,4.5)) if (hit(t,24,1.1,.4) && shell && t.id===e.id) flow.react(e,"break",b); });
             return commit("Berserker Rush",55,"rage_rush");
         }
         const struck=new Set();

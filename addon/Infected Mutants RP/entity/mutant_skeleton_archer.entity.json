@@ -93,6 +93,12 @@
           "actions",
           "upper",
           "voice"
+        ],
+        "initialize": [
+          "v.flow = 1;"
+        ],
+        "pre_animation": [
+          "v.flow = q.property('infected:hitstop') ? 0 : 1;"
         ]
       },
       "spawn_egg": {

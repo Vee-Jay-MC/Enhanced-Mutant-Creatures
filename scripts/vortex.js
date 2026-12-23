@@ -61,6 +61,7 @@ function eligible(target,boss) {
 }
 
 function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.20, impulseVertScale = 0.92, clearFirst = true) {
+    if (combat.hold(entity, () => safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale, impulseVertScale, clearFirst))) return; // hit-stop: it flies once the freeze is over
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;

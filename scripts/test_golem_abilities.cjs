@@ -18,7 +18,7 @@ for (const interrupt of [false,true]) {
   assert(!api.options({...s,cool:{}},6).some(([m])=>m==="magnet"));
   if (interrupt) api.stun(s);
   else {
-    sim.steps(14);
+    sim.steps(14+6); // with the hit-stop of the first crush
     for (const e of [v,other]) {
       assert.equal(sim.damage.filter(h=>h.target===e).length,2);
       assert(api.launches.has(e.id));
@@ -31,7 +31,7 @@ for (const interrupt of [false,true]) {
 for (const type of ["infected:mutant_zombie","minecraft:warden"]) {
   const {s,b,v}=setup(6,{type}); assert(api.options(s,6).some(([m])=>m==="magnet"));
   api.MOVES.magnet(s); sim.steps(13); assert.equal(api.held.size,1); assert(v.location.y>1);
-  sim.steps(14); assert.equal(sim.damage.filter(h=>h.target===v).length,2); assert.equal(api.held.size,0);
+  sim.steps(14+6); assert.equal(sim.damage.filter(h=>h.target===v).length,2); assert.equal(api.held.size,0); // with the crush's hit-stop
   const z=v.location.z; sim.steps(25); assert(v.location.z-z>7 && Math.abs(v.location.x-b.location.x)<2,"blasted forward "+(v.location.z-z)); }
 { const {s}=setup(6); assert(!api.options(s,6).some(([m])=>m==="magnet"));
   sim.spawn("minecraft:cow",{x:3,y:0,z:5}); assert(!api.options(s,6).some(([m])=>m==="magnet")); }
@@ -103,7 +103,7 @@ for (const dodge of [false,true]) {
   sim.tick();
   assert.equal(sim.damage.length,dodge?0:1);
   assert.equal(api.launches.has(v.id),!dodge);
-  sim.steps(10); assert.equal(s.action,"rampage_recover");
+  sim.until(()=>s.action!=="rampage_kick",16); assert.equal(s.action,"rampage_recover"); // the kick may freeze on impact
   if (!dodge) assert(v.location.z>17 && v.location.y>2);
 }
 { const {b,s}=setup(25); sim.pit=(x,z)=>z>=8; api.MOVES.rampage(s); trace(s,()=>s.action==="rampage_recover"); sim.steps(20); assert(b.location.z<8 && b.location.y===0); }

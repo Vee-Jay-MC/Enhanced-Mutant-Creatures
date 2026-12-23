@@ -2,6 +2,7 @@
 Everything else in the shipped file (sounds, particles, playback speeds, other clips) stays as it is.
 usage: python scripts/export_zombie.py rage_counter victory      no names: check that every shipped clip equals the model"""
 import json, pathlib, re, sys
+import hitstop
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODEL = ROOT / "models/Mutant Zombie/Mutant Zombie.bbmodel"
@@ -59,6 +60,7 @@ if __name__ == "__main__":
             old = shipped["animations"].get("animation.mutant_zombie." + name, {})
             shipped["animations"]["animation.mutant_zombie." + name] = {
                 **{k: v for k, v in old.items() if k not in ("loop", "animation_length", "bones")}, **clip(model[name])}
+            hitstop.pace(shipped["animations"]["animation.mutant_zombie." + name]) if "anim_time_update" not in old else None
         SHIPPED.write_text(json.dumps(shipped, indent=None if "\n" not in raw else 1 if "\n \"" in raw else 2), encoding="utf-8")
     wrong = differences()
     print("Zombie clips that differ from the model:", ", ".join(wrong) if wrong else "none")

@@ -4,6 +4,7 @@ import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath } from "./battle_tools.js";
 import { scoreTarget } from "./boss_brain.js";
 import { ticks, UPPER, upperTicks } from "./archer_clips.js";
+import { flow } from "./fight_flow.js";
 
 const ARCHER = "infected:mutant_skeleton_archer";
 const ARROW = "infected:mutant_skeleton_arrow";
@@ -262,7 +263,13 @@ function readThreat(s,d) {
 }
 function damage(owner,target,power,arrow,cause=EntityDamageCause.entityAttack) {
     const live=owner.isValid();
-    const amount = power*arenaState.damageMultiplier*(live && owner.getProperty("infected:enraged")?1.25:1);
+    let amount = power*arenaState.damageMultiplier*(live && owner.getProperty("infected:enraged")?1.25:1);
+    // The Golem saw it coming and took it on its cannon arm.
+    if (arrow && flow.guarded(target,owner)) {
+        amount*=.15;
+        fxAt(target.dimension,"infected:golem_sparks",target.getHeadLocation());
+        soundAt(target.dimension,"random.anvil_land",target.location,1.6,1.2);
+    }
     // Bedrock infers projectile damage from damagingProjectile and rejects an explicit projectile cause.
     combat.strike(owner,target,amount,arrow
         ? {damagingEntity:owner,damagingProjectile:arrow}
@@ -271,6 +278,8 @@ function damage(owner,target,power,arrow,cause=EntityDamageCause.entityAttack) {
 // The Mutant Iron Golem is too heavy to launch or haul: it only rocks.
 function shove(e,x,z,lift) {
     if (combat.push(e,x,z,lift)) return;
+    if (combat.hold(e,()=>shove(e,x,z,lift))) return; // hit-stop: it flies once the freeze is over
+    combat.fling(e,x,z,Math.hypot(x,z)*5);
     try {
         if (e.typeId===HEAVY) return e.applyImpulse({x:x*.08,y:0,z:z*.08});
         if (e.typeId!=="minecraft:player") return e.applyImpulse({x,y:lift,z});
@@ -478,6 +487,7 @@ function launch(s,f,opts={}) {
         if (i) Object.assign(aim,ahead);
     }
     const bolt=combat.fired(b.dimension.spawnEntity(ARROW,p),b);
+    if (s.target?.typeId===HEAVY && s.action!=="arrow_rain") flow.moves.get(HEAVY)?.cover?.(s.target,b);
     const shot={bank:!tnt && !rain && !charged && combat.contest(b,s.target),created:system.currentTick,...trajectory(diff(aim,p),rain,speed,gravity),bolt,owner:b,p,age:0,
         power:opts.power ?? (charged?62:rain?22:action==="multi_shot"?18:32),
         tnt, pierce:charged?PIERCE.targets:0, pin:!tnt && !charged, hitIds:new Set()};
@@ -510,6 +520,7 @@ function stormShot(s) {
     aim.z+=vel.z*lead+(Math.random()*2-1)*STORM.spread;
     aim.y+=Math.random()*.8-.4;
     const bolt=combat.fired(b.dimension.spawnEntity(ARROW,p),b);
+    if (s.target?.typeId===HEAVY && s.action!=="arrow_rain") flow.moves.get(HEAVY)?.cover?.(s.target,b);
     const shot={bank:combat.contest(b,s.target),created:system.currentTick,...trajectory(diff(aim,p),false,STORM.speed),bolt,owner:b,p,age:0,
         power:STORM.power,embed:STORM.embed,pin:true};
     bolts.set(bolt.id,shot);
@@ -1069,6 +1080,7 @@ function decide(s,d) {
         if (escape) { sound(b,"infected.mutant.effort",1.3,1.2); return leap(s,escape); }
     }
     if (s.action==="stagger") return start(s,"recover");
+    if (s.action==="knockback" && s.down) { s.down=false; return start(s,"recover"); } // back up off the floor
     if (s.action==="leap_backward" && !b.isOnGround) return start(s,"land");
     if (s.up && movement.includes(s.action)) return start(s,s.action,6); // keep walking while the upper layer fires
     if (s.action==="run" && s.combo && !s.unloaded) { s.combo=false; return start(s,"shoot_quick"); }
@@ -1091,7 +1103,7 @@ function decide(s,d) {
     }
     if (s.action==="enrage") return start(s,"roar");
     if (s.action==="aggro") return start(s,"combat_idle",3);
-    if (d>=5 && d<=42 && combat.finishable(b,s.target)) return beginDeadeye(s);
+    if (d>=5 && d<=42 && combat.finishable(b,s.target)) { flow.swing(b,s.target,3); return beginDeadeye(s); }
     // Taunt: out of reach and nothing pressing, it cracks its neck and cackles.
     if (s.target && !combat.external(s.target) && !combat.teams.has(b.id) && !s.unloaded && d>=VOICE.tauntRange && d<=VOICE.tauntMax && s.action!=="idle_bone_crack" &&
         system.currentTick>=(s.tauntAt??0) && Math.random()<VOICE.tauntChance) {
@@ -1100,8 +1112,10 @@ function decide(s,d) {
         laugh(s,"cackle",1,true);
         return;
     }
+    const cue=flow.plan(b,s.target);
+    if (cue && heed(s,cue,d)) return;
     // Independent roll on each fresh decision, even after another Deadeye.
-    if (!melee[s.action] && Math.random()<DEADEYE.chance) return beginDeadeye(s);
+    if (!melee[s.action] && Math.random()<DEADEYE.chance) { flow.swing(b,s.target,3); return beginDeadeye(s); }
     // Reload flows straight into the next decision: no idle beat.
     const away=scale(s.forward,-1);
     if (d<KITE.closeRange && !melee[s.action] && !landed) {
@@ -1123,6 +1137,7 @@ function decide(s,d) {
         }
         const pick=cornered?"kick":choose(["kick","kick","crossbow_bash","melee_punch","leap_backward"]);
         s.combo=pick==="kick";
+        if (pick!=="leap_backward") flow.swing(b,s.target,1);
         if (pick==="leap_backward") {
             const escape=pickEscape(s,away);
             if (escape) return leap(s,escape);
@@ -1170,6 +1185,7 @@ function decide(s,d) {
             return start(s,openSide(s),KITE.stepTicks);
     }
     const pick=blocked && d>6 && !flyer ? "arrow_rain" : choose(options);
+    flow.swing(b,s.target,{charged_shot:2,arrow_rain:2,bolt_storm_start:3,harpoon:2,tnt:2,death_ring:2}[pick] ?? 1);
     if (pick==="move_fire") return startMoveFire(s,d);
     if (pick==="harpoon") {
         s.harpoonAt=system.currentTick+(s.raged?HARPOON_CFG.ragedCooldown:HARPOON_CFG.cooldown);
@@ -1189,6 +1205,42 @@ function decide(s,d) {
     start(s,pick);
 }
 
+// --- the fight director (fight_flow.js) ----------------------------------------------------
+// It keeps its own range while the rival has the initiative: well out of reach, strafing.
+function heed(s,cue,d) {
+    const b=s.boss;
+    switch (cue.do) {
+        case "circle": {
+            if (d<KITE.closeRange || landedPose(s)) return false; // too close: its escapes come first
+            let move=d<10?"walk_backward":d>19?"walk":cue.side>0?"strafe_left":"strafe_right";
+            if (move==="walk_backward" && clearance(b,scale(s.forward,-1),KITE.backClear)<KITE.backClear) move=openSide(s);
+            start(s,move,KITE.stepTicks); return true;
+        }
+        case "rest": start(s,"idle_bone_crack"); return true; // winded: it cracks its neck and catches its breath
+        case "taunt": start(s,"idle_bone_crack"); laugh(s,"cackle",1,true); return true;
+        case "wind": start(s,"roar"); flow.roared(b); return true;
+        case "desperate": flow.swing(b,s.target,0); beginDeadeye(s); return true;
+        case "lock": return true;
+    }
+    return false;
+}
+const landedPose=s=>s.action==="land" || s.action==="leap_backward";
+flow.moves.set(ARCHER,{
+    target:b=>states.get(b.id)?.target,
+    free:()=>false, // it never grapples
+    react(b,tier) {
+        const s=states.get(b.id);
+        if (!s || s.deadeye || /^(death|spawn|leap_backward|deadeye_escape|harpoon_zip)$/.test(s.action) || !b.isOnGround) return false;
+        if (tier==="stagger") {
+            if (!(movement.includes(s.action) || /^(combat_idle|idle_bone_crack|aim|aim_hold|reload|reload_fast)$/.test(s.action)) || !combat.interrupt(b)) return false;
+            start(s,"stagger"); return true;
+        }
+        if (!combat.interrupt(b)) return false;
+        s.down=true; s.combo=false;
+        start(s,"knockback"); sound(b,"infected.mutant.rattle",.8,1.6);
+        return true;
+    },
+});
 function tickBoss(s) {
     const b=s.boss;
     if (s.voiceUntil && system.currentTick>=s.voiceUntil) { s.voiceUntil=0; b.setProperty("infected:voice",0); }
@@ -1200,8 +1252,10 @@ function tickBoss(s) {
         }
         return;
     }
+    if (combat.stopped(b)) return; // hit-stop: pose and script stand still together
     if (b.getProperty("infected:reset")) {
         b.setProperty("infected:reset",false);
+        flow.forget(b.id);
         s.raged=false;
         s.target=null;
         start(s,s.unloaded?RELOAD:"idle");

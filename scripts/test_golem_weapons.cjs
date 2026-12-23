@@ -9,11 +9,12 @@ for (const clip of [...Object.keys(api.MELEE),"saw_slash_horizontal","saw_slash_
     const b=sim.golem(), v=sim.spawn("minecraft:zombie",{x:.5,y:0,z:clip.startsWith("stomp")?2.6:3.6},{hp:500}), s=sim.ready(b,v);
     s.gun.mode="reload"; s.gun.age=-999; v.still=true; sim.damage.length=0;
     api.run(s,clip,"melee_recover");
-    let t=0; const hits=[];
-    while (s.action===clip) { sim.tick(); t++; for (const h of sim.damage.splice(0)) if (h.target===v) hits.push(t); }
+    let t=0, frozen=0; const hits=[];
+    while (s.action===clip) { if (api.combat.stopped(b)>1) frozen++; sim.tick(); t++; for (const h of sim.damage.splice(0)) if (h.target===v) hits.push(t); }
     assert.equal(hits[0],api.CUES[clip][0],clip+" lands on its authored contact tick");
     if (clip!=="ground_slam") assert.equal(hits.length,1,clip+" hits once");
-    assert.equal(t,api.ticks[clip],clip+" plays in full");
+    assert.equal(t-frozen,api.ticks[clip],clip+" plays in full"); // plus the hit-stop, when the clip freezes with it
+    if (hits.length) assert(frozen>0,clip+" freezes on impact");
 }
 // Out of reach and behind are both safe.
 sim=create(dir); api=sim.api;

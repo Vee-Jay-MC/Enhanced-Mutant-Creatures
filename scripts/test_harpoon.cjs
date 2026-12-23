@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.join(__dirname, "../addon/Infected Mutants BP/scripts");
-const source = ["battle_sense.js","runtime.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
+const source = ["battle_sense.js","runtime.js","fight_flow.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
 
 let solid=()=>false, entityHits=()=>[], spawned=[], damage=[], sounds=[], blasts=[];
 const dim={
@@ -125,7 +125,7 @@ assert.equal(bombs.length,api.BOMB.charges);
 assert(!api.hostile(bombs[0],boss));
 assert(sounds.includes("random.fuse"));
 const slamAt=system.currentTick-1;
-while (s.action==="harpoon_yank") step(s);
+while (s.action==="harpoon_yank") { step(s); api.updateCharges(); } // the slam's hit-stop can hold the yank past the hop
 assert.equal(s.action,"leap_backward","jumps away from its own charges");
 boss.location={x:.5,y:0,z:-10.5}; // the mock doesn't integrate the leap; place it where it lands
 const seen=new Set();

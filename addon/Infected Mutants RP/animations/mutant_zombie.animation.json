@@ -11692,12 +11692,13 @@
         "3.05": {
           "effect": "tinkle"
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.walk": {
       "loop": true,
       "animation_length": 1.5,
-      "anim_time_update": "q.anim_time + q.delta_time * math.clamp(q.ground_speed / 1.02, 0.7, 2.2)",
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow * math.clamp(q.ground_speed / 1.02, 0.7, 2.2)",
       "bones": {
         "hips": {
           "position": {
@@ -20258,7 +20259,7 @@
     "animation.mutant_zombie.run": {
       "loop": true,
       "animation_length": 0.8,
-      "anim_time_update": "q.anim_time + q.delta_time * math.clamp(q.ground_speed / 3.28, 0.7, 1.6)",
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow * math.clamp(q.ground_speed / 3.28, 0.7, 1.6)",
       "bones": {
         "hips": {
           "position": {
@@ -26217,7 +26218,7 @@
       }
     },
     "animation.mutant_zombie.attack": {
-      "anim_time_update": "q.anim_time + q.delta_time * 0.75",
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow * 0.75",
       "sound_effects": {
         "0.08": {
           "effect": "inhale"
@@ -42166,7 +42167,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.attack_uppercut": {
       "sound_effects": {
@@ -51175,7 +51177,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.throw": {
       "sound_effects": {
@@ -59419,7 +59422,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.teleport": {
       "sound_effects": {
@@ -67466,7 +67470,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.roar": {
       "sound_effects": {
@@ -95205,7 +95210,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.hurt": {
       "animation_length": 0.5,
@@ -97715,7 +97721,8 @@
         "0.05": {
           "effect": "fracture"
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.look_at_target": {
       "loop": true,
@@ -97727,7 +97734,8 @@
             0
           ]
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.spawn": {
       "sound_effects": {
@@ -115674,7 +115682,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.death": {
       "loop": "hold_on_last_frame",
@@ -125620,7 +125629,8 @@
         "2.51": {
           "effect": "tinkle"
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.vortex": {
       "sound_effects": {
@@ -138578,7 +138588,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.throw_barrage": {
       "sound_effects": {
@@ -163200,7 +163211,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.enrage_aura": {
       "loop": true,
@@ -163214,7 +163226,8 @@
             "effect": "enrage_sparks"
           }
         ]
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.overdrive_aura": {
       "loop": true,
@@ -163225,7 +163238,8 @@
             "effect": "overdrive_flames"
           }
         ]
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.rage_counter": {
       "sound_effects": {
@@ -167447,7 +167461,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.rage_eruption": {
       "sound_effects": {
@@ -172937,7 +172952,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.rage_rush": {
       "sound_effects": {
@@ -178765,7 +178781,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.rage_pursuit": {
       "sound_effects": {
@@ -184875,7 +184892,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.rage_grapple": {
       "sound_effects": {
@@ -192606,7 +192624,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     },
     "animation.mutant_zombie.victory": {
       "sound_effects": {
@@ -203358,7 +203377,8 @@
             ]
           }
         }
-      }
+      },
+      "anim_time_update": "q.anim_time + q.delta_time * v.flow"
     }
   }
 }

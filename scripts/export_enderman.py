@@ -12,6 +12,7 @@ from PIL import Image
 
 from export_addon import ADDON_DIR, BP_NAME, RP_NAME, WORKSPACE, convert_channel_vec, export_geometry, num, write_file
 from export_golem import Rig as GolemRig, dump, game
+import hitstop
 
 NAME = "mutant_enderman"
 SOURCE = WORKSPACE / "models/Mutant Enderman Four Arms"
@@ -163,7 +164,7 @@ def export_clips(model):
         clip = {"animation_length": num(a["length"]), "loop": True if a["loop"] == "loop" else "hold_on_last_frame", "bones": bones}
         if short in STRIDE:
             clip["anim_time_update"] = f"q.anim_time + q.delta_time * math.clamp(q.ground_speed / {STRIDE[short]:.4f}, 0.5, 2.2)"
-        clips[PREFIX + short] = clip
+        clips[PREFIX + short] = hitstop.pace(clip)
     return clips
 
 
@@ -368,7 +369,7 @@ def client(poses):
         "textures": {"default": "textures/entity/" + NAME, "enraged": f"textures/entity/{NAME}_enraged", "void": f"textures/entity/{NAME}_void", **textures}, "geometry": {"default": "geometry." + ART, **geometry},
         "render_controllers": [render, *renders],
         "animations": {**{p: PREFIX + p for p in poses}, "actions": "controller.animation." + ART},
-        "scripts": {"animate": ["actions"]},
+        "scripts": hitstop.scripts({"animate": ["actions"]}),
         "spawn_egg": {"base_color": "#17131C", "overlay_color": "#D65CFF"}}}}
     body = {"format_version": "1.8.0", "render_controllers": {render: {
         "arrays": {"textures": {"Array.skin": ["Texture.default", "Texture.enraged", "Texture.void"]}},

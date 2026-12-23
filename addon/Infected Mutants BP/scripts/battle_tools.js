@@ -1,4 +1,5 @@
 import { combat } from "./battle_sense.js";
+import { flow } from "./fight_flow.js";
 import { world, system, EntityDamageCause, GameMode, EquipmentSlot } from "@minecraft/server";
 
 import { loadedBosses, blockAt, terrainRay, supportsFeet, setEffectPreset, strikePose, cheers, warnOnce } from "./runtime.js";
@@ -114,6 +115,7 @@ export function clearDuelFor(entityId) {
     const old=activeDuels.get(pairKey(entityId,partnerId));
     if (old) for (const e of [old.a,old.b]) {
         combat.reset(e.id);
+        flow.forget(e.id);
         clearColors(e);
         if (e.isValid() && combat.own(e)) e.setProperty?.("infected:mirror",false);
     }
@@ -495,6 +497,7 @@ function scoreHit(ev,helpers) {
     if (duel && ev.damage===1 && system.currentTick===duel.lastNudgeTick) return;
     if (ev.damage===1 && teams.get(b.id)?.nudgeAt===system.currentTick) return;
     const clash=combat.contact(a,b,ev.damage,source);
+    if (clash) flow.clash(a,b);
     if (match.running && teams.has(a.id) && teams.has(b.id) && combat.allowed(a,b)) {
         const row=teams.get(a.id), victim=teams.get(b.id);
         row.damage+=ev.damage; row.hits++; row.lastSwing=system.currentTick; row.peak=Math.max(row.peak,ev.damage);

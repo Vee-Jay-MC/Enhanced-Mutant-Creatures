@@ -107,6 +107,11 @@
             6
           ],
           "client_sync": true
+        },
+        "infected:hitstop": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
         }
       }
     },

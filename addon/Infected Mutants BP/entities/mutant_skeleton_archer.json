@@ -65,6 +65,11 @@
         "infected:mirror": {
           "type": "bool",
           "default": false
+        },
+        "infected:hitstop": {
+          "type": "bool",
+          "default": false,
+          "client_sync": true
         }
       }
     },

@@ -160,6 +160,7 @@ def validate_packs() -> int:
     validate_golem()
     validate_enderman()
     validate_battles()
+    validate_hitstop()
     return json_count
 
 
@@ -381,7 +382,9 @@ def validate_skeleton():
         if name.endswith("archer"):
             lower_path = RP_DIR / "animations/mutant_skeleton_archer_lower.animation.json"
             lower = read_json(lower_path)["animations"]
-            assert lower_path.read_bytes() == (source / "exports/moving_lower.animation.json").read_bytes()
+            import hitstop  # the exported gait loops, paced for hit-stop
+            expected = read_json(source / "exports/moving_lower.animation.json")["animations"]
+            assert lower == {k: hitstop.pace(clip) for k, clip in expected.items()}
         controllers = {client["animations"].get(k) for k in ("actions", "upper", "voice")}
         assert set(clips) | set(lower) == set(client["animations"].values()) - controllers
         for clip in lower.values():
@@ -400,7 +403,8 @@ def validate_skeleton():
             continue
         # Shipped clips must match the source export exactly; the source may be ahead
         # (new clips still being authored) until the next export_skeleton.py run.
-        upstream = read_json(source / "exports" / path.name)["animations"]
+        import hitstop  # shipped clips are the source export, paced for hit-stop
+        upstream = {k: hitstop.pace(clip) for k, clip in read_json(source / "exports" / path.name)["animations"].items()}
         assert len(clips) >= 59 and all(upstream.get(k) == v for k, v in clips.items())
         controller = read_json(RP_DIR / f"animation_controllers/{name}.animation_controllers.json")
         states = controller["animation_controllers"][client["animations"]["actions"]]["states"]
@@ -441,6 +445,19 @@ def validate_skeleton():
             else:
                 assert first == action
             assert state["transitions"] == [{a: f"q.property('infected:pose') == {i}"} for i, a in enumerate(ticks) if a != action]
+
+
+def validate_hitstop():
+    """Every boss clip stands still while infected:hitstop is set, and every boss client entity sets v.flow."""
+    import hitstop
+    for name in ("mutant_zombie", "mutant_iron_golem", "mutant_enderman", "mutant_skeleton_archer"):
+        bp = read_json(BP_DIR / f"entities/{name}.json")["minecraft:entity"]["description"]["properties"]
+        assert bp.get("infected:hitstop") == {"type": "bool", "default": False, "client_sync": True}, name
+        client = read_json(RP_DIR / f"entity/{name}.entity.json")["minecraft:client_entity"]["description"]
+        assert client["scripts"]["initialize"][0] == hitstop.INIT and client["scripts"]["pre_animation"][0] == hitstop.PRE, name
+        for path in [RP_DIR / f"animations/{name}{part}.animation.json" for part in ("", "_lower") if (RP_DIR / f"animations/{name}{part}.animation.json").exists()]:
+            loose = [k for k, clip in read_json(path)["animations"].items() if not hitstop.paced(clip)]
+            assert not loose, (path.name, loose[:5])
 
 
 def validate_battles():

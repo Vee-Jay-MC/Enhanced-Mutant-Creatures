@@ -37,7 +37,7 @@ assert.equal(triggers.at(-1).cause, "all", "catch-all multiplier must be last tr
 assert.equal(triggers.at(-1).damage_multiplier, 0.75);
 
 // 2. Test dynamic Resistance I/II and single-hit damage cap in main.js
-const source = ["battle_sense.js","runtime.js","berserker.js","main.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replaceAll("export ","");
+const source = ["battle_sense.js","runtime.js","fight_flow.js","berserker.js","main.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replaceAll("export ","");
 const handlers = {};
 const intervals = [];
 const effects = [];
@@ -160,7 +160,7 @@ const mocks = {
 };
 
 Function(...Object.keys(mocks), source.replace(/^import[\s\S]*?;\s*$/gm, ""))(...Object.values(mocks));
-const scan = intervals[0];
+const scan = intervals.find(f=>!String(f).includes("tickFlings")); // main.js's scanner, not fight_flow's loop
 assert.equal(typeof scan, "function");
 
 // Phase 1 idle: no status resistance effect

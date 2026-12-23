@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const source = ["battle_sense.js","runtime.js","berserker.js","main.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replaceAll("export ","");
+const source = ["battle_sense.js","runtime.js","fight_flow.js","berserker.js","main.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replaceAll("export ","");
 const handlers = {}, jobs = [];
 const world = {afterEvents: new Proxy({}, {get: (_, event) => ({subscribe: fn => handlers[event] = fn})})};
 const system = {

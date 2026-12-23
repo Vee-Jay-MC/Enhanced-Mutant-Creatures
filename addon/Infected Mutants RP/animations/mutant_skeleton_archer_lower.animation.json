@@ -2138,7 +2138,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.run_lower": {
    "animation_length": 0.8,
@@ -4202,7 +4203,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.walk_backward_lower": {
    "animation_length": 1.35,
@@ -6346,7 +6348,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.strafe_left_lower": {
    "animation_length": 1,
@@ -8190,7 +8193,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.strafe_right_lower": {
    "animation_length": 1,
@@ -10034,7 +10038,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   }
  }
 }

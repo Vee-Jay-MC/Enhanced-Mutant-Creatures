@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image
 
 from export_addon import ADDON_DIR, BP_NAME, RP_NAME, WORKSPACE, convert_channel_vec, export_geometry, num, write_file
+import hitstop
 
 NAME = "mutant_iron_golem"
 SOURCE_PREFIX = f"animation.{NAME}."
@@ -111,7 +112,7 @@ def export_clips(model):
         if short in RATE:
             assert short not in STRIDE and a["loop"] != "loop", short
             out["anim_time_update"] = f"q.anim_time + q.delta_time * {RATE[short]}"
-        clips[PREFIX + short] = out
+        clips[PREFIX + short] = hitstop.pace(out)
     return clips
 
 
@@ -427,6 +428,9 @@ def build():
     clips[PREFIX + LIVE] = {"loop": True, "bones": {"TurretYaw": {"rotation": [0, "v.golem_yaw", 0]},
                                                     "TurretPitch": {"rotation": ["v.golem_pitch", 0, 0]}}}
     clips[PREFIX + AIM] = {"loop": True, "bones": {"Shoulder_" + s: {"rotation": ["-v.golem_aim", 0, 0]} for s in "RL"}}
+    for clip in clips.values():  # every clip, hand-built ones included, stands still during a hit-stop
+        if not hitstop.paced(clip):
+            hitstop.pace(clip)
     layered = {c for l in LAYERS.values() for s in l[1:] for c in STATE_CLIPS.get(s, [s])}
     poses = [n for n in names if n not in layered]
     return model, geo, clips, names, poses, cues
@@ -478,8 +482,8 @@ def main():
     smooth = lambda v, p: f"v.{v} = v.{v} + (q.property('infected:{p}') - v.{v}) * math.min(1, q.delta_time * 14);"
     client(NAME, {**{k.removeprefix(PREFIX): k for k in clips}, "actions": root, **layers}, ["actions", *layers, AIM],
            "entity_alphatest", {"spawn_egg": {"base_color": "#CFC6B8", "overlay_color": "#D4461C"}},
-           {"initialize": ["v.golem_yaw = 0;", "v.golem_pitch = 0;", "v.golem_aim = 0;"],
-            "pre_animation": [smooth("golem_yaw", "turret_yaw"), smooth("golem_pitch", "turret_pitch"), smooth("golem_aim", "aim_pitch")]})
+           hitstop.scripts({"initialize": ["v.golem_yaw = 0;", "v.golem_pitch = 0;", "v.golem_aim = 0;"],
+            "pre_animation": [smooth("golem_yaw", "turret_yaw"), smooth("golem_pitch", "turret_pitch"), smooth("golem_aim", "aim_pitch")]}))
     projectile(NAME + "_shell", [([-4, -4, -5], [4, 4, 6], 0), ([-4.5, -4.5, 2], [4.5, 4.5, 4], 1),
                                  ([-2.5, -2.5, -9], [2.5, 2.5, -5], 1), ([-2, -2, 6], [2, 2, 7.5], 2)],
                [(70, 68, 72), (150, 104, 52), (255, 142, 30), (0, 0, 0)])

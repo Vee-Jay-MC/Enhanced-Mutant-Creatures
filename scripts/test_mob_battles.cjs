@@ -3,7 +3,7 @@ const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const harness=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
 const read=name=>fs.readFileSync(path.join(dir,name+".js"),"utf8");
 const load=Function("world","system","GameMode","EntityDamageCause",
-    ["battle_sense","runtime","battle_tools"].map(read).join("\n").replace(/^import .*;/gm,"").replaceAll("export ","")+
+    ["battle_sense","runtime","fight_flow","battle_tools"].map(read).join("\n").replace(/^import .*;/gm,"").replaceAll("export ","")+
     "\nreturn {cheers,combat,handleDuelWandHit,handleDuelDeath,scoreHit,maintainActiveDuels};");
 const sim=harness(dir), messages=[], victories=[];
 const api=load({sendMessage:m=>messages.push(m)},sim.system,{}, {entityAttack:"entityAttack"});

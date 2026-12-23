@@ -2,6 +2,7 @@
 import json
 import shutil
 from export_addon import WORKSPACE, ADDON_DIR, RP_NAME, BP_NAME, export_geometry, write_file
+import hitstop
 
 rp, bp = ADDON_DIR / RP_NAME, ADDON_DIR / BP_NAME
 archer, arrow = "mutant_skeleton_archer", "mutant_skeleton_arrow"
@@ -68,12 +69,18 @@ def export(name, texture, bounds):
         desc.update(animations={"flight":"animation."+name+".flight"},scripts={"animate":["flight"]})
     else:
         shutil.copyfile(source / "exports" / path.name, path)
-        clips = json.loads(path.read_text())["animations"]
+        paced = json.loads(path.read_text())
+        for c in paced["animations"].values(): hitstop.pace(c)
+        write_file(path, paced)
+        clips = paced["animations"]
         aliases = {k.split(".")[-1]:k for k in clips}
         # Moving fire: masked gait loops (separate file) under upper-body action layers.
         lower_path = rp / "animations/mutant_skeleton_archer_lower.animation.json"
         shutil.copyfile(source / "exports" / "moving_lower.animation.json", lower_path)
-        lower = {k.split(".")[-1]:k for k in json.loads(lower_path.read_text())["animations"]}
+        moving = json.loads(lower_path.read_text())
+        for c in moving["animations"].values(): hitstop.pace(c)
+        write_file(lower_path, moving)
+        lower = {k.split(".")[-1]:k for k in moving["animations"]}
         aliases.update(lower)
         actions = sorted(set(aliases) - set(UPPER) - set(lower) - set("look_at_target quiver_sway armor_sway rib_movement jaw_movement finger_movement crossbow_string weapon_sway death_explode".split()))
         # Append new poses to preserve indices stored in existing worlds.
@@ -106,7 +113,7 @@ def export(name, texture, bounds):
                     "quiet":{"transitions":[{"cackle":"q.property('infected:voice') == 1"}]},
                     "cackle":{"animations":["jaw_movement"],"transitions":[{"quiet":"q.property('infected:voice') == 0"}]}}}}})
         desc.update(animations={**aliases,"actions":controller,"upper":controller+".upper","voice":controller+".voice"},
-                    scripts={"animate":["actions","upper","voice"]},
+                    scripts=hitstop.scripts({"animate":["actions","upper","voice"]}),
                     spawn_egg={"base_color":"#D9CEAA","overlay_color":"#473550"})
         print(actions.index("spawn"),actions.index("death"),len(actions))
     write_file(rp / f"entity/{name}.entity.json",{"format_version":"1.10.0","minecraft:client_entity":{"description":desc}})

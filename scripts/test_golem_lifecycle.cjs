@@ -105,6 +105,12 @@ for (let seed=1;seed<=26;seed++) {
 }
 // The target leaves mid-fight.
 { sim=create(dir); api=sim.api; const b=sim.golem(), v=sim.spawn("minecraft:player",{x:.5,y:0,z:9},{hp:1e6}), s=sim.ready(b,v); api.start(s,"combat_idle",40); sim.steps(5); v.valid=false; sim.tick(); assert.equal(s.action,"disengage"); poses.add(s.action); sim.steps(60); assert(["idle","walk_start"].includes(s.action) || s.action.startsWith("idle")); }
+// Winded in its critical phase (fight_flow), the whole frame seizes up instead of venting.
+{ const sim2=create(dir), api2=sim2.api, b=sim2.golem(), v=sim2.spawn("infected:mutant_zombie",{x:.5,y:0,z:6},{hp:640}), s=sim2.ready(b,v,2);
+  api2.flow.moves.set(v.typeId,{target:()=>b}); // stamina counts in a duel between two of ours
+  for (let i=0;i<12;i++) api2.flow.swing(b,v,1);
+  sim2.until(()=>s.action==="critical_malfunction",120); poses.add(s.action);
+  for (let i=0;i<10;i++) { sim2.tick(); for (const [l,list] of Object.entries(api2.LAYERS)) overlays.add(list[b.props["infected:"+l]]); } } // the barrel misfires
 // Unloaded chunks pause it without errors, and it recovers.
 { sim.loaded=()=>false; sim.steps(30); sim.loaded=()=>true; sim.steps(30); assert.equal(api.golems().length,1); }
 const covered=new Set([...poses,"aggro","turn_right",...api.DEATH,"spawn","idle","idle_inspect","idle_scan","idle_vent","walk_start","walk","walk_stop"]);

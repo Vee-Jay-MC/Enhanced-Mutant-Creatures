@@ -180,11 +180,13 @@
       },
       "scripts": {
         "initialize": [
+          "v.flow = 1;",
           "v.golem_yaw = 0;",
           "v.golem_pitch = 0;",
           "v.golem_aim = 0;"
         ],
         "pre_animation": [
+          "v.flow = q.property('infected:hitstop') ? 0 : 1;",
           "v.golem_yaw = v.golem_yaw + (q.property('infected:turret_yaw') - v.golem_yaw) * math.min(1, q.delta_time * 14);",
           "v.golem_pitch = v.golem_pitch + (q.property('infected:turret_pitch') - v.golem_pitch) * math.min(1, q.delta_time * 14);",
           "v.golem_aim = v.golem_aim + (q.property('infected:aim_pitch') - v.golem_aim) * math.min(1, q.delta_time * 14);"

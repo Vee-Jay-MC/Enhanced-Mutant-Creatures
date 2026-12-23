@@ -1,7 +1,7 @@
 // Small Bedrock stand-in for the golem and enderman tests: voxel floor and walls, gravity, health, properties.
 const fs=require("node:fs"), path=require("node:path");
 const add=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
-const GOLEM_API="states,shots,waves,held,pools,start,run,decide,stun,MOVES,MELEE,SAW,GRAB,OVERLOAD,CRUSHER,BARRAGE,GUN,WEAK,PHASE,ticks,POSES,LOOPS,LAYERS,CUES,CONFLICTS,POINTS,DEATH,aimAngles,gunMuzzle,golemLabel,golems,bodyPoint,options,layer,launches,ON,RATES,launch,acquire,POISE,COMBO,STANDOFF,retreatSpot,muzzleAt";
+const GOLEM_API="states,shots,waves,held,pools,start,run,decide,stun,MOVES,MELEE,SAW,GRAB,OVERLOAD,CRUSHER,BARRAGE,GUN,WEAK,PHASE,ticks,POSES,LOOPS,LAYERS,CUES,CONFLICTS,POINTS,DEATH,aimAngles,gunMuzzle,golemLabel,golems,bodyPoint,options,layer,launches,ON,RATES,launch,acquire,POISE,COMBO,STANDOFF,retreatSpot,muzzleAt,flow,combat";
 // scripts: load several boss scripts side by side, each in its own scope (sim.apis), instead of `files`.
 // arena: bosses hurt each other for real: hurt cooldown, resistance, hurt events, fatal hits (sim.fallen).
 module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],names=GOLEM_API,scripts=[{files,names}],arena=false}={}) {
@@ -98,7 +98,7 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
     const math=Object.create(Math,{random:{value:()=>sim.random()}});
     for (const k of Object.getOwnPropertyNames(Math)) if (k!=="random") Object.defineProperty(math,k,{value:Math[k]});
     sim.apis=scripts.map(({files,names})=>Function("world","system","GameMode","EntityDamageCause","arenaState","applyBossScaling","getDuelPartner","handleDuelDeath","held","Math","console",
-        ["battle_sense.js","runtime.js",...files].map(f=>fs.readFileSync(path.join(dir,f),"utf8")).join("\n").replace(/^import .*;/gm,"").replaceAll("export ","")+
+        ["battle_sense.js","runtime.js","fight_flow.js",...files].map(f=>fs.readFileSync(path.join(dir,f),"utf8")).join("\n").replace(/^import .*;/gm,"").replaceAll("export ","")+
         "\nreturn {"+names+"};"
     )(world,sim.system,{creative:"creative",spectator:"spectator"},{entityAttack:"entityAttack",entityExplosion:"entityExplosion"},sim.arena,
         b=>sim.scaled.push(b.id),id=>sim.duels.get(id) ?? null,b=>sim.duelDeaths.push(b.id),sim.held,

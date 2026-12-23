@@ -3525,7 +3525,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.run": {
    "animation_length": 0.8,
@@ -6921,7 +6922,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.walk_backward": {
    "animation_length": 1.35,
@@ -10352,7 +10354,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.strafe_right": {
    "animation_length": 1,
@@ -12974,7 +12977,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.turn_right": {
    "animation_length": 0.9,
@@ -15503,7 +15507,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.strafe_left": {
    "animation_length": 1,
@@ -18120,7 +18125,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.turn_left": {
    "animation_length": 0.9,
@@ -20689,7 +20695,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.idle": {
    "animation_length": 4,
@@ -22848,7 +22855,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.combat_idle": {
    "animation_length": 2.5,
@@ -24613,7 +24621,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.aim_hold": {
    "animation_length": 1,
@@ -25780,7 +25789,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.look_at_target": {
    "animation_length": 1,
@@ -25828,7 +25838,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.aggro": {
    "animation_length": 1.2,
@@ -32343,7 +32354,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.aim": {
    "animation_length": 0.7,
@@ -34624,7 +34636,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.shoot": {
    "animation_length": 0.4,
@@ -38090,7 +38103,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.reload": {
    "animation_length": 1.8,
@@ -43809,7 +43823,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.multi_shot": {
    "animation_length": 1.5,
@@ -54560,7 +54575,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.arrow_rain": {
    "animation_length": 3,
@@ -69626,7 +69642,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.charged_shot": {
    "animation_length": 2.5,
@@ -78935,7 +78952,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.crossbow_string": {
    "animation_length": 0.65,
@@ -79558,7 +79576,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.melee_punch": {
    "animation_length": 0.7,
@@ -83428,7 +83447,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.crossbow_bash": {
    "animation_length": 0.9,
@@ -87933,7 +87953,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.kick": {
    "animation_length": 0.8,
@@ -92279,7 +92300,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.hurt": {
    "animation_length": 0.35,
@@ -94088,7 +94110,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.stagger": {
    "animation_length": 1.5,
@@ -97955,7 +97978,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.recover": {
    "animation_length": 0.8,
@@ -100724,7 +100748,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.jump": {
    "animation_length": 0.6,
@@ -104246,7 +104271,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.fall": {
    "animation_length": 0.85,
@@ -105959,7 +105985,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.land": {
    "animation_length": 0.58,
@@ -109032,7 +109059,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.leap_backward": {
    "animation_length": 1.05,
@@ -114917,7 +114945,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.knockback": {
    "animation_length": 0.75,
@@ -119290,7 +119319,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.swim": {
    "animation_length": 1.55,
@@ -121578,7 +121608,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.roar": {
    "animation_length": 1.85,
@@ -128928,7 +128959,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.enrage": {
    "animation_length": 2.25,
@@ -136982,7 +137014,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.victory": {
    "animation_length": 2.6,
@@ -146096,7 +146129,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.idle_look_around": {
    "animation_length": 4.8,
@@ -148541,7 +148575,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.idle_adjust_crossbow": {
    "animation_length": 2.7,
@@ -153317,7 +153352,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.idle_bone_crack": {
    "animation_length": 2.3,
@@ -157154,7 +157190,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.spawn": {
    "animation_length": 3,
@@ -162578,7 +162615,8 @@
       ]
      }
     }
-   }
+   },
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.death": {
    "animation_length": 2.5,
@@ -166627,7 +166665,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.death_explode": {
    "animation_length": 2.05,
@@ -172634,7 +172673,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.quiver_sway": {
    "animation_length": 1.2,
@@ -172936,7 +172976,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.armor_sway": {
    "animation_length": 1.2,
@@ -173288,7 +173329,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.rib_movement": {
    "animation_length": 3.6,
@@ -173646,7 +173688,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.jaw_movement": {
    "animation_length": 1.4,
@@ -173796,7 +173839,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.finger_movement": {
    "animation_length": 3.2,
@@ -174661,7 +174705,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.weapon_sway": {
    "animation_length": 3,
@@ -174770,7 +174815,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.bolt_storm_start": {
    "animation_length": 0.9,
@@ -178565,7 +178611,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.bolt_storm_loop": {
    "animation_length": 0.3,
@@ -183049,7 +183096,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.bolt_storm_end": {
    "animation_length": 1,
@@ -187038,7 +187086,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.harpoon_shot": {
    "animation_length": 1,
@@ -192710,7 +192759,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.harpoon_reel": {
    "animation_length": 0.5,
@@ -195335,7 +195385,8 @@
      }
     }
    },
-   "loop": true
+   "loop": true,
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.harpoon_yank": {
    "animation_length": 0.8,
@@ -200639,7 +200690,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.harpoon_zip": {
    "animation_length": 0.9,
@@ -205347,7 +205399,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.aim_upper": {
    "animation_length": 0.45,
@@ -206781,7 +206834,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.shoot_upper": {
    "animation_length": 0.3,
@@ -208916,7 +208970,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.rapid_shot_upper": {
    "animation_length": 0.9,
@@ -212505,7 +212560,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.reload_upper": {
    "animation_length": 1,
@@ -215714,7 +215770,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.reload_fast": {
    "animation_length": 1,
@@ -220563,7 +220620,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.shoot_quick": {
    "animation_length": 0.45,
@@ -224424,7 +224482,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.deadeye_aim": {
    "animation_length": 2,
@@ -226944,7 +227003,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.deadeye_fire": {
    "animation_length": 0.65,
@@ -232116,7 +232176,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.deadeye_escape": {
    "animation_length": 1.1,
@@ -238375,7 +238436,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   },
   "animation.mutant_skeleton_archer.deadeye_point": {
    "animation_length": 0.9,
@@ -244984,7 +245046,8 @@
      }
     }
    },
-   "loop": "hold_on_last_frame"
+   "loop": "hold_on_last_frame",
+   "anim_time_update": "q.anim_time + q.delta_time * v.flow"
   }
  }
 }

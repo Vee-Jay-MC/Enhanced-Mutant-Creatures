@@ -3,6 +3,7 @@ import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx, cheers, CHEE
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath, held } from "./battle_tools.js";
 import { ticks, RATES, POSES, LOOPS, LAYERS, CUES, CONFLICTS, POINTS } from "./golem_clips.js";
+import { flow } from "./fight_flow.js";
 
 // Mutant Iron Golem. One full-body pose at a time (infected:pose) plus independent machine
 // overlays (LAYERS). golem_clips.js is generated from the model: cues, conflicts and offsets
@@ -188,11 +189,14 @@ function launch(e,x,z,travel,lift) {
     if (old && old.travel-old.step*old.stride>travel) return;
     const steps=Math.max(4,Math.round(travel*1.25));
     launches.set(e.id,{e,x:n>.01?x/n:0,z:n>.01?z/n:0,travel,lift,steps,stride:travel/steps,step:0,due:system.currentTick+1,from:null});
+    combat.fling(e,x,z,travel);
 }
 function carryLaunch(l) {
     const {e,x,z,travel}=l;
     if (!e.isValid() || held.has(e.id)) return false;
     if (!l.from) {
+        const wait=combat.stopped(e); // hit-stop: it flies once the freeze is over
+        if (wait) { l.due=system.currentTick+wait; return true; }
         l.from={...e.location}; l.dim=e.dimension.id;
         if (e.typeId==="minecraft:player") { shove(e,x*travel/6,z*travel/6,l.lift); return false; }
         e.clearVelocity();
@@ -868,12 +872,13 @@ const ON={
     saw_grind_loop:{each:(s,t)=>{
         if (t%4) return;
         const b=s.boss, at=bodyPoint(b,POINTS.grind), v=grinding(b,at,2.4);
-        for (const e of v) { harm(b,e,SAW.grind); try { e.addEffect("slowness",8,{amplifier:3,showParticles:false}); } catch {} }
+        for (const e of v) { harm(b,e,SAW.grind*(s.lock?.5:1)); try { e.addEffect("slowness",8,{amplifier:3,showParticles:false}); } catch {} }
         fx(b.dimension,"golem_sparks",at);
-        if (!v.length && t>8) { s.queue=["saw_recover"]; start(s,"saw_grind_end"); }
+        if (!v.length && t>8 && !s.lock) { s.queue=["saw_recover"]; start(s,"saw_grind_end"); }
     }},
     saw_grind_end:{start:s=>{ // the blade tears free and hurls whatever was on it
         const b=s.boss, at=bodyPoint(b,POINTS.grind), f=heading(b);
+        if (s.thrown) { s.thrown=false; return cry(s,"golem_saw",.75,1.8); } // a won struggle: fight_flow throws the rival
         for (const e of grinding(b,at,2.6)) { launch(e,f.x,f.z,8,.45); fx(b.dimension,"golem_sparks",centre(e)); contact(s); }
         cry(s,"golem_saw",.75,1.8);
     }},
@@ -1325,10 +1330,63 @@ cheers.set(GOLEM,b=>{
     s.cheerBy=system.currentTick+CHEER_WAIT;
     if (!s.queue.length && (CALM.has(s.action) || STANCE.includes(s.action))) cheer(s);
 });
+// --- the fight director (fight_flow.js) ----------------------------------------------------
+// Stamina each move costs; moves that do not attack cost nothing and keep the initiative waiting.
+const COST={melee:1,saw:1,grab:1,cannon:1,snipe:1,juggle:2,crusher:2,rampage:2,charged:2,barrage:2,cyclone:2,overload:3,ray:3,magnet:3};
+function follow(s,cue,d) {
+    const b=s.boss;
+    switch (cue.do) {
+        case "circle": start(s,d<cue.near?"walk_backward":d>cue.far?"combat_walk":cue.side>0?"strafe_left":"strafe_right",18); return true;
+        case "rest": // winded: the furnace vents while it gets its pressure back; badly hurt, the whole frame seizes up
+            if (s.phase===2 && ready(s,"malfunction")) { spend(s,"malfunction",320); start(s,"critical_malfunction"); }
+            else start(s,"idle_vent");
+            return true;
+        case "taunt": start(s,"aggro"); return true;
+        case "wind": start(s,"aggro"); flow.roared(b); return true;
+        case "desperate": contact(s); MOVES.overload(s); flow.swing(b,s.target,0); return true;
+        case "lock": return true; // the saw is already in the rival
+    }
+    return false;
+}
+const lockable=s=>!s.queue.length && !s.grab && !s.leap && s.air===0 && (STANCE.includes(s.action) || CALM.has(s.action) || !!GAIT[s.action] && !RUNNING.test(s.action));
+flow.moves.set(GOLEM,{
+    target:b=>states.get(b.id)?.target,
+    free:b=>{ const s=states.get(b.id); return !!s && !s.dead && lockable(s); },
+    turtled:b=>{ const s=states.get(b.id); return !!s && (KNEEL.test(s.action) || holding(s)); },
+    lock(b,foe,time) { const s=states.get(b.id); s.lock={foe}; s.thrown=false; s.queue=[]; run(s,"saw_grind_start",["saw_grind_loop",time]); cry(s,"golem_saw",.6,2); },
+    unlock(b) { const s=states.get(b.id); if (!s) return; s.lock=null; if (/^saw_grind/.test(s.action)) { s.queue=[]; start(s,"saw_recover"); } },
+    throw(b) { const s=states.get(b.id); s.lock=null; s.thrown=true; s.queue=["saw_recover"]; start(s,"saw_grind_end"); return 3; },
+    react(b,tier) {
+        const s=states.get(b.id);
+        if (!s || s.dead || AIRBORNE.test(s.action) || HOLDING.has(s.action) || s.action==="spawn") return false;
+        if (tier==="stagger") { if (!FLINCHES.test(s.action)) return false; s.queue=[]; start(s,"stagger_light"); return true; }
+        if (!combat.interrupt(b)) return false;
+        s.queue=[]; s.steady=system.currentTick+POISE.rest[s.phase]; gunMode(s,"none");
+        if (tier==="break") run(s,"stagger_heavy","melee_recover"); // the tackle knocks the cannon out of line
+        else run(s,"stagger_heavy","stun_start","stun_end");
+        cry(s,"golem_clang",.7,1.8);
+        return true;
+    },
+    // A Skeleton bolt on its way: up goes the armoured cannon arm.
+    cover(b,from) {
+        const s=states.get(b.id);
+        if (!s || s.dead || !lockable(s) || Math.random()>.6) return false;
+        flow.guard(b,26,from.typeId);
+        face(s,yaw(diff(from.location,b.location)),90);
+        run(s,"cannon_raise","cannon_lower");
+        return true;
+    },
+});
 function decide(s,d) {
     const b=s.boss, a=s.action, hook=ON[a]?.end;
     if (hook) return hook(s);
     if (a==="crusher_impact" && s.after) { const [next]=s.after; s.after=null; return start(s,next); }
+    // A won duel cuts the rest of a combo short, never in the air or with a rival in its grip.
+    if (s.cheerBy>system.currentTick && s.queue.length && !getDuelPartner(b.id) && !AIRBORNE.test(a) && !HOLDING.has(a)) {
+        const tail=s.queue.filter(c=>/_(lower|recover|end|land)$/.test(c)).slice(-1); // its own wind-down first, then the cheer
+        s.queue=[];
+        return tail.length ? begin(s,tail[0]) : cheer(s);
+    }
     if (s.queue.length) {
         const next=s.queue[0];
         // Drop the rest of a combo that has nobody left in front of it.
@@ -1353,15 +1411,19 @@ function decide(s,d) {
     if (Math.abs(off)>80 && d>1.5) return start(s,Math.abs(off)>140?"turn_180":off>0?"turn_right":"turn_left");
     // Recoveries already return to the combat stance. Chain directly out of them.
     if (!STANCE.includes(a) && !GAIT[a] && !a.startsWith("turn_") && !a.endsWith("_recover")) return stance(s,PHASE.beat[s.phase]);
+    const cue=flow.plan(b,s.target);
+    if (cue && follow(s,cue,d)) return;
     const list=options(s,d);
     if (d<5 && ready(s,"melee") && combat.finishable(b,s.target)) {
         contact(s);
+        flow.swing(b,s.target,2);
         return run(s,"punch_heavy","ground_slam");
     }
     let roll=Math.random()*list.reduce((n,[,w])=>n+w,0);
     const pick=(list.find(([,w])=>(roll-=w)<0) ?? list[0])[0];
     s.move=pick;
     if (pick!=="chase") s.jam=0;
+    if (COST[pick]) flow.swing(b,s.target,COST[pick]);
     // A clean stop out of the run before planting for heavy work.
     if (a==="run" && ["cannon","charged","barrage","overload","crusher","snipe","retreat_jet"].includes(pick)) {
         s.queue=[()=>MOVES[pick](s,d)];
@@ -1443,11 +1505,13 @@ function tickBoss(s) {
     }
     const b=s.boss, now=system.currentTick;
     if (b.getProperty("infected:dying")) return tickDeath(s);
+    if (combat.stopped(b)) return; // hit-stop: pose and script stand still together
     if (b.getProperty("infected:reset")) {
         b.setProperty("infected:reset",false);
         s.wear=null; s.broken=0; s.faults=0; b.setProperty("infected:broken",0);
         release(s);
-        Object.assign(s,{phase:0,target:null,engaged:false,queue:[],leap:null,after:null,cool:{},standoff:0,rushed:false,lastContact:null,boostUntil:0,poise:0});
+        Object.assign(s,{phase:0,target:null,engaged:false,queue:[],leap:null,after:null,cool:{},standoff:0,rushed:false,lastContact:null,boostUntil:0,poise:0,lock:null,thrown:false});
+        flow.forget(b.id);
         gunMode(s,"none");
         restLayers(s);
         start(s,"idle");

@@ -1,6 +1,6 @@
 // Arena tools treat the golem as its own boss, not as a zombie.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const src=["battle_sense.js","runtime.js","battle_tools.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
+const src=["battle_sense.js","runtime.js","fight_flow.js","battle_tools.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
 const GOLEM="infected:mutant_iron_golem", props={}, events=[], bars=[], effects=[];
 const health={effectiveMax:1800,currentValue:1800,setCurrentValue(v){ this.currentValue=v; }};
 const golem={id:"g",typeId:GOLEM,location:{x:0,y:0,z:0},dimension:{id:"overworld"},isValid:()=>true,getProperty:k=>props[k],
@@ -9,7 +9,7 @@ const golem={id:"g",typeId:GOLEM,location:{x:0,y:0,z:0},dimension:{id:"overworld
 const player={location:{x:1,y:0,z:1},dimension:{id:"overworld"},isValid:()=>true,onScreenDisplay:{setActionBar:t=>bars.push(t)}};
 const world={setDynamicProperty(){},gameRules:{mobGriefing:true},sendMessage(){},getAllPlayers:()=>[player],getDimension:n=>({getEntities:({type})=>n==="overworld" && type===GOLEM?[golem]:[]}),afterEvents:{}};
 const tools=Function("world","system","EntityDamageCause","GameMode","EquipmentSlot",src.replace(/^import .*;/gm,"").replaceAll("export ","")+
-    "\nreturn {arenaState,handleScriptEvent,updateSpectatorHud};")(world,{currentTick:0,afterEvents:{}},{},{},{});
+    "\nreturn {arenaState,handleScriptEvent,updateSpectatorHud};")(world,{currentTick:0,afterEvents:{},runInterval(){},runTimeout(){}},{},{},{});
 const zombieOnly={triggerOverdrive(){ throw new Error("zombie overdrive on a golem"); },resetBossState(){ throw new Error("zombie reset on a golem"); }};
 const send=(id,message="")=>assert(tools.handleScriptEvent({id:"infected:"+id,message},zombieOnly));
 send("scale","1.5 1"); assert.equal(health.currentValue,2700);

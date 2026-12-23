@@ -1,6 +1,7 @@
-import { berserk, rageHit, rageLabel, forgetRage, pruneRage, lastStand, grudge, heat, pounce, shield, isRageDamage } from "./berserker.js";
+import { berserk, rageHit, rageLabel, forgetRage, pruneRage, lastStand, grudge, heat, pounce, shield, isRageDamage, desperate } from "./berserker.js";
+import { flow, flowStats } from "./fight_flow.js";
 import { combat } from "./battle_sense.js";
-import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, isPosing } from "./runtime.js";
+import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, isPosing, strikePose } from "./runtime.js";
 import { archerStats, archers, archerLabel } from "./archer.js";
 import { damagedParts, golemStats, golems, golemLabel } from "./golem.js";
 import { endermanStats, endermen, endermanLabel } from "./enderman.js";
@@ -84,10 +85,12 @@ function isValidTarget(entity) {
 }
 
 function safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale = 0.28, impulseVertScale = 0.92, clearFirst = true) {
+    if (combat.hold(entity, () => safeKnockback(entity, dx, dz, horiz, vert, impulseHorizScale, impulseVertScale, clearFirst))) return; // hit-stop: it flies once the freeze is over
     const len = Math.hypot(dx, dz) || 1;
     const nx = dx / len;
     const nz = dz / len;
     if (combat.push(entity, nx * horiz * impulseHorizScale, nz * horiz * impulseHorizScale, vert * impulseVertScale)) return;
+    combat.fling(entity, nx, nz, horiz * impulseHorizScale * 5); // watched for walls
     // The Mutant Iron Golem is too heavy to launch: it only rocks, and keeps its own momentum.
     if (entity.typeId === "infected:mutant_iron_golem") {
         try {
@@ -705,10 +708,12 @@ registerBattleToolEvents({
         e.typeId==="infected:mutant_skeleton_archer"?archerLabel(e.id):
         e.typeId==="infected:mutant_iron_golem"?golemLabel(e.id):
         e.typeId==="infected:mutant_enderman"?endermanLabel(e.id):undefined,
-    diagnostics:()=>`crystals ${activeProjectiles.size}, ${archerStats()}, ${golemStats()}, ${endermanStats()}`,
+    diagnostics:()=>`crystals ${activeProjectiles.size}, ${archerStats()}, ${golemStats()}, ${endermanStats()}, ${flowStats()}`,
     triggerOverdrive: (boss) => triggerOverdrive(boss, combatHelpers),
     resetBossState(boss) {
         forgetRage(boss.id);
+        flow.forget(boss.id);
+        letGo(boss);
         resetOverdrive(boss.id);
         clearBrainState(boss.id);
         throwCooldownUntil.delete(boss.id);
@@ -821,11 +826,17 @@ system.runInterval(() => {
             if (partnerId && (!priorityTarget?.isValid() || priorityTarget.dimension.id!==boss.dimension.id)) continue;
             const profile=combat.observe(boss,priorityTarget);
             const inBreather = tick < (specialBreatherUntil.get(boss.id) ?? 0);
+            if (priorityTarget) zombieTargets.set(boss.id,priorityTarget); else zombieTargets.delete(boss.id);
+            if (holding.get(boss.id)?.mode === "reel") continue; // knocked out of rhythm for a moment
+            const cue=flow.plan(boss,priorityTarget);
+            if (cue && heed(boss,priorityTarget,cue,tick)) continue;
+            if (!cue) letGo(boss);
             if (priorityTarget && !inBreather) {
                 const newMove=berserk(boss,priorityTarget,tick,combatHelpers.getDamageScale(boss));
                 if (newMove) {
                     recordMove(boss.id,newMove,newMove);
                     specialBreatherUntil.set(boss.id,tick+30);
+                    flow.swing(boss,priorityTarget,2);
                     continue;
                 }
             }
@@ -909,7 +920,7 @@ system.runInterval(() => {
             }
             if (!started) {
                 recordMove(boss.id, null, "Melee Assault");
-            }
+            } else if (priorityTarget) flow.swing(boss, priorityTarget, 2);
         } catch (error) {
             warnOnce("Mutant Zombie",error);
         }
@@ -1031,10 +1042,87 @@ world.afterEvents.entityDie.subscribe((ev) => {
     }
 });
 
+// --- the fight director (fight_flow.js) ----------------------------------------------------
+// Its walk and swing belong to the engine, so while it holds back the script takes both away (the rage group: no
+// melee, no stride) and moves it itself. It has no sidestep clip: it stalks at range instead of strafing.
+const zombieTargets = new Map(), holding = new Map(); // boss id -> {until, mode, foe, cue}
+const SPECIALS = ["infected:throwing","infected:teleporting","infected:vortexing","infected:barraging","infected:slamming","infected:roaring","infected:dying","infected:emerging"];
+const busy = (b) => SPECIALS.some((k) => b.getProperty(k)) || isPosing(b) || activeThrows.has(b.id) || activeTeleports.has(b.id) ||
+    isSkyDunkActive(b.id) || isBarrageActive(b.id) || isVortexActive(b.id) || isSlamActive(b.id);
+function holdBack(b, ticks, mode, foe = null, cue = null) {
+    const old = holding.get(b.id);
+    holding.set(b.id, { boss: b, until: system.currentTick + ticks, mode, foe, cue, since: old?.mode === mode ? old.since : system.currentTick });
+    if (!isPosing(b)) b.triggerEvent("infected:start_rage");
+}
+function letGo(b) {
+    if (!holding.delete(b.id)) return;
+    try { if (b.isValid() && !isPosing(b) && !b.getProperty("infected:dying")) b.triggerEvent("infected:finish_rage"); } catch {}
+}
+function heed(b, foe, cue, tick) {
+    const at = b.location, dim = b.dimension;
+    switch (cue.do) {
+        case "circle": holdBack(b, 12, "circle", foe, cue); recordMove(b.id, null, "Stalking"); return true;
+        case "rest":
+            if (holding.get(b.id)?.mode !== "rest") dim.playSound("mob.zombie.ambient", at, { volume: 1.6, pitch: 0.5 });
+            holdBack(b, flow.FLOW.rest, "rest", foe); recordMove(b.id, null, "Winded"); return true;
+        case "taunt":
+            holdBack(b, 30, "taunt", foe);
+            dim.spawnParticle("minecraft:knockback_roar_particle", { x: at.x, y: at.y + 2.4, z: at.z });
+            dim.playSound("mob.ravager.roar", at, { volume: 2, pitch: 0.8 });
+            recordMove(b.id, null, "Rampage Roar"); return true;
+        case "wind": letGo(b); strikePose(b, "rage_eruption"); flow.roared(b); recordMove(b.id, null, "Second Wind"); return true;
+        case "desperate": letGo(b); desperate(b); return false; // straight into a berserk burst
+        case "lock": return true;
+    }
+    return false;
+}
+system.runInterval(() => {
+    const now = system.currentTick;
+    for (const [id, h] of holding) {
+        const b = h.boss;
+        try {
+            if (!b?.isValid()) { holding.delete(id); continue; }
+            if (now > h.until || b.getProperty("infected:dying")) { letGo(b); continue; }
+            if (combat.stopped(b)) continue;
+            const foe = h.foe?.isValid() ? h.foe : null;
+            if (h.mode === "lock") { if (!isPosing(b)) strikePose(b, "rage_grapple"); continue; }
+            if (!foe) continue;
+            faceTarget(b, foe.location);
+            if (h.mode === "rest" && (now - h.since) % 10 === 0) b.dimension.spawnParticle("minecraft:basic_smoke_particle", b.getHeadLocation());
+            if (h.mode !== "circle" || !b.isOnGround) continue;
+            const dx = foe.location.x - b.location.x, dz = foe.location.z - b.location.z, d = Math.hypot(dx, dz) || 1, v = b.getVelocity();
+            // It closes in when the rival drifts away but never backs off: its gait follows its speed, so a retreat would run backwards.
+            const want = d > h.cue.far ? 0.15 : 0;
+            if (want) b.applyImpulse({ x: dx / d * want - v.x * 0.5, y: 0, z: dz / d * want - v.z * 0.5 });
+        } catch (error) { warnOnce("Zombie hold", error); }
+    }
+}, 1);
+flow.moves.set(BOSS_ID, {
+    target: (b) => zombieTargets.get(b.id),
+    free: (b) => !busy(b) && (!holding.has(b.id) || holding.get(b.id).mode === "circle"),
+    // A hold saved with the world: give it back its swing (once per load).
+    adopt: (b) => { if (!holding.has(b.id) && !busy(b)) b.triggerEvent("infected:finish_rage"); },
+    // No knockdown clip: it reels where it stands, out of the fight for a moment.
+    react(b, tier) {
+        if (busy(b)) return false;
+        holdBack(b, tier === "down" ? 30 : tier === "break" ? 20 : 12, "reel");
+        b.dimension.spawnParticle("infected:crystal_guard_flare", b.getHeadLocation());
+        return true;
+    },
+    lock(b, foe, ticks) { holdBack(b, ticks + 4, "lock", foe); strikePose(b, "rage_grapple"); },
+    // Out of a struggle at once, grapple pose and all: a thrown loser has to be free to reel.
+    unlock(b) {
+        holding.delete(b.id);
+        try { if (b.isValid() && !b.getProperty("infected:dying")) b.triggerEvent("infected:finish_rage"); } catch {}
+    },
+    throw(b) { letGo(b); strikePose(b, "rage_counter"); return 6; },
+});
+
 // Some bosses accept an impulse but reset velocity on their next AI update.
 // Only assist the missing travel, in short collision-checked steps.
 const meleeLaunches = new Map();
 function launchMelee(target, dx, dz, uppercut, enraged) {
+    if (combat.hold(target, () => launchMelee(target, dx, dz, uppercut, enraged))) return; // hit-stop first
     const distance = Math.hypot(dx, dz);
     const nx = distance ? dx / distance : 0, nz = distance ? dz / distance : 1;
     const start = target.location, dimension = target.dimension.id, id = target.id;
@@ -1117,6 +1205,8 @@ function flushPendingMeleeHits() {
             }, 11);
             // Ensure melee variant alternates cleanly (Cleave <-> Uppercut) even if on_melee_hit arrived late
             rotateMeleeVariant(boss, strike.variant, tick);
+            combat.impact(boss, target, 13 * combatHelpers.getDamageScale(boss));
+            flow.swing(boss, target, 1);
             if (strike.variant === 1) {
                 // Cleave haymaker: massive horizontal knockback sending targets (even Iron Golems) sailing back
                 recordMove(boss.id, null, "Right Cleave");

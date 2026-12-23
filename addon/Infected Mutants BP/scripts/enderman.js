@@ -5,6 +5,7 @@ import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath, held } f
 import { ticks, POSES, LOOPS, CONTACTS, BLOWS, WARPS, GRIPS, PALM, TOSSES, LOOKS, CASTS, BEATS } from "./enderman_clips.js";
 import { readRival } from "./rival_tells.js";
 import { SENSE, away, meet, follow, feel, signs, incoming } from "./foe_sense.js";
+import { flow } from "./fight_flow.js";
 
 // Mutant Enderman. One full-body pose at a time (infected:pose). enderman_clips.js is generated
 // from the model, so contact ticks and fist positions always follow the animations.
@@ -240,11 +241,14 @@ function launch(e,dir,travel,lift) {
     if (old && old.travel-old.step*old.stride>travel) return;
     const steps=Math.max(4,Math.round(travel*1.25));
     launches.set(e.id,{e,dir,travel,lift,steps,stride:travel/steps,step:0,due:system.currentTick+1,from:null});
+    combat.fling(e,dir.x,dir.z,travel);
 }
 function carryLaunch(l) {
     const {e,dir,travel,lift}=l;
     if (!e.isValid()) return false;
     if (!l.from) {
+        const wait=combat.stopped(e); // hit-stop: it flies once the freeze is over
+        if (wait) { l.due=system.currentTick+wait; return true; }
         l.from={...e.location}; l.dim=e.dimension.id;
         if (e.typeId==="minecraft:player") {
             try { e.applyKnockback({x:dir.x*travel/6,z:dir.z*travel/6},lift); }
@@ -1296,7 +1300,7 @@ function opening(s,d) {
     for (const sign of m?.signs ?? []) {
         const {j}=sign;
         if (sign.kind!=="open" || j.used || sign.left<READ.least || d>sign.reach || now-j.since<READ.late[s.phase]) continue;
-        j.go??=Math.random()<READ.punish[s.phase];
+        j.go??=/^reload/.test(sign.id) && s.target.typeId==="infected:mutant_skeleton_archer" || Math.random()<READ.punish[s.phase];
         if (j.go && !(best?.left>=sign.left)) best=sign;
     }
     return best;
@@ -1417,6 +1421,7 @@ function roll(list) {
 }
 // Remember a choice and count it against the round.
 function commit(s,clips) {
+    flow.swing(s.boss,s.target,clips.some(c=>SPELL.test(c) || SIGNATURES.some(l=>l.includes(c))) || clips.length>3?2:1);
     for (const k of new Set(clips.filter(c=>climax(c)!==undefined).map(title))) count(s.tried,k);
     s.moves--; s.opened=true; s.jam=0; s.closest=Infinity; s.spoil=0;
 }
@@ -1606,8 +1611,44 @@ function decide(s,d) {
     }
     if (punish(s,d)) return;
     if (statsOf(a) || CHANGE.test(a) || /^(grab|block)_/.test(a) || SPELL.test(a) || REACT.test(a)) return start(s,"combat_idle",RAGE.beat[s.phase]);
+    const cue=flow.plan(b,s.target);
+    if (cue && heed(s,cue,d)) return;
     direct(s,d);
 }
+// --- the fight director (fight_flow.js) ----------------------------------------------------
+function heed(s,cue,d) {
+    const b=s.boss;
+    switch (cue.do) {
+        case "circle": start(s,d<cue.near?"walk_backward":d>cue.far?(d>REACH.run?"run_start":"combat_walk"):cue.side>0?"strafe_left":"strafe_right",d>cue.far?16:24); return true;
+        case "rest": start(s,"combo_recover",FLOW_REST); return true; // winded: all four arms hang
+        case "taunt": start(s,"aggro"); return true;
+        case "wind": start(s,"spawn_roar"); flow.roared(b); return true;
+        case "desperate": commit(s,["void_explosion"]); s.spell="void_explosion"; run(s,"void_explosion"); return true;
+        case "lock": return true;
+    }
+    return false;
+}
+const FLOW_REST=48;
+const steady=s=>!s.queue.length && s.air===0 && !s.grab && !s.blocks && !s.demo && (DODGEABLE.test(s.action) || CALM.has(s.action));
+flow.moves.set(ENDERMAN,{
+    target:b=>states.get(b.id)?.target,
+    free:b=>{ const s=states.get(b.id); return !!s && !s.dead && steady(s); },
+    // Forearms stacked against the rival's shove, round after round, until one of them gives.
+    lock(b,foe,time) { const s=states.get(b.id); s.lock=foe; run(s,"guard_start",...Array(Math.max(1,Math.ceil(time/ticks.guard_loop))).fill("guard_loop")); voice(s,"ender_effort",.9,2); },
+    unlock(b) { const s=states.get(b.id); if (!s) return; s.lock=null; if (/^guard_(start|loop|hit)$/.test(s.action)) { s.queue=[]; start(s,"combat_idle",4); } },
+    throw(b) { const s=states.get(b.id); s.lock=null; run(s,"guard_counter"); return -1; }, // its counter-shove throws
+    react(b,tier,from) {
+        const s=states.get(b.id);
+        if (!s || s.dead || s.demo || s.action==="spawn" || s.action==="spawn_roar" || AIR.has(s.action) || s.grab || HIDDEN.has(s.action)) return false;
+        const at=from?.isValid?.() ? diff(b.location,from.location) : scale(heading(b),-1), n=Math.hypot(at.x,at.z)||1, dir={x:at.x/n,y:0,z:at.z/n};
+        if (tier==="stagger") { if (!DODGEABLE.test(s.action) && !CALM.has(s.action)) return false; buckle(s,dir); return true; }
+        if (REACT.test(s.action) && !/^(hurt_|stagger_light)/.test(s.action) || !combat.interrupt(b)) return false;
+        s.poise=0; s.steady=system.currentTick+POISE.rest;
+        reel(s,"stun_start",{dir,power:.45,then:["stun_end"]}); // thrown flat, then back up
+        voice(s,"ender_pain",.9,2.2); shake(s,.35,.35);
+        return true;
+    },
+});
 
 // --- per tick ------------------------------------------------------------------------------
 function brace(s) {
@@ -1644,8 +1685,10 @@ function airborne(s) {
 function tickBoss(s) {
     const b=s.boss, now=system.currentTick;
     if (b.getProperty("infected:dying")) return tickDeath(s);
+    if (combat.stopped(b)) return; // hit-stop: pose and script stand still together
     if (b.getProperty("infected:reset")) {
         for (const p of ["reset","enraged","critical"]) b.setProperty("infected:"+p,false);
+        flow.forget(b.id);
         Object.assign(s,{target:null,engaged:false,queue:[],demo:null,jam:0,closest:Infinity,poise:0,flee:null,phase:0,level:0,mode:"melee",rounds:0,moves:0,shown:new Map(),tried:new Map()});
         dismiss(s);
         start(s,"idle");
