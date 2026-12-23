@@ -1,0 +1,65 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "infected:mutant_enderman_block",
+      "materials": {
+        "block": "entity"
+      },
+      "textures": {
+        "grass_side": "textures/blocks/grass_side_carried",
+        "grass_cap": "textures/blocks/grass_carried",
+        "dirt_side": "textures/blocks/dirt",
+        "dirt_cap": "textures/blocks/dirt",
+        "red_sand_side": "textures/blocks/red_sand",
+        "red_sand_cap": "textures/blocks/red_sand",
+        "soul_sand_side": "textures/blocks/soul_sand",
+        "soul_sand_cap": "textures/blocks/soul_sand",
+        "sand_side": "textures/blocks/sand",
+        "sand_cap": "textures/blocks/sand",
+        "gravel_side": "textures/blocks/gravel",
+        "gravel_cap": "textures/blocks/gravel",
+        "snow_side": "textures/blocks/snow",
+        "snow_cap": "textures/blocks/snow",
+        "netherrack_side": "textures/blocks/netherrack",
+        "netherrack_cap": "textures/blocks/netherrack",
+        "end_stone_side": "textures/blocks/end_stone",
+        "end_stone_cap": "textures/blocks/end_stone",
+        "deepslate_side": "textures/blocks/deepslate/deepslate",
+        "deepslate_cap": "textures/blocks/deepslate/deepslate_top",
+        "blackstone_side": "textures/blocks/blackstone",
+        "blackstone_cap": "textures/blocks/blackstone",
+        "stone_side": "textures/blocks/stone",
+        "stone_cap": "textures/blocks/stone",
+        "sandstone_side": "textures/blocks/sandstone_normal",
+        "sandstone_cap": "textures/blocks/sandstone_top",
+        "log_side": "textures/blocks/log_oak",
+        "log_cap": "textures/blocks/log_oak_top",
+        "planks_side": "textures/blocks/planks_oak",
+        "planks_cap": "textures/blocks/planks_oak",
+        "bricks_side": "textures/blocks/stonebrick",
+        "bricks_cap": "textures/blocks/stonebrick",
+        "clay_side": "textures/blocks/hardened_clay",
+        "clay_cap": "textures/blocks/hardened_clay",
+        "cobblestone_side": "textures/blocks/cobblestone",
+        "cobblestone_cap": "textures/blocks/cobblestone"
+      },
+      "geometry": {
+        "block_side": "geometry.infected_mutant_enderman_block_side",
+        "block_cap": "geometry.infected_mutant_enderman_block_cap"
+      },
+      "render_controllers": [
+        "controller.render.infected_mutant_enderman_block_side",
+        "controller.render.infected_mutant_enderman_block_cap"
+      ],
+      "animations": {
+        "tumble": "animation.infected_mutant_enderman_block.tumble"
+      },
+      "scripts": {
+        "animate": [
+          "tumble"
+        ]
+      }
+    }
+  }
+}

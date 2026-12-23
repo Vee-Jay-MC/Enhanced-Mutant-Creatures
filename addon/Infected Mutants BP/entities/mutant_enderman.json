@@ -21,7 +21,25 @@
           "type": "int",
           "range": [
             0,
-            77
+            87
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:blocks": {
+          "type": "int",
+          "range": [
+            0,
+            15
+          ],
+          "default": 0,
+          "client_sync": true
+        },
+        "infected:block_look": {
+          "type": "int",
+          "range": [
+            0,
+            17
           ],
           "default": 0,
           "client_sync": true

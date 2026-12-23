@@ -1,0 +1,179 @@
+{
+  "format_version": "1.8.0",
+  "render_controllers": {
+    "controller.render.infected_mutant_enderman_held_side": {
+      "arrays": {
+        "textures": {
+          "Array.look": [
+            "Texture.grass_side",
+            "Texture.dirt_side",
+            "Texture.red_sand_side",
+            "Texture.soul_sand_side",
+            "Texture.sand_side",
+            "Texture.gravel_side",
+            "Texture.snow_side",
+            "Texture.netherrack_side",
+            "Texture.end_stone_side",
+            "Texture.deepslate_side",
+            "Texture.blackstone_side",
+            "Texture.stone_side",
+            "Texture.sandstone_side",
+            "Texture.log_side",
+            "Texture.planks_side",
+            "Texture.bricks_side",
+            "Texture.clay_side",
+            "Texture.cobblestone_side"
+          ]
+        }
+      },
+      "geometry": "Geometry.held_side",
+      "materials": [
+        {
+          "*": "Material.block"
+        }
+      ],
+      "textures": [
+        "Array.look[q.property('infected:block_look')]"
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "BlockUpperR": "math.mod(math.floor(q.property('infected:blocks') / 1), 2) == 1"
+        },
+        {
+          "BlockUpperL": "math.mod(math.floor(q.property('infected:blocks') / 2), 2) == 1"
+        },
+        {
+          "BlockLowerR": "math.mod(math.floor(q.property('infected:blocks') / 4), 2) == 1"
+        },
+        {
+          "BlockLowerL": "math.mod(math.floor(q.property('infected:blocks') / 8), 2) == 1"
+        }
+      ]
+    },
+    "controller.render.infected_mutant_enderman_held_cap": {
+      "arrays": {
+        "textures": {
+          "Array.look": [
+            "Texture.grass_cap",
+            "Texture.dirt_cap",
+            "Texture.red_sand_cap",
+            "Texture.soul_sand_cap",
+            "Texture.sand_cap",
+            "Texture.gravel_cap",
+            "Texture.snow_cap",
+            "Texture.netherrack_cap",
+            "Texture.end_stone_cap",
+            "Texture.deepslate_cap",
+            "Texture.blackstone_cap",
+            "Texture.stone_cap",
+            "Texture.sandstone_cap",
+            "Texture.log_cap",
+            "Texture.planks_cap",
+            "Texture.bricks_cap",
+            "Texture.clay_cap",
+            "Texture.cobblestone_cap"
+          ]
+        }
+      },
+      "geometry": "Geometry.held_cap",
+      "materials": [
+        {
+          "*": "Material.block"
+        }
+      ],
+      "textures": [
+        "Array.look[q.property('infected:block_look')]"
+      ],
+      "part_visibility": [
+        {
+          "*": false
+        },
+        {
+          "BlockUpperR": "math.mod(math.floor(q.property('infected:blocks') / 1), 2) == 1"
+        },
+        {
+          "BlockUpperL": "math.mod(math.floor(q.property('infected:blocks') / 2), 2) == 1"
+        },
+        {
+          "BlockLowerR": "math.mod(math.floor(q.property('infected:blocks') / 4), 2) == 1"
+        },
+        {
+          "BlockLowerL": "math.mod(math.floor(q.property('infected:blocks') / 8), 2) == 1"
+        }
+      ]
+    },
+    "controller.render.infected_mutant_enderman_block_side": {
+      "arrays": {
+        "textures": {
+          "Array.look": [
+            "Texture.grass_side",
+            "Texture.dirt_side",
+            "Texture.red_sand_side",
+            "Texture.soul_sand_side",
+            "Texture.sand_side",
+            "Texture.gravel_side",
+            "Texture.snow_side",
+            "Texture.netherrack_side",
+            "Texture.end_stone_side",
+            "Texture.deepslate_side",
+            "Texture.blackstone_side",
+            "Texture.stone_side",
+            "Texture.sandstone_side",
+            "Texture.log_side",
+            "Texture.planks_side",
+            "Texture.bricks_side",
+            "Texture.clay_side",
+            "Texture.cobblestone_side"
+          ]
+        }
+      },
+      "geometry": "Geometry.block_side",
+      "materials": [
+        {
+          "*": "Material.block"
+        }
+      ],
+      "textures": [
+        "Array.look[q.property('infected:block_look')]"
+      ]
+    },
+    "controller.render.infected_mutant_enderman_block_cap": {
+      "arrays": {
+        "textures": {
+          "Array.look": [
+            "Texture.grass_cap",
+            "Texture.dirt_cap",
+            "Texture.red_sand_cap",
+            "Texture.soul_sand_cap",
+            "Texture.sand_cap",
+            "Texture.gravel_cap",
+            "Texture.snow_cap",
+            "Texture.netherrack_cap",
+            "Texture.end_stone_cap",
+            "Texture.deepslate_cap",
+            "Texture.blackstone_cap",
+            "Texture.stone_cap",
+            "Texture.sandstone_cap",
+            "Texture.log_cap",
+            "Texture.planks_cap",
+            "Texture.bricks_cap",
+            "Texture.clay_cap",
+            "Texture.cobblestone_cap"
+          ]
+        }
+      },
+      "geometry": "Geometry.block_cap",
+      "materials": [
+        {
+          "*": "Material.block"
+        }
+      ],
+      "textures": [
+        "Array.look[q.property('infected:block_look')]"
+      ]
+    }
+  }
+}

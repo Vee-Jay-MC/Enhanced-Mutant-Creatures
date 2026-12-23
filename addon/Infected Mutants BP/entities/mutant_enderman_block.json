@@ -1,0 +1,63 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "infected:mutant_enderman_block",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false,
+      "properties": {
+        "infected:block_look": {
+          "type": "int",
+          "range": [
+            0,
+            17
+          ],
+          "default": 0,
+          "client_sync": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "inanimate",
+          "mutant_enderman_block"
+        ]
+      },
+      "minecraft:physics": {
+        "has_gravity": false,
+        "has_collision": false
+      },
+      "minecraft:collision_box": {
+        "width": 0,
+        "height": 0
+      },
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:timer": {
+        "time": 5,
+        "looping": false,
+        "time_down_event": {
+          "event": "infected:expire"
+        }
+      }
+    },
+    "component_groups": {
+      "infected:dead": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "events": {
+      "infected:expire": {
+        "add": {
+          "component_groups": [
+            "infected:dead"
+          ]
+        }
+      }
+    }
+  }
+}

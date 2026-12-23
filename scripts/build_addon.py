@@ -283,7 +283,7 @@ def validate_enderman():
     model, geo, clips, names = X.build()
     poses = X.shipped_poses()
     same = lambda path, data: read_json(path) == json.loads(json.dumps(data))
-    assert sorted(poses) == sorted(names) and len(names) == 78
+    assert sorted(poses) == sorted(names) and len(names) == 88
     assert same(RP_DIR / f"models/entity/{name}.geo.json", geo), "run export_enderman.py"
     assert same(RP_DIR / f"animations/{name}.animation.json", {"format_version": "1.8.0", "animations": clips}), "run export_enderman.py"
     assert same(RP_DIR / f"animation_controllers/{name}.animation_controllers.json",
@@ -291,6 +291,11 @@ def validate_enderman():
     entity, body = X.client(poses)
     assert same(RP_DIR / f"entity/{name}.entity.json", entity) and same(RP_DIR / f"render_controllers/{name}.render_controllers.json", body)
     assert (BP_DIR / "scripts/enderman_clips.js").read_text(encoding="utf-8") == X.clip_module(geo, clips, poses)
+    flying, spin = X.block_client()
+    assert same(RP_DIR / f"models/entity/{name}_block.geo.json", X.block_art(geo)) and same(RP_DIR / f"render_controllers/{name}_block.render_controllers.json", X.block_controllers())
+    assert same(RP_DIR / f"entity/{name}_block.entity.json", flying) and same(RP_DIR / f"animations/{name}_block.animation.json", spin)
+    for owner in (name, name + "_block"):
+        assert read_json(BP_DIR / f"entities/{owner}.json")["minecraft:entity"]["description"]["properties"]["infected:block_look"]["range"] == [0, len(X.LOOKS) - 1]
     image, glow = X.texture(model)
     with X.Image.open(RP_DIR / f"textures/entity/{name}.png") as shipped:
         assert glow > 100 and np.array_equal(np.array(shipped), np.array(image))

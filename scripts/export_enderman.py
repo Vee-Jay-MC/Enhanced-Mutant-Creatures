@@ -30,6 +30,7 @@ BLEND = {"idle": .15, "walk": .12, "run": .12, "spawn": 0, "turn_left": .05, "tu
          "quad_barrage_start": .05, "quad_barrage_loop": .05,
          # So do the grab clips; the victim follows the hand, so it must not lag behind.
          "grab_reach": .05, "grab_lift": .05, "grab_hold": .05, "grab_crush": .05, "grab_punch": .05,
+         "block_pickup": .05, "block_hold": .05, "block_pickup_quad": .05, "block_hold_quad": .05, "block_shield": .05,
          # These end invisible; blending would drag a half-visible body into the next clip.
          "teleport_out": 0, "teleport_dodge": 0}
 # Keys closer than this to the line between their neighbours are dropped (degrees, units, factor).
@@ -67,6 +68,21 @@ CUES = {
 # Clips with a victim in the upper right hand, and the seconds at which something happens to them.
 GRIPS = {"grab_lift": [.1], "grab_hold": [], "grab_crush": [.4, .95], "grab_punch": [.43, .97], "grab_slam": [.5, 1.15],
          "grab_throw": [.62], "grab_throw_up": [.58], "grab_release": [.36], "grab_escape": [.1]}
+# Blocks in the four hands. infected:blocks is a bit per hand in this order.
+HANDS = ["UpperR", "UpperL", "LowerR", "LowerL"]
+# clip -> (seconds, hands) for every moment blocks are torn out, let go or crushed; block_shield: guard up, thrust.
+TOSSES = {"block_pickup": [(.74, HANDS[:1])], "block_pickup_quad": [(.88, HANDS)], "block_throw": [(.47, HANDS[:1])],
+          "block_crush": [(.63, HANDS[:1])], "block_throw_barrage": [(.4 + .5 * i, [h]) for i, h in enumerate(HANDS)],
+          "block_throw_all": [(.67, HANDS)], "block_shield": [(.2, HANDS), (1.27, HANDS)], "block_release": [(.13, HANDS)]}
+# look, side texture, top texture (vanilla's own), block ids it stands for (first match wins), may be dug up
+LOOKS = [("grass", "grass_side_carried", "grass_carried", "^grass(_block)?$|mycelium|podzol", 1), ("dirt", "dirt", "dirt", "dirt|mud$|moss_block|farmland|grass_path", 1),
+         ("red_sand", "red_sand", "red_sand", "^red_sand$", 1), ("soul_sand", "soul_sand", "soul_sand", "^soul_s", 1), ("sand", "sand", "sand", "^sand$", 1),
+         ("gravel", "gravel", "gravel", "^gravel$", 1), ("snow", "snow", "snow", "^snow$", 1), ("netherrack", "netherrack", "netherrack", "netherrack|nylium", 1),
+         ("end_stone", "end_stone", "end_stone", "^end_stone$", 1), ("deepslate", "deepslate/deepslate", "deepslate/deepslate_top", "^deepslate$|^tuff$", 1),
+         ("blackstone", "blackstone", "blackstone", "^blackstone$|^basalt$", 1), ("stone", "stone", "stone", "^(stone|granite|diorite|andesite|calcite|dripstone_block)$", 1),
+         ("sandstone", "sandstone_normal", "sandstone_top", "sandstone|end_brick", 0), ("log", "log_oak", "log_oak_top", "log$|wood$|stem$", 0),
+         ("planks", "planks_oak", "planks_oak", "planks|^wooden_", 0), ("bricks", "stonebrick", "stonebrick", "brick|polished|chiseled", 0),
+         ("clay", "hardened_clay", "hardened_clay", "clay|terracotta|concrete", 0), ("cobblestone", "cobblestone", "cobblestone", ".", 0)]
 # Moments inside a clip when the body is invisible and the entity may be moved.
 WARPS = {"teleport_chain": [.7, 1.35]}
 
@@ -182,6 +198,23 @@ def palms(geo, clips):
     return out
 
 
+def tosses(geo, clips):
+    """clip -> [[tick, [hand, block centre], ...], ...]."""
+    rig = Rig(geo, clips)
+    def at(h, c, t):
+        x, y, z = held_at(rig.bones, h)
+        p = rig.point("Hand" + h, (-x, y, z), [(c, t)])  # rig.point wants x mirrored, like spot()
+        assert np.linalg.norm(np.array(p) - rig.point(*spot(rig, h), [(c, t)])) < 16, (c, h, "block is not in the hand")
+        return game(p)
+    return {c: [[tick(t), *([HANDS.index(h), at(h, c, t)] for h in hands)] for t, hands in rows] for c, rows in TOSSES.items()}
+
+
+def held_at(bones, hand):
+    """Centre of the block a hand holds, in model space."""
+    x, y, z = bones["Hand" + hand]["pivot"]
+    return x + (-.85 if hand.endswith("R") else .85), y - 14.2, z + 7
+
+
 def contacts(geo, clips):
     """clip -> [[tick, [right, up, forward], ...], ...] over the contact window."""
     rig = Rig(geo, clips)
@@ -224,12 +257,62 @@ def controllers(poses):
     return {"controller.animation." + ART: {"initial_state": poses[0], "states": states}}
 
 
+def faces(centre, size, names):
+    return {"origin": [round(c - size / 2, 4) for c in centre], "size": [size] * 3, "uv": {f: {"uv": [0, 0], "uv_size": [16, 16]} for f in names}}
+
+
+PARTS = {"side": ["north", "south", "east", "west"], "cap": ["up", "down"]}
+
+
+def block_art(geo):
+    """Geometry of the held blocks (the boss's own skeleton, so they follow its hands) and of a flying one."""
+    body = geo["minecraft:geometry"][0]
+    bones = [{k: v for k, v in b.items() if k in ("name", "parent", "pivot", "rotation")} for b in body["bones"]]
+    by_name = {b["name"]: b for b in bones}
+    size = {"texture_width": 16, "texture_height": 16}
+    out = []
+    for part, names in PARTS.items():
+        held = [{"name": "Block" + h, "parent": "Hand" + h, "pivot": list(by_name["Hand" + h]["pivot"]), "cubes": [faces(held_at(by_name, h), 12, names)]} for h in HANDS]
+        out.append({"description": {**body["description"], **size, "identifier": f"geometry.{ART}_held_{part}"}, "bones": bones + held})
+        out.append({"description": {"identifier": f"geometry.{ART}_block_{part}", **size, "visible_bounds_width": 3, "visible_bounds_height": 3, "visible_bounds_offset": [0, 0, 0]},
+                    "bones": [{"name": "root", "pivot": [0, 0, 0], "cubes": [faces((0, 0, 0), 15, names)]}]})
+    return {"format_version": geo["format_version"], "minecraft:geometry": out}
+
+
+def block_controllers():
+    out = {}
+    for owner in ("held", "block"):
+        for part in PARTS:
+            c = {"arrays": {"textures": {"Array.look": [f"Texture.{look[0]}_{part}" for look in LOOKS]}}, "geometry": f"Geometry.{owner}_{part}",
+                 "materials": [{"*": "Material.block"}], "textures": ["Array.look[q.property('infected:block_look')]"]}
+            if owner == "held":
+                c["part_visibility"] = [{"*": False}, *({"Block" + h: f"math.mod(math.floor(q.property('infected:blocks') / {2 ** i}), 2) == 1"} for i, h in enumerate(HANDS))]
+            out[f"controller.render.{ART}_{owner}_{part}"] = c
+    return {"format_version": "1.8.0", "render_controllers": out}
+
+
+def block_looks(owner):
+    """What a client entity needs to show blocks: textures, geometry, render controllers."""
+    textures = {f"{look[0]}_{part}": "textures/blocks/" + look[1 + i] for look in LOOKS for i, part in enumerate(PARTS)}
+    return textures, {f"{owner}_{p}": f"geometry.{ART}_{owner}_{p}" for p in PARTS}, [f"controller.render.{ART}_{owner}_{p}" for p in PARTS]
+
+
+def block_client():
+    textures, geometry, renders = block_looks("block")
+    spin = {"format_version": "1.8.0", "animations": {f"animation.{ART}_block.tumble": {"loop": True, "bones": {"root": {
+        "rotation": ["q.life_time * 540", "q.life_time * 200", 0]}}}}}
+    return {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+        "identifier": f"infected:{NAME}_block", "materials": {"block": "entity"}, "textures": textures, "geometry": geometry,
+        "render_controllers": renders, "animations": {"tumble": f"animation.{ART}_block.tumble"}, "scripts": {"animate": ["tumble"]}}}}, spin
+
+
 def client(poses):
     render = "controller.render." + ART
+    textures, geometry, renders = block_looks("held")
     entity = {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": "infected:" + NAME, "materials": {"default": "entity_emissive_alpha"},
-        "textures": {"default": "textures/entity/" + NAME}, "geometry": {"default": "geometry." + ART},
-        "render_controllers": [render],
+        "identifier": "infected:" + NAME, "materials": {"default": "entity_emissive_alpha", "block": "entity"},
+        "textures": {"default": "textures/entity/" + NAME, **textures}, "geometry": {"default": "geometry." + ART, **geometry},
+        "render_controllers": [render, *renders],
         "animations": {**{p: PREFIX + p for p in poses}, "actions": "controller.animation." + ART},
         "scripts": {"animate": ["actions"]},
         "spawn_egg": {"base_color": "#17131C", "overlay_color": "#D65CFF"}}}}
@@ -256,6 +339,8 @@ def clip_module(geo, clips, poses):
         ("ticks inside a clip when the body is invisible and may be moved", "WARPS", {c: [tick(t) for t in ts] for c, ts in WARPS.items()}),
         ("ticks at which a held victim is squeezed, hit, thrown or freed", "GRIPS", {c: [tick(t) for t in ts] for c, ts in GRIPS.items()}),
         ("clip -> the holding palm on every tick, [right, up, forward] in model units", "PALM", palms(geo, clips)),
+        ("clip -> rows of [tick, [hand, block centre]...]; hands are bits of infected:blocks", "TOSSES", tosses(geo, clips)),
+        ("infected:block_look indexes this list: [name, block ids, may be dug up]", "LOOKS", [[look[0], look[3], look[4]] for look in LOOKS]),
     ]
     out = "// Generated by export_enderman.py\n"
     for note, name, value in data:
@@ -282,6 +367,11 @@ def main():
     dump(rp / f"animations/{NAME}.animation.json", {"format_version": "1.8.0", "animations": clips})
     dump(rp / f"animation_controllers/{NAME}.animation_controllers.json",
          {"format_version": "1.10.0", "animation_controllers": controllers(poses)})
+    dump(rp / f"models/entity/{NAME}_block.geo.json", block_art(geo))
+    write_file(rp / f"render_controllers/{NAME}_block.render_controllers.json", block_controllers())
+    flying, spin = block_client()
+    write_file(rp / f"entity/{NAME}_block.entity.json", flying)
+    write_file(rp / f"animations/{NAME}_block.animation.json", spin)
     entity, body = client(poses)
     write_file(rp / f"entity/{NAME}.entity.json", entity)
     write_file(rp / f"render_controllers/{NAME}.render_controllers.json", body)
@@ -290,6 +380,9 @@ def main():
     if server.exists():
         data = json.loads(server.read_text(encoding="utf8"))
         data["minecraft:entity"]["description"]["properties"]["infected:pose"].update(range=[0, len(poses) - 1], default=poses.index("spawn"))
+        data["minecraft:entity"]["description"]["properties"].update({
+            "infected:blocks": {"type": "int", "range": [0, 15], "default": 0, "client_sync": True},
+            "infected:block_look": {"type": "int", "range": [0, len(LOOKS) - 1], "default": 0, "client_sync": True}})
         write_file(server, data)
     print(f"Enderman: {len(poses)} poses, {glow} glowing pixels")
 

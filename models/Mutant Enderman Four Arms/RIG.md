@@ -159,6 +159,28 @@ Check with `python scripts/check_melee.py teleport`. The flicker checker also li
 These times live in `GRIPS` in the exporter, which also solves the palm position on every tick (`PALM`).
 Check with `python scripts/check_melee.py grab` (it also compares the shared seams).
 
+## Block library
+
+`python scripts/block.py --save` rebuilds these 10 clips. Run it after `melee.py`. The model itself has no blocks: the
+exporter hangs one on each hand, and the game shows them with `infected:blocks` (one bit per hand: upper right, upper left,
+lower right, lower left) and `infected:block_look`.
+
+| Clip | Seconds | Starts / ends on | Blocks at |
+|---|---:|---|---|
+| block_pickup | 1.30 | stance / one | torn out 0.74 (upper right) |
+| block_hold | 0.80 loop | one / one | |
+| block_throw | 1.70 | one / stance | let go 0.47 |
+| block_crush | 1.90 | one / stance | crushed 0.63 |
+| block_pickup_quad | 1.60 | stance / four | torn out 0.88 |
+| block_hold_quad | 1.00 loop | four / four | |
+| block_throw_barrage | 2.80 | four / stance | 0.40, 0.90, 1.40, 1.90 |
+| block_throw_all | 2.20 | four / stance | all at 0.67 |
+| block_shield | 1.80 | four / four | guard from 0.20, thrust at 1.27 |
+| block_release | 1.50 | four / stance | dropped 0.13 |
+
+These times live in `TOSSES` in the exporter, block looks in `LOOKS`. Check with `python scripts/check_melee.py block`.
+Saving leaves out keyframe ids, which Blockbench recreates, to stay under Blocksmith's file size limit.
+
 ## Minecraft export
 
 From the repository root, after changing the model or clips:

@@ -7,12 +7,15 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
     let n=seed; // deterministic fights
     sim.random=()=>{ n=(n*1664525+1013904223)%4294967296; return n/4294967296; };
     const floor=p=>({x:Math.floor(p.x),y:Math.floor(p.y),z:Math.floor(p.z)});
-    const filled=p=>{ const c=floor(p); return c.y<0 && !sim.pit?.(c.x,c.z) || sim.solid(c.x,c.y,c.z); };
+    const cells=sim.cells=new Map(), cell=c=>c.x+","+c.y+","+c.z;
+    const filled=p=>{ const c=floor(p); if (cells.has(cell(c))) return cells.get(cell(c)); return c.y<0 && !sim.pit?.(c.x,c.z) || sim.solid(c.x,c.y,c.z); };
     const dim=sim.dim={id:"overworld",
         getBlock(p) {
             if (!sim.loaded(p)) return undefined;
-            const s=filled(p), c=floor(p);
-            return {isAir:!s,isLiquid:false,typeId:sim.lava(c.x,c.y,c.z)?"minecraft:lava":s?"minecraft:stone":"minecraft:air"};
+            const s=filled(p), c=floor(p), plant=!s && sim.plant?.(c.x,c.y,c.z);
+            if (plant) return {isAir:false,isLiquid:false,typeId:plant};
+            return {isAir:!s,isLiquid:false,typeId:sim.lava(c.x,c.y,c.z)?"minecraft:lava":s?sim.ground ?? "minecraft:stone":"minecraft:air",
+                permutation:s,setType(){ cells.set(cell(c),false); },setPermutation(v){ cells.set(cell(c),v); }};
         },
         getBlockFromRay(from,d,{maxDistance}) {
             for (let k=0;k<=maxDistance;k+=.05) {
@@ -54,7 +57,7 @@ module.exports=function create(dir,{seed=1,files=["golem_clips.js","golem.js"],n
     };
     let loop, hurt, die, script;
     sim.system={currentTick:100,runInterval:f=>loop=f,afterEvents:{scriptEventReceive:{subscribe:f=>script=f}}};
-    sim.held=new Map(); sim.arena={damageMultiplier:1,hpMultiplier:1};
+    sim.held=new Map(); sim.arena={griefingEnabled:true,damageMultiplier:1,hpMultiplier:1};
     sim.duelDeaths=[]; sim.duels=new Map(); sim.scaled=[];
     const world={afterEvents:{entityHurt:{subscribe:f=>hurt=f},entityDie:{subscribe:f=>die=f}},sendMessage(){},getDimension:id=>id==="overworld"?dim:{getEntities:()=>[]}};
     const source=files.map(f=>fs.readFileSync(path.join(dir,f),"utf8")).join("\n");

@@ -463,7 +463,7 @@ def main(names):
     done={c['name'] for c in out}
     model['animations']=[a for a in model['animations'] if a['name'] not in done]+out
     if '--save' in sys.argv:
-        temp=path.with_suffix('.tmp');temp.write_text(json.dumps(model,separators=(',',':')));temp.replace(path)
+        save()
     return out
 
 if __name__=='__main__':main(list(CLIPS))

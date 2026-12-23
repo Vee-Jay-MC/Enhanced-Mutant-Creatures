@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
 const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
-const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,GRAB,THROW,GRIPS,PALM,thrown,snatch,clutch,endermen,endermanLabel";
+const names="states,start,run,decide,ticks,POSES,LOOPS,CONTACTS,BLOWS,MELEE,REACH,COMBOS,SIGNATURES,BLINKS,WARP,WARPS,landing,FIDGETS,statsOf,GRAB,THROW,GRIPS,PALM,BLOCK,TOSSES,LOOKS,rocks,holes,haul,thrown,snatch,clutch,endermen,endermanLabel";
 const world=seed=>create(dir,{seed,files:["enderman_clips.js","enderman.js"],names});
 const boss=(sim,at={x:.5,y:0,z:.5})=>{
     const b=sim.spawn("infected:mutant_enderman",at,{hp:1000,tall:5.2,radius:.95,families:["mutant_enderman","mob"]});
@@ -9,7 +9,7 @@ const boss=(sim,at={x:.5,y:0,z:.5})=>{
     return b;
 };
 // Skip the entrance and start fighting.
-const ready=(sim,b,target)=>{ b.props["infected:emerging"]=false; sim.tick(); const s=sim.api.states.get(b.id); Object.assign(s,{target,engaged:!!target,warpReady:Infinity,dodgeReady:Infinity,grabReady:Infinity}); return s; }; // teleports are switched on where they are tested
+const ready=(sim,b,target)=>{ b.props["infected:emerging"]=false; sim.tick(); const s=sim.api.states.get(b.id); Object.assign(s,{target,engaged:!!target,warpReady:Infinity,dodgeReady:Infinity,grabReady:Infinity,blockReady:Infinity}); return s; }; // teleports are switched on where they are tested
 
 // Entrance, idle life, then a rival behind it: turn exactly with the clip, roar, fight.
 { const sim=world(3), {api}=sim, b=boss(sim); sim.tick(); const s=api.states.get(b.id);
@@ -132,6 +132,41 @@ for (const late of [0,1]) for (let seed=1;seed<=5;seed++) { const sim=world(seed
 { let hits=0; for (let seed=1;seed<=6;seed++) { const sim=world(seed*31), {api}=sim, b=boss(sim), g=sim.spawn("infected:mutant_iron_golem",{x:.5,y:0,z:14},{hp:1e6,tall:4.9}), s=ready(sim,b,g); g.still=true; s.grabReady=0;
   sim.steps(2500,()=>{ if (sim.system.currentTick%80===0) mob(sim,b.location.x+3,b.location.z+3); if (sim.system.currentTick%200===0) b.location={x:.5,y:0,z:.5}; }); hits+=sim.damage.filter(d=>d.target===g && d.amount===api.THROW.hit).length; } assert(hits>=3,"throws in play: "+hits); }
 
+// Blocks. A real piece of ground is torn out, thrown at a distant rival, and the hole closes again.
+const giant=(sim,x,z)=>Object.assign(sim.spawn("infected:mutant_iron_golem",{x,y:0,z},{hp:1e6,tall:4.9}),{still:true}), holes=sim=>[...sim.cells.values()].filter(v=>!v).length;
+for (const grief of [true,false]) for (const z of [9,16,26]) { const sim=world(1), {api}=sim, b=boss(sim), g=giant(sim,.5,z), s=ready(sim,b,g); sim.arena.griefingEnabled=grief; sim.ground="minecraft:grass_block"; b.still=true;
+  api.run(s,"block_pickup","block_hold","volley"); sim.until(()=>{ grabbed.add(s.action); return s.blocks===1; },40); assert.equal(s.action,"block_pickup"); assert.equal(b.props["infected:blocks"],1); assert.equal(api.LOOKS[b.props["infected:block_look"]][0],"grass"); assert.equal(holes(sim),grief?1:0);
+  sim.until(()=>{ grabbed.add(s.action); return api.rocks.size; },80); assert.equal(s.action,"block_throw"); assert.equal(b.props["infected:blocks"],0); sim.until(()=>!api.rocks.size,60); assert.deepEqual(sim.damage.map(d=>[d.target.id,d.amount]),[[g.id,api.BLOCK.single]],"hits at "+z);
+  assert(!sim.entities.some(e=>e.valid && e.typeId==="infected:mutant_enderman_block")); g.valid=false; sim.steps(api.BLOCK.heal+5); assert.equal(holes(sim),0); assert.equal(api.holes.size,0); }
+// Player builds and ground under somebody's feet stay whole.
+for (const ground of ["minecraft:oak_planks","minecraft:bedrock","minecraft:stone_bricks"]) { const sim=world(1), {api}=sim, b=boss(sim), s=ready(sim,b,giant(sim,.5,16)); sim.ground=ground; api.run(s,"block_pickup_quad"); sim.until(()=>s.blocks===15,40); assert.equal(sim.cells.size,0,ground); }
+{ const sim=world(1), {api}=sim, b=boss(sim), s=ready(sim,b,giant(sim,.5,16)); b.still=true; b.rot={x:0,y:0}; for (let x=-4;x<=4;x++) for (let z=2;z<7;z++) mob(sim,x+.5,z+.5,1e6,true); api.run(s,"block_pickup_quad"); sim.until(()=>s.blocks===15,40); assert.equal(sim.cells.size,0,"nobody falls in"); }
+// Four blocks: spread over a crowd one by one, or all at once into a single rival.
+{ const sim=world(1), {api}=sim, b=boss(sim), foes=[[-7,12],[0,15],[7,12],[12,7]].map(p=>mob(sim,p[0],p[1],1e6,true)), s=ready(sim,b,foes[0]); b.still=true; api.run(s,"block_pickup_quad","block_hold_quad","volley"); sim.until(()=>{ grabbed.add(s.action); return s.action==="block_throw_barrage"; },80);
+  sim.steps(80,()=>{ assert(Number.isFinite(b.rot.y)); }); assert.equal(new Set(sim.damage.filter(d=>d.amount===api.BLOCK.volley).map(d=>d.target.id)).size,4,"one block for each"); }
+{ const sim=world(1), {api}=sim, b=boss(sim), g=giant(sim,.5,12), s=ready(sim,b,g); b.still=true; api.run(s,"block_pickup_quad","block_hold_quad","volley"); sim.until(()=>s.action==="block_throw_all",80); grabbed.add(s.action); sim.steps(45); assert.equal(sum(sim.damage.map(d=>d.amount)),4*api.BLOCK.volley); }
+// Shot at while loading, it hides behind its blocks and then throws them. Too much damage breaks the shield, and dropped blocks hurt nobody.
+for (const broken of [false,true]) { const sim=world(1), {api}=sim, b=boss(sim), g=giant(sim,.5,12), s=ready(sim,b,g); b.still=true; api.run(s,"block_pickup_quad","block_hold_quad","volley"); sim.until(()=>s.action==="block_hold_quad",60); sim.hurt(b,api.BLOCK.sore,g); sim.until(()=>s.action==="block_shield",40); grabbed.add(s.action); sim.steps(6); assert(b.effects.includes("resistance"));
+  if (broken) { sim.hurt(b,api.BLOCK.shatter,g); sim.tick(); assert.equal(s.action,"block_release"); grabbed.add(s.action); sim.steps(28); assert.equal(sim.damage.length,0); } else sim.until(()=>/^block_throw/.test(s.action),60);
+  sim.until(()=>!s.blocks && !api.rocks.size,90); }
+{ const sim=world(1), {api}=sim, b=boss(sim), g=giant(sim,.5,12), s=ready(sim,b,g); b.still=true; api.run(s,"block_pickup_quad","block_hold_quad","volley"); sim.until(()=>s.action==="block_hold_quad",60); sim.hurt(b,api.BLOCK.shatter+15,g); sim.until(()=>s.action==="block_shield",40); sim.until(()=>/^block_throw/.test(s.action),60); }
+// The piece comes from under the hand, also below plants, which stay where they are. Blocks leave from the hand.
+for (const [plant,dug] of [[null,4],["minecraft:short_grass",0]]) { const sim=world(1), {api}=sim, b=boss(sim), s=ready(sim,b,giant(sim,.5,16)); b.still=true; sim.ground="minecraft:grass_block"; sim.plant=(x,y,z)=>y===0 && plant; api.run(s,"block_pickup_quad"); sim.until(()=>s.blocks===15,40); assert.equal(api.LOOKS[s.look][0],"grass"); assert.equal(holes(sim),dug); }
+{ const {TOSSES,PALM}=world(1).api, [[,[,one]]]=TOSSES.block_throw; assert(one[0]<20 && one[2]>85,"thrown from the outstretched hand: "+one); for (const [,...hands] of TOSSES.block_pickup_quad) for (const [h,p] of hands) assert((h%2?-p[0]:p[0])>0,"right hands on the right"); }
+// With its target behind a wall it throws at a rival it can see.
+{ const sim=world(1), {api}=sim, b=boss(sim), g=giant(sim,.5,16), z=mob(sim,12,3,1e6,true), s=ready(sim,b,g); b.still=true; sim.solid=(x,y,k)=>k===11 && Math.abs(x)<6 && y<9; api.run(s,"block_pickup","block_hold","volley"); sim.until(()=>s.action==="block_throw",80); sim.steps(45); assert(sim.damage.length && sim.damage.every(d=>d.target===z)); }
+// Crushed into a shotgun blast: only what stands in front. Walls stop thrown blocks.
+{ const sim=world(1), {api}=sim, b=boss(sim), v=mob(sim,.5,5,1e6,true), back=mob(sim,.5,-4,1e6,true), far=mob(sim,1.5,12,1e6,true), s=ready(sim,b,v); b.still=true; b.rot={x:0,y:0}; api.run(s,"block_pickup","block_hold","volley"); sim.until(()=>s.action==="block_crush",80); grabbed.add(s.action); sim.steps(20); assert.deepEqual([...new Set(sim.damage.map(d=>d.target.id))],[v.id]); }
+{ const sim=world(1), {api}=sim, b=boss(sim), g=giant(sim,.5,18), s=ready(sim,b,g); b.still=true; api.run(s,"block_pickup","block_hold","block_throw"); sim.until(()=>s.action==="block_throw",80); sim.solid=(x,y,z)=>z===11 && y<20; sim.steps(50); assert.equal(sim.damage.length,0); assert.equal(api.rocks.size,0); }
+// Empty hands after losing the target, a reset, an interruption or death; duels and bystanders stay clean.
+for (const how of ["lost","reset","fall","die"]) { const sim=world(1), {api}=sim, b=boss(sim), g=giant(sim,.5,16), s=ready(sim,b,g); api.run(s,"block_pickup_quad","block_hold_quad","volley"); sim.until(()=>s.action==="block_hold_quad",60);
+  if (how==="lost") g.valid=false; if (how==="reset") b.props["infected:reset"]=true; if (how==="fall") api.start(s,"fall"); if (how==="die") { sim.die(b); b.valid=false; } sim.steps(70); if (how!=="die") assert.equal(b.props["infected:blocks"],0,how); assert.equal(sim.damage.length,0,how); assert.equal(api.rocks.size,0,how); }
+{ const sim=world(1), {api}=sim, b=boss(sim), g=giant(sim,.5,14), p=sim.spawn("minecraft:player",{x:3,y:0,z:10},{hp:20}), z=mob(sim,-3,10,1e6,true), s=ready(sim,b,g); p.still=true; sim.duels.set(b.id,g.id); api.run(s,"block_pickup_quad","block_hold_quad","block_throw_barrage"); sim.steps(130); assert(sim.damage.length>2 && sim.damage.every(d=>d.target===g)); }
+// Previews come with loaded hands and end with empty ones.
+{ const sim=world(1), {api}=sim, b=boss(sim), s=ready(sim,b,null); for (const [clip,mask] of [["block_hold",1],["block_hold_quad",15],["block_throw_all",15],["block_pickup",0]]) { sim.script("infected:enderman_play",clip); assert.equal(s.blocks,mask,clip); sim.steps(200); } sim.script("infected:enderman_play","off"); sim.steps(80); assert.equal(s.blocks+api.rocks.size,0); }
+// It reaches for them on its own.
+{ let n=0; for (let seed=1;seed<=4;seed++) { const sim=world(seed*41), b=boss(sim), g=giant(sim,.5,15), s=ready(sim,b,g); s.blockReady=0; let was; sim.steps(1500,()=>{ if (sim.system.currentTick%120===0) b.location={x:.5,y:0,z:.5}; if (s.action!==was) { was=s.action; if (/^block_pickup/.test(was)) n++; } }); } assert(n>=6,"block throws in play: "+n); }
+
 // Nothing is hit behind it or out of range.
 { const sim=world(1), {api}=sim, b=boss(sim), far=sim.spawn("minecraft:zombie",{x:.5,y:0,z:14}), back=sim.spawn("minecraft:zombie",{x:.5,y:0,z:-4}), s=ready(sim,b,far);
   far.still=back.still=true; api.run(s,"punch_upper_right"); sim.steps(20); assert.equal(sim.damage.length,0); }
@@ -173,4 +208,4 @@ for (let seed=1;seed<=14;seed++) {
 
 const {POSES,FIDGETS}=world(1).api, calm=new Set(["spawn","spawn_roar","aggro","idle","walk_start","walk","walk_stop","turn_right",...FIDGETS]);
 assert.deepEqual(POSES.filter(p=>!poses.has(p) && !calm.has(p)),[],"every clip is reachable in play");
-console.log(`PASS: Mutant Enderman entrance, idle life, turns, every melee and signature blow, chase, jumps and landings, preview, death, teleports, enemy hopping, dodges, crowd control, grabs and thrown mobs (${poses.size} combat poses)`);
+console.log(`PASS: Mutant Enderman entrance, idle life, turns, every melee and signature blow, chase, jumps and landings, preview, death, teleports, enemy hopping, dodges, crowd control, grabs, thrown mobs and blocks (${poses.size} combat poses)`);

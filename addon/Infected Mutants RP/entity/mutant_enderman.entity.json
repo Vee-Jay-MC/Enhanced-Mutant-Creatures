@@ -4,16 +4,57 @@
     "description": {
       "identifier": "infected:mutant_enderman",
       "materials": {
-        "default": "entity_emissive_alpha"
+        "default": "entity_emissive_alpha",
+        "block": "entity"
       },
       "textures": {
-        "default": "textures/entity/mutant_enderman"
+        "default": "textures/entity/mutant_enderman",
+        "grass_side": "textures/blocks/grass_side_carried",
+        "grass_cap": "textures/blocks/grass_carried",
+        "dirt_side": "textures/blocks/dirt",
+        "dirt_cap": "textures/blocks/dirt",
+        "red_sand_side": "textures/blocks/red_sand",
+        "red_sand_cap": "textures/blocks/red_sand",
+        "soul_sand_side": "textures/blocks/soul_sand",
+        "soul_sand_cap": "textures/blocks/soul_sand",
+        "sand_side": "textures/blocks/sand",
+        "sand_cap": "textures/blocks/sand",
+        "gravel_side": "textures/blocks/gravel",
+        "gravel_cap": "textures/blocks/gravel",
+        "snow_side": "textures/blocks/snow",
+        "snow_cap": "textures/blocks/snow",
+        "netherrack_side": "textures/blocks/netherrack",
+        "netherrack_cap": "textures/blocks/netherrack",
+        "end_stone_side": "textures/blocks/end_stone",
+        "end_stone_cap": "textures/blocks/end_stone",
+        "deepslate_side": "textures/blocks/deepslate/deepslate",
+        "deepslate_cap": "textures/blocks/deepslate/deepslate_top",
+        "blackstone_side": "textures/blocks/blackstone",
+        "blackstone_cap": "textures/blocks/blackstone",
+        "stone_side": "textures/blocks/stone",
+        "stone_cap": "textures/blocks/stone",
+        "sandstone_side": "textures/blocks/sandstone_normal",
+        "sandstone_cap": "textures/blocks/sandstone_top",
+        "log_side": "textures/blocks/log_oak",
+        "log_cap": "textures/blocks/log_oak_top",
+        "planks_side": "textures/blocks/planks_oak",
+        "planks_cap": "textures/blocks/planks_oak",
+        "bricks_side": "textures/blocks/stonebrick",
+        "bricks_cap": "textures/blocks/stonebrick",
+        "clay_side": "textures/blocks/hardened_clay",
+        "clay_cap": "textures/blocks/hardened_clay",
+        "cobblestone_side": "textures/blocks/cobblestone",
+        "cobblestone_cap": "textures/blocks/cobblestone"
       },
       "geometry": {
-        "default": "geometry.infected_mutant_enderman"
+        "default": "geometry.infected_mutant_enderman",
+        "held_side": "geometry.infected_mutant_enderman_held_side",
+        "held_cap": "geometry.infected_mutant_enderman_held_cap"
       },
       "render_controllers": [
-        "controller.render.infected_mutant_enderman"
+        "controller.render.infected_mutant_enderman",
+        "controller.render.infected_mutant_enderman_held_side",
+        "controller.render.infected_mutant_enderman_held_cap"
       ],
       "animations": {
         "spawn": "animation.infected_mutant_enderman.spawn",
@@ -94,6 +135,16 @@
         "grab_throw_up": "animation.infected_mutant_enderman.grab_throw_up",
         "grab_release": "animation.infected_mutant_enderman.grab_release",
         "grab_escape": "animation.infected_mutant_enderman.grab_escape",
+        "block_pickup": "animation.infected_mutant_enderman.block_pickup",
+        "block_hold": "animation.infected_mutant_enderman.block_hold",
+        "block_throw": "animation.infected_mutant_enderman.block_throw",
+        "block_pickup_quad": "animation.infected_mutant_enderman.block_pickup_quad",
+        "block_hold_quad": "animation.infected_mutant_enderman.block_hold_quad",
+        "block_throw_barrage": "animation.infected_mutant_enderman.block_throw_barrage",
+        "block_throw_all": "animation.infected_mutant_enderman.block_throw_all",
+        "block_crush": "animation.infected_mutant_enderman.block_crush",
+        "block_shield": "animation.infected_mutant_enderman.block_shield",
+        "block_release": "animation.infected_mutant_enderman.block_release",
         "actions": "controller.animation.infected_mutant_enderman"
       },
       "scripts": {

@@ -221,6 +221,19 @@ def reduce_keys(values,tolerance):
     visit(0,len(values)-1)
     return sorted(keep)
 
+def save():
+    """Keyframe ids are left out: Blockbench makes its own, and they were a third of the file
+    (Blocksmith refuses files over 32 MB)."""
+    for a in model['animations']:
+        for b in a['animators'].values():
+            for k in b['keyframes']:
+                k.pop('uuid',None)
+                for p in k['data_points']:
+                    for c,v in p.items():
+                        if v in ('0.0','-0.0'):p[c]='0'
+    temp=path.with_suffix('.tmp')
+    temp.write_text(json.dumps(model,separators=(',',':')))
+    temp.replace(path)
 def uid(key):return str(uuid.uuid5(uuid.NAMESPACE_URL,prefix+key))
 def clip(n,d):
     count=round(d*30)
@@ -247,8 +260,6 @@ if __name__=='__main__':
     other=[a for a in model['animations'] if a['name'] not in {c['name'] for c in clips}]
     model['animations']=other+clips
     if '--save' in sys.argv:
-        temp=path.with_suffix('.tmp')
-        temp.write_text(json.dumps(model,separators=(',',':')))
-        temp.replace(path)
+        save()
     print(len(clips),'clips;',sum(len(b['keyframes']) for a in clips for b in a['animators'].values()),'keys')
 

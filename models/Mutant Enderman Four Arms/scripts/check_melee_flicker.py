@@ -5,7 +5,7 @@ from flicker import pairs
 import sys
 from melee import CLIPS
 from combos import NAMES
-import teleport, grab
+import teleport, grab, block
 def run(n):
     c=next(a for a in model['animations'] if a['name']==prefix+n);live={};out={}
     for f in range(round(c['length']*30)+1):
@@ -17,4 +17,4 @@ def run(n):
 if __name__=='__main__':
     with ProcessPoolExecutor(12) as p:
         # Mirrored clips share their geometry, so one side is enough.
-        for r in p.map(run,NAMES if 'combos' in sys.argv else teleport.NAMES if 'teleport' in sys.argv else grab.NAMES if 'grab' in sys.argv else [n for n in CLIPS if n not in NAMES+teleport.NAMES+grab.NAMES and not n.endswith('_left')]):print(*r)
+        for r in p.map(run,NAMES if 'combos' in sys.argv else teleport.NAMES if 'teleport' in sys.argv else grab.NAMES if 'grab' in sys.argv else block.NAMES if 'block' in sys.argv else [n for n in CLIPS if n not in NAMES+teleport.NAMES+grab.NAMES+block.NAMES and not n.endswith('_left')]):print(*r)

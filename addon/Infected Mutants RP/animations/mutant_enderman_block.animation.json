@@ -1,0 +1,17 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.infected_mutant_enderman_block.tumble": {
+      "loop": true,
+      "bones": {
+        "root": {
+          "rotation": [
+            "q.life_time * 540",
+            "q.life_time * 200",
+            0
+          ]
+        }
+      }
+    }
+  }
+}
