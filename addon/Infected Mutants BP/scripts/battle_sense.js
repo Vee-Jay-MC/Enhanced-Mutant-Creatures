@@ -17,7 +17,7 @@ export const combat = (() => {
     const now=()=>system.currentTick;
     const teams=new Map();
     // Arena tactics are for organised fights and unknown rivals.
-    const contest=(a,b)=>external(b) || teams.has(a.id) || pairs.has(a.id);
+    const contest=(a,b)=>own(a) && own(b) || external(b) || teams.has(a.id) || pairs.has(a.id);
     const match={running:false,started:0,clashes:0,focus:new Map()};
     function allowed(a,b) {
         if (pairs.has(a?.id)) return pairs.get(a.id)===b?.id;
@@ -86,7 +86,9 @@ export const combat = (() => {
         if (!risk || risk.eta>7) return false;
         responses.set(b.id,now()+rest);
         b.addEffect("resistance",10,{amplifier:2,showParticles:false});
-        b.dimension.spawnParticle("infected:crystal_guard_flare",b.getHeadLocation());
+        const bone=b.typeId==="infected:mutant_skeleton_archer";
+        b.dimension.spawnParticle(bone?"infected:marrow_burst":"infected:crystal_guard_flare",b.getHeadLocation());
+        if (bone) b.dimension.playSound("infected.mutant.rattle",b.location);
         reaction(b,"counter");
         return true;
     }
@@ -268,43 +270,50 @@ export const combat = (() => {
         return m;
     }
     function observe(a,b) {
-        if (!b?.isValid?.() || !external(b)) return null;
+        if (!b?.isValid?.() || !(external(b) || own(b))) return null;
         const m=memory(a,b), h=hp(b), p=b.location, t=now();
         if (!h) return null;
         if (t-(m.sample ?? -100)>=4) {
             if (m.pos && t-m.sample<=25 && Math.hypot(p.x-m.pos.x,p.z-m.pos.z)>8) m.blink=t;
-            if (m.health<h.currentValue) m.regen=t;
+            if (m.health<h.currentValue && h.currentValue<h.effectiveMax) m.regen=t;
             m.air=b.isOnGround===false && p.y-a.location.y>2 ? m.air+1 : 0;
             m.sample=t; m.pos=p; m.health=h.currentValue;
         }
         const v=b.getVelocity?.();
         return {flying:m.air>=2 || p.y-a.location.y>4, anchored:mass(b)<=.22,
             mobile:t-m.blink<100 || Math.hypot(v?.x??0,v?.z??0)>.38,
-            ranged:t-m.range<100, healing:t-m.regen<100, armor:m.blocked>=2,
+            ranged:b.typeId==="infected:mutant_skeleton_archer" || t-m.range<100, healing:t-m.regen<100, armor:m.blocked>=2,
             finish:h.currentValue>0 && h.currentValue<=Math.min(45,h.effectiveMax*.12)};
     }
     // Scripted blows between our own bosses in duels and team fights, tuned with scripts/test_matchups.cjs so that every
     // pairing can go either way. Against a foreign colossus the lighter two bite deeper, as they can barely shift it.
     const edge={
-        "infected:mutant_zombie":{base:640,"infected:mutant_skeleton_archer":1,"infected:mutant_iron_golem":2.2,"infected:mutant_enderman":1.62},
-        "infected:mutant_skeleton_archer":{base:480,"infected:mutant_iron_golem":2.2,"infected:mutant_enderman":.87},
+        "infected:mutant_zombie":{base:640,"infected:mutant_skeleton_archer":1.12,"infected:mutant_iron_golem":1.48,"infected:mutant_enderman":1.39},
+        "infected:mutant_skeleton_archer":{base:480,"infected:mutant_iron_golem":2.08,"infected:mutant_enderman":.96},
         // The two heavyweights take turns (fight_flow.js), so their blows land harder to keep the fights as long. No foreign bonus.
-        "infected:mutant_iron_golem":{base:Infinity,"infected:mutant_enderman":1.2},
+        "infected:mutant_iron_golem":{base:Infinity,"infected:mutant_enderman":1.3},
         "infected:mutant_enderman":{base:Infinity,"infected:mutant_iron_golem":.95,"infected:mutant_zombie":1.7},
     };
     function bite(a,b) {
         const rule=edge[a?.typeId];
         if (!rule || !contest(a,b)) return 1;
-        if (own(b)) return rule[b.typeId] ?? 1;
+        // Scale free fights against observed, active bosses. Stray hits on bystanders stay at base power.
+        if (own(b)) return pairs.has(a.id) || teams.has(a.id) || records.has(key(a,b)) && (records.has(key(b,a)) || b.getProperty?.("infected:pose")!==undefined) ? rule[b.typeId] ?? 1 : 1;
         return mass(b)>0 ? 1 : Math.max(1,Math.min(1.9,Math.sqrt((hp(b)?.effectiveMax ?? 0)/rule.base)));
     }
-    function strike(a,b,power,options) {
+    function strike(a,b,power,options,feedback=true) {
         if (!allowed(a,b)) return false;
         power*=bite(a,b);
-        if (!external(b) || !a?.isValid()) { const ok=b.applyDamage(power,options); if (ok!==false) impact(a,b,power); return ok; }
+        // Damage sensors intercept lethal blows before entityHurt. Save the candidate
+        // before applyDamage, since the death event can fire synchronously.
+        if (own(b) && (pairs.has(b.id) || teams.has(b.id)) && !b.getProperty?.("infected:dying")) {
+            const remaining=hp(b)?.currentValue;
+            if (remaining>0 && power>=remaining) combat.pendingKill?.(a,b,remaining,options);
+        }
+        if (!external(b) || !a?.isValid()) { const ok=b.applyDamage(power,options); if (feedback && ok!==false) impact(a,b,power); return ok; }
         const m=memory(a,b), before=hp(b)?.currentValue;
         const ok=b.applyDamage(power,options);
-        if (ok!==false) impact(a,b,power);
+        if (feedback && ok!==false) impact(a,b,power);
         // Multiple hits inside a vanilla hurt window are a single observation.
         if (now()-(m.probe ?? -100)>=12) {
             m.probe=now();

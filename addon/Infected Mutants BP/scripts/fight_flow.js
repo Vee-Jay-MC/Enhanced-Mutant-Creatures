@@ -107,7 +107,7 @@ export const flow=(()=>{
         if (p.phase==="reset") return circle(p);
         // The Skeleton fights a running battle: it never waits for its turn, and nobody waits for it. After a burst of
         // exchanges both still back off for a moment.
-        if (b.typeId===A || foe.typeId===A) {
+        if (b.typeId===A || foe.typeId===A || p.total>=2*p.burst) {
             if (p.total<p.burst) return null;
             p.phase="reset"; p.until=t+FLOW.reset[step(p)]; p.side*=-1; p.total=0;
             return circle(p);
@@ -213,10 +213,10 @@ export const flow=(()=>{
         if (p.rolled===p.serial || t<p.lockReady || !MELEE.has(b.typeId) || !MELEE.has(foe.typeId) || locks.has(foe.id)) return false;
         const d=flat(b.location,foe.location);
         if (d>L.reach || Math.abs(b.location.y-foe.location.y)>1.5 || !b.isOnGround || !foe.isOnGround) return false;
-        p.rolled=p.serial;
-        if (Math.random()>=L.chance+.1*step(p)) return false;
         const [ma,mb]=[moves.get(b.typeId),moves.get(foe.typeId)];
         if (!ma?.lock || !mb?.lock || !ma.free?.(b) || !mb.free?.(foe)) return false;
+        p.rolled=p.serial;
+        if (Math.random()>=L.chance+.1*step(p)) return false;
         const n=Math.hypot(foe.location.x-b.location.x,foe.location.z-b.location.z) || 1;
         const ticks=Math.round(rand(L.ticks)), vigour=e=>share(e)*(1-.04*me(e).tired)*(.75+Math.random()*.5);
         const lock={a:b,b:foe,start:t,until:t+ticks,axis:{x:(foe.location.x-b.location.x)/n,z:(foe.location.z-b.location.z)/n},

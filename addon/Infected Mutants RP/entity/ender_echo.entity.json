@@ -4,16 +4,18 @@
     "description": {
       "identifier": "infected:ender_echo",
       "materials": {
-        "default": "entity_alphatest"
+        "default": "entity_emissive_alpha"
       },
       "textures": {
-        "default": "textures/entity/mutant_enderman_void"
+        "default": "textures/entity/mutant_enderman",
+        "enraged": "textures/entity/mutant_enderman_enraged",
+        "void": "textures/entity/mutant_enderman_void"
       },
       "geometry": {
         "default": "geometry.infected_mutant_enderman"
       },
       "render_controllers": [
-        "controller.render.mutant_skeleton_arrow"
+        "controller.render.ender_echo"
       ],
       "animations": {
         "feint": "animation.infected_mutant_enderman.ender_charge_start"

@@ -70,6 +70,7 @@ def validate_packs() -> int:
     # 2. RP animations, controllers, particles, sounds, geometry cross-checks
     entity_desc = read_json(RP_DIR / "entity/mutant_zombie.entity.json")["minecraft:client_entity"]["description"]
     anims = read_json(RP_DIR / "animations/mutant_zombie.animation.json")["animations"]
+    anims.update(read_json(RP_DIR / "animations/mutant_zombie_posture.animation.json")["animations"])
     controllers = read_json(RP_DIR / "animation_controllers/mutant_zombie.animation_controllers.json")["animation_controllers"]
     geo_bones = {
         b["name"]
@@ -459,7 +460,7 @@ def validate_hitstop():
         assert bp.get("infected:hitstop") == {"type": "bool", "default": False, "client_sync": True}, name
         client = read_json(RP_DIR / f"entity/{name}.entity.json")["minecraft:client_entity"]["description"]
         assert client["scripts"]["initialize"][0] == hitstop.INIT and client["scripts"]["pre_animation"][0] == hitstop.PRE, name
-        for path in [RP_DIR / f"animations/{name}{part}.animation.json" for part in ("", "_lower") if (RP_DIR / f"animations/{name}{part}.animation.json").exists()]:
+        for path in [RP_DIR / f"animations/{name}{part}.animation.json" for part in ("", "_lower", "_posture") if (RP_DIR / f"animations/{name}{part}.animation.json").exists()]:
             loose = [k for k, clip in read_json(path)["animations"].items() if not hitstop.paced(clip)]
             assert not loose, (path.name, loose[:5])
 

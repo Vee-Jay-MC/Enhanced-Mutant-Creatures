@@ -117,6 +117,7 @@ const system = {
 };
 
 const mocks = {
+    isNudge:()=>false,
     world,
     system,
     EntityDamageCause: { entityAttack: "entityAttack" },

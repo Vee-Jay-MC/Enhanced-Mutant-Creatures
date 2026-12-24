@@ -78,6 +78,7 @@ export const clinch=(()=>{
     function thud(h,at,big) {
         const dim=h.b.dimension;
         dim.spawnParticle("infected:slam_fist_impact",at);
+        if (combat.stopped(h.e)) return; // impact already supplied the sound and shake
         dim.playSound("mace.heavy_smash_ground",at,{volume:big?2.4:1.6,pitch:big?.6:.85});
         cameraShake(h.b,`camerashake add @a[r=22] ${big?.34:.18} 0.2 positional`);
     }

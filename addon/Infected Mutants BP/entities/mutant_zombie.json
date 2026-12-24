@@ -7,6 +7,17 @@
       "is_spawnable": true,
       "is_summonable": true,
       "properties": {
+        "infected:blink_intent": {
+          "type": "int",
+          "range": [0, 2],
+          "default": 0
+        },
+        "infected:posture": {
+          "type": "int",
+          "range": [0, 4],
+          "default": 0,
+          "client_sync": true
+        },
         "infected:emerging": {
           "type": "bool",
           "default": false,
@@ -296,180 +307,203 @@
           "entity_types": [
             {
               "filters": {
-                "any_of": [
+                "all_of": [
+                  {"any_of": [
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel", "operator": "!="}, {"test": "has_tag", "subject": "other", "value": "im_duel", "operator": "!="}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_0"}, {"test": "has_tag", "subject": "other", "value": "im_duel_0"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_1"}, {"test": "has_tag", "subject": "other", "value": "im_duel_1"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_2"}, {"test": "has_tag", "subject": "other", "value": "im_duel_2"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_3"}, {"test": "has_tag", "subject": "other", "value": "im_duel_3"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_4"}, {"test": "has_tag", "subject": "other", "value": "im_duel_4"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_5"}, {"test": "has_tag", "subject": "other", "value": "im_duel_5"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_6"}, {"test": "has_tag", "subject": "other", "value": "im_duel_6"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_7"}, {"test": "has_tag", "subject": "other", "value": "im_duel_7"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_8"}, {"test": "has_tag", "subject": "other", "value": "im_duel_8"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_9"}, {"test": "has_tag", "subject": "other", "value": "im_duel_9"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_10"}, {"test": "has_tag", "subject": "other", "value": "im_duel_10"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_11"}, {"test": "has_tag", "subject": "other", "value": "im_duel_11"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_12"}, {"test": "has_tag", "subject": "other", "value": "im_duel_12"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_13"}, {"test": "has_tag", "subject": "other", "value": "im_duel_13"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_14"}, {"test": "has_tag", "subject": "other", "value": "im_duel_14"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_15"}, {"test": "has_tag", "subject": "other", "value": "im_duel_15"}]}
+                  ]},
                   {
-                    "all_of": [
+                    "any_of": [
                       {
-                        "any_of": [
+                        "all_of": [
                           {
-                            "test": "is_family",
-                            "subject": "other",
-                            "operator": "!=",
-                            "value": "mutant_zombie"
+                            "any_of": [
+                              {
+                                "test": "is_family",
+                                "subject": "other",
+                                "operator": "!=",
+                                "value": "mutant_zombie"
+                              },
+                              {
+                                "test": "bool_property",
+                                "subject": "self",
+                                "domain": "infected:mirror",
+                                "value": true
+                              }
+                            ]
                           },
                           {
-                            "test": "bool_property",
+                            "test": "has_tag",
                             "subject": "self",
-                            "domain": "infected:mirror",
-                            "value": true
-                          }
-                        ]
-                      },
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "!=",
-                        "value": "im_red"
-                      },
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "!=",
-                        "value": "im_blue"
-                      },
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "!=",
-                        "value": "im_green"
-                      },
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "!=",
-                        "value": "im_gold"
-                      },
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "!=",
-                        "value": "im_bench"
-                      }
-                    ]
-                  },
-                  {
-                    "all_of": [
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "==",
-                        "value": "im_red"
-                      },
-                      {
-                        "any_of": [
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_blue"
-                          },
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_green"
-                          },
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_gold"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "all_of": [
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "==",
-                        "value": "im_blue"
-                      },
-                      {
-                        "any_of": [
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
+                            "operator": "!=",
                             "value": "im_red"
                           },
                           {
                             "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_green"
-                          },
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_gold"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "all_of": [
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "==",
-                        "value": "im_green"
-                      },
-                      {
-                        "any_of": [
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_red"
-                          },
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
+                            "subject": "self",
+                            "operator": "!=",
                             "value": "im_blue"
                           },
                           {
                             "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_gold"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "all_of": [
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "==",
-                        "value": "im_gold"
-                      },
-                      {
-                        "any_of": [
+                            "subject": "self",
+                            "operator": "!=",
+                            "value": "im_green"
+                          },
                           {
                             "test": "has_tag",
-                            "subject": "other",
+                            "subject": "self",
+                            "operator": "!=",
+                            "value": "im_gold"
+                          },
+                          {
+                            "test": "has_tag",
+                            "subject": "self",
+                            "operator": "!=",
+                            "value": "im_bench"
+                          }
+                        ]
+                      },
+                      {
+                        "all_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "self",
                             "operator": "==",
                             "value": "im_red"
                           },
                           {
+                            "any_of": [
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_blue"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_green"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_gold"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "all_of": [
+                          {
                             "test": "has_tag",
-                            "subject": "other",
+                            "subject": "self",
                             "operator": "==",
                             "value": "im_blue"
                           },
                           {
+                            "any_of": [
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_red"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_green"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_gold"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "all_of": [
+                          {
                             "test": "has_tag",
-                            "subject": "other",
+                            "subject": "self",
                             "operator": "==",
                             "value": "im_green"
+                          },
+                          {
+                            "any_of": [
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_red"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_blue"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_gold"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "all_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "self",
+                            "operator": "==",
+                            "value": "im_gold"
+                          },
+                          {
+                            "any_of": [
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_red"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_blue"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_green"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -490,199 +524,222 @@
           "entity_types": [
             {
               "filters": {
-                "any_of": [
+                "all_of": [
+                  {"any_of": [
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel", "operator": "!="}, {"test": "has_tag", "subject": "other", "value": "im_duel", "operator": "!="}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_0"}, {"test": "has_tag", "subject": "other", "value": "im_duel_0"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_1"}, {"test": "has_tag", "subject": "other", "value": "im_duel_1"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_2"}, {"test": "has_tag", "subject": "other", "value": "im_duel_2"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_3"}, {"test": "has_tag", "subject": "other", "value": "im_duel_3"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_4"}, {"test": "has_tag", "subject": "other", "value": "im_duel_4"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_5"}, {"test": "has_tag", "subject": "other", "value": "im_duel_5"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_6"}, {"test": "has_tag", "subject": "other", "value": "im_duel_6"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_7"}, {"test": "has_tag", "subject": "other", "value": "im_duel_7"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_8"}, {"test": "has_tag", "subject": "other", "value": "im_duel_8"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_9"}, {"test": "has_tag", "subject": "other", "value": "im_duel_9"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_10"}, {"test": "has_tag", "subject": "other", "value": "im_duel_10"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_11"}, {"test": "has_tag", "subject": "other", "value": "im_duel_11"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_12"}, {"test": "has_tag", "subject": "other", "value": "im_duel_12"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_13"}, {"test": "has_tag", "subject": "other", "value": "im_duel_13"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_14"}, {"test": "has_tag", "subject": "other", "value": "im_duel_14"}]},
+                    {"all_of": [{"test": "has_tag", "subject": "self", "value": "im_duel_15"}, {"test": "has_tag", "subject": "other", "value": "im_duel_15"}]}
+                  ]},
                   {
-                    "all_of": [
+                    "any_of": [
                       {
                         "all_of": [
                           {
-                            "any_of": [
+                            "all_of": [
                               {
-                                "test": "is_family",
-                                "subject": "other",
-                                "value": "player"
+                                "any_of": [
+                                  {
+                                    "test": "is_family",
+                                    "subject": "other",
+                                    "value": "player"
+                                  },
+                                  {
+                                    "test": "is_family",
+                                    "subject": "other",
+                                    "value": "mob"
+                                  },
+                                  {
+                                    "test": "is_family",
+                                    "subject": "other",
+                                    "value": "monster"
+                                  }
+                                ]
                               },
                               {
                                 "test": "is_family",
                                 "subject": "other",
-                                "value": "mob"
+                                "operator": "!=",
+                                "value": "mutant_zombie"
                               },
                               {
                                 "test": "is_family",
                                 "subject": "other",
-                                "value": "monster"
+                                "operator": "!=",
+                                "value": "inanimate"
                               }
                             ]
                           },
                           {
-                            "test": "is_family",
-                            "subject": "other",
+                            "test": "has_tag",
+                            "subject": "self",
                             "operator": "!=",
-                            "value": "mutant_zombie"
+                            "value": "im_red"
                           },
                           {
-                            "test": "is_family",
-                            "subject": "other",
+                            "test": "has_tag",
+                            "subject": "self",
                             "operator": "!=",
-                            "value": "inanimate"
-                          }
-                        ]
-                      },
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "!=",
-                        "value": "im_red"
-                      },
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "!=",
-                        "value": "im_blue"
-                      },
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "!=",
-                        "value": "im_green"
-                      },
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "!=",
-                        "value": "im_gold"
-                      },
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "!=",
-                        "value": "im_bench"
-                      }
-                    ]
-                  },
-                  {
-                    "all_of": [
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "==",
-                        "value": "im_red"
-                      },
-                      {
-                        "any_of": [
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
                             "value": "im_blue"
                           },
                           {
                             "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
+                            "subject": "self",
+                            "operator": "!=",
                             "value": "im_green"
                           },
                           {
                             "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
+                            "subject": "self",
+                            "operator": "!=",
                             "value": "im_gold"
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "all_of": [
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "==",
-                        "value": "im_blue"
-                      },
-                      {
-                        "any_of": [
+                          },
                           {
                             "test": "has_tag",
-                            "subject": "other",
+                            "subject": "self",
+                            "operator": "!=",
+                            "value": "im_bench"
+                          }
+                        ]
+                      },
+                      {
+                        "all_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "self",
                             "operator": "==",
                             "value": "im_red"
                           },
                           {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_green"
-                          },
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_gold"
+                            "any_of": [
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_blue"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_green"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_gold"
+                              }
+                            ]
                           }
                         ]
-                      }
-                    ]
-                  },
-                  {
-                    "all_of": [
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "==",
-                        "value": "im_green"
                       },
                       {
-                        "any_of": [
+                        "all_of": [
                           {
                             "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_red"
-                          },
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
+                            "subject": "self",
                             "operator": "==",
                             "value": "im_blue"
                           },
                           {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_gold"
+                            "any_of": [
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_red"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_green"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_gold"
+                              }
+                            ]
                           }
                         ]
-                      }
-                    ]
-                  },
-                  {
-                    "all_of": [
-                      {
-                        "test": "has_tag",
-                        "subject": "self",
-                        "operator": "==",
-                        "value": "im_gold"
                       },
                       {
-                        "any_of": [
+                        "all_of": [
                           {
                             "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_red"
-                          },
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
-                            "operator": "==",
-                            "value": "im_blue"
-                          },
-                          {
-                            "test": "has_tag",
-                            "subject": "other",
+                            "subject": "self",
                             "operator": "==",
                             "value": "im_green"
+                          },
+                          {
+                            "any_of": [
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_red"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_blue"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_gold"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "all_of": [
+                          {
+                            "test": "has_tag",
+                            "subject": "self",
+                            "operator": "==",
+                            "value": "im_gold"
+                          },
+                          {
+                            "any_of": [
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_red"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_blue"
+                              },
+                              {
+                                "test": "has_tag",
+                                "subject": "other",
+                                "operator": "==",
+                                "value": "im_green"
+                              }
+                            ]
                           }
                         ]
                       }
@@ -757,29 +814,6 @@
               "filters": {
                 "all_of": [
                   {
-                    "test": "actor_health",
-                    "subject": "self",
-                    "operator": "<=",
-                    "value": 320
-                  },
-                  {
-                    "test": "bool_property",
-                    "domain": "infected:enraged",
-                    "value": false
-                  },
-                  {
-                    "test": "bool_property",
-                    "domain": "infected:gripping",
-                    "value": false
-                  }
-                ]
-              },
-              "event": "infected:enrage"
-            },
-            {
-              "filters": {
-                "all_of": [
-                  {
                     "test": "has_target",
                     "value": true
                   },
@@ -822,6 +856,16 @@
                     "test": "bool_property",
                     "domain": "infected:gripping",
                     "value": false
+                  },
+                  {
+                    "test": "int_property",
+                    "domain": "infected:rage_move",
+                    "value": 0
+                  },
+                  {
+                    "test": "target_distance",
+                    "operator": "<=",
+                    "value": 14
                   }
                 ]
               },
@@ -1020,7 +1064,7 @@
         "height": 3.9
       },
       "minecraft:boss": {
-        "hud_range": 48,
+        "hud_range": 64,
         "name": "Enhanced Mutant Zombie",
         "should_darken_sky": false
       },
@@ -1083,6 +1127,7 @@
           "infected:griefing": false,
           "infected:undying": true,
           "infected:feigning": false,
+          "infected:posture": 0,
           "infected:gripping": false
         }
       },
@@ -1168,6 +1213,7 @@
           "infected:roar_ready": true,
           "infected:rage_move": 0,
           "infected:undying": true,
+          "infected:posture": 0,
           "infected:gripping": false
         }
       },
@@ -1534,7 +1580,8 @@
             "infected:phase_normal",
             "infected:phase_enraged",
             "infected:vortex_active",
-            "infected:rage_active"
+            "infected:rage_active",
+            "infected:teleport_active"
           ]
         },
         "add": {
@@ -1545,7 +1592,8 @@
         "set_property": {
           "infected:slamming": true,
           "infected:vortexing": false,
-          "infected:rage_move": 0
+          "infected:rage_move": 0,
+          "infected:teleporting": false
         }
       },
       "infected:finish_slam": {
@@ -1935,6 +1983,7 @@
           "infected:teleporting": false,
           "infected:emerging": false,
           "infected:rage_move": 0,
+          "infected:posture": 0,
           "infected:gripping": false
         }
       },
@@ -2029,6 +2078,7 @@
             },
             "set_property": {
               "infected:rage_move": 0,
+              "infected:posture": 0,
               "infected:gripping": false
             }
           },
@@ -2169,6 +2219,7 @@
           "infected:rage_move": 0,
           "infected:undying": false,
           "infected:feigning": true,
+          "infected:posture": 0,
           "infected:gripping": false
         }
       },
@@ -2190,6 +2241,7 @@
               "infected:feigning": false,
               "infected:dying": false,
               "infected:rage_move": 0,
+              "infected:posture": 0,
               "infected:gripping": false
             }
           },

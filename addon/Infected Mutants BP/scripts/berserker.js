@@ -19,6 +19,7 @@ export function lastStand(id) { return (fury.get(id)?.stand ?? 0)>system.current
 // 0 calm to 1 at full rage: how much shorter its breathers get.
 export function heat(id) { return (fury.get(id)?.rage ?? 0)/100; }
 // It lands from a hunting blink with the arm already raised.
+export function counterReady(b) { return (fury.get(b.id)?.guard ?? 0)>system.currentTick; }
 export function pounce(b) {
     const s=meter(b);
     s.ready=0; s.guard=system.currentTick+25;
@@ -90,7 +91,7 @@ export function berserk(b,e,tick,scale) {
     if (d>s.last+1) s.rage=Math.min(100,s.rage+6);
     s.last=d;
     if (tick<s.ready || Math.abs(q.y-p.y)>4) return;
-    const alive=()=>fury.get(b.id)===s && b.isValid() && !b.getProperty("infected:dying") &&
+    const alive=()=>fury.get(b.id)===s && b.isValid() && !b.getProperty("infected:roaring") && !b.getProperty("infected:feigning") && !b.getProperty("infected:dying") &&
         e.isValid() && b.dimension.id===dim.id && e.dimension.id===dim.id && combat.allowed(b,e);
     const later=(n,fn)=>system.runTimeout(()=>{
         try { if (alive()) fn(); } catch (err) { warnOnce("Zombie combo",err); }
@@ -101,7 +102,8 @@ export function berserk(b,e,tick,scale) {
         if (force) later(1,()=>{
             if (!target.isValid()) return;
             const ax=target.location.x-b.location.x, az=target.location.z-b.location.z, n=Math.hypot(ax,az);
-            combat.push(target,(n?ax/n:dx)*force,(n?az/n:dz)*force,lift);
+            if (combat.own(target) && combat.mass(target)) combat.toss(target,n?ax/n:dx,n?az/n:dz,force*5,lift);
+            else combat.push(target,(n?ax/n:dx)*force,(n?az/n:dz)*force,lift);
         });
         return combat.strike(b,target,power*scale,{cause:EntityDamageCause.entityAttack,damagingEntity:b});
     };

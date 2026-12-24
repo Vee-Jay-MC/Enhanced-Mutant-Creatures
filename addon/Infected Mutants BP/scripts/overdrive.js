@@ -55,7 +55,7 @@ export function getKnockbackScale(boss) {
 }
 
 function eligible(target,boss) {
-    if (!combat.allowed(boss,target)) return false;
+    if (!combat.allowed(boss,target) || target?.getProperty?.("infected:dying")) return false;
     if (combat.mirror(boss,target)) return true;
     if (!target || target.typeId === "infected:mutant_zombie" || target.typeId === "infected:crystal_projectile") {
         return false;

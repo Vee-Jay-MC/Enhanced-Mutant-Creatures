@@ -34,7 +34,7 @@ const active = new Map();
 const cooldown = new Map();
 
 function eligible(target,boss) {
-    if (!combat.allowed(boss,target)) return false;
+    if (!combat.allowed(boss,target) || target?.getProperty?.("infected:dying")) return false;
     if (combat.mirror(boss,target)) return true;
     if (!target || target.typeId === "infected:mutant_zombie" || target.typeId === PROJ_ID) {
         return false;
@@ -232,13 +232,13 @@ function fireBarrageSpike(boss, primaryTarget, shot, index, helpers) {
         // Matches crystal_projectile.json (gravity=0.025, inertia=1.0, physics.has_gravity=false) with slight lift margin
         const gravity = 0.029;
         const velocity = {
-            x: dx / flightTicks,
+            x: dx / flightTicks + (target.getVelocity?.().x ?? 0),
             y: Math.max(-1.1, Math.min(2.2, dy / flightTicks + 0.5 * gravity * flightTicks)),
-            z: dz / flightTicks,
+            z: dz / flightTicks + (target.getVelocity?.().z ?? 0),
         };
 
         const flyYaw = (-Math.atan2(velocity.x, velocity.z) * 180) / Math.PI;
-        const proj = dim.spawnEntity(combat.teams.has(boss.id)?"infected:arena_spike":PROJ_ID, spawnLoc);
+        const proj = dim.spawnEntity((combat.teams.has(boss.id) || combat.pairs.has(boss.id))?"infected:arena_spike":PROJ_ID, spawnLoc);
         try {
             proj.setRotation({ x: 0, y: flyYaw });
             proj.setProperty("infected:fly_yaw", Math.max(-180, Math.min(180, flyYaw)));
@@ -295,7 +295,7 @@ export function isBarrageActive(bossId) {
     return active.has(bossId);
 }
 
-export function updateBarrage(boss, tick, helpers) {
+export function updateBarrage(boss, tick, helpers, priorityTarget) {
     const id = boss.id;
     if (active.has(id)) return true;
 
@@ -308,7 +308,7 @@ export function updateBarrage(boss, tick, helpers) {
     }
 
     // Phase 2 enraged signature combo only
-    if (!boss.getProperty("infected:enraged") || !boss.getProperty("infected:chasing")) return false;
+    if (!boss.getProperty("infected:enraged") || (!boss.getProperty("infected:chasing") && !combat.pairs.has(boss.id) && !combat.teams.has(boss.id))) return false;
     if (
         ["roaring", "throwing", "teleporting", "emerging", "dying", "slamming", "vortexing", "roar_ready", "barraging"].some(
             (s) => boss.getProperty("infected:" + s)
@@ -321,7 +321,9 @@ export function updateBarrage(boss, tick, helpers) {
     const rng = helpers.rng ?? Math.random;
     if (rng() > BARRAGE.triggerChance) return false;
 
-    const target = findBarrageTarget(boss, BARRAGE.triggerMaxRange);
+    const target = priorityTarget && eligible(priorityTarget,boss) &&
+        Math.hypot(priorityTarget.location.x-boss.location.x,priorityTarget.location.z-boss.location.z)<=BARRAGE.triggerMaxRange &&
+        Math.abs(priorityTarget.location.y-boss.location.y)<=BARRAGE.triggerMaxHeight ? priorityTarget : findBarrageTarget(boss, BARRAGE.triggerMaxRange);
     if (!target) return false;
 
     const dim = boss.dimension;
@@ -331,6 +333,7 @@ export function updateBarrage(boss, tick, helpers) {
     const state = { cancelled: false, teleported: false, spot: initialSpot };
     try {
         helpers.faceTarget(boss, target.location);
+        boss.setProperty?.("infected:blink_intent",1);
         boss.triggerEvent("infected:start_teleport");
     } catch {
         return false;
@@ -389,6 +392,7 @@ export function updateBarrage(boss, tick, helpers) {
             });
             if (moved) {
                 state.teleported = true;
+                helpers.onRetreat?.(boss,tick);
                 if (target.isValid()) helpers.faceTarget(boss, target.location);
                 helpers.spawnRiftBurst(dim, dest, 3.2);
                 dim.spawnParticle("infected:enrage_burst", { x: dest.x, y: dest.y + 2.2, z: dest.z });

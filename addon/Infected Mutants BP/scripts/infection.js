@@ -40,7 +40,7 @@ export const infection=(()=>{
         dim.playSound("infected.mutant.tinkle",e.location,{volume:2,pitch:.7});
         const before=h.currentValue, max=h.effectiveMax;
         bursts.set(e.id,now());
-        combat.strike(by,e,Math.min(INFECTION.cap,INFECTION.damage+max*INFECTION.share),{cause:EntityDamageCause.entityAttack,damagingEntity:by});
+        combat.strike(by,e,Math.min(INFECTION.cap,INFECTION.damage+max*INFECTION.share),{cause:EntityDamageCause.magic,damagingEntity:by},false);
         const dealt=e.isValid()?Math.max(0,before-h.currentValue):before, own=by.getComponent("minecraft:health");
         if (dealt>0) {
             own.setCurrentValue(Math.min(own.effectiveMax,own.currentValue+dealt*INFECTION.feed));

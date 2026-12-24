@@ -17,6 +17,7 @@ function advance(n) {
 }
 let slams=0, released=0;
 const mocks = {
+    isNudge:()=>false,
     world, system, EntityDamageCause:{entityAttack:"attack"},
     GameMode:{creative:"creative",spectator:"spectator"},
     isSlamDamage:(_,t)=>t.slam, isVortexDamage:()=>false, scheduleRoarSlams:()=>slams++,

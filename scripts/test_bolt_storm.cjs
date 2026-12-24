@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.join(__dirname, "../addon/Infected Mutants BP/scripts");
-const source = ["battle_sense.js","runtime.js","fight_flow.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
+const source = ["battle_sense.js","runtime.js","fight_flow.js","rival_tells.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
 let loop, hurt, block, hits=[], arrows=[], removed=0, damage=[], sounds=[];
 const dim={
     id:"overworld", getBlock:()=>({}), getBlockFromRay:()=>block, getEntitiesFromRay:()=>hits,
@@ -30,7 +30,7 @@ const system={currentTick:1000,runInterval:fn=>loop=fn};
 const world={afterEvents:{entityHurt:{subscribe:fn=>hurt=fn}},getDimension:id=>id==="overworld"?dim:{getEntities:()=>[]}};
 const api=Function("world","system","arenaState","EntityDamageCause","getDuelPartner","scoreTarget","handleDuelDeath","applyBossScaling",
     source.replace(/^import .*;/gm,"").replaceAll("export ","")+
-    "\nreturn {ticks,start,tickBoss,advance,bolts,decide,STORM,archerLabel,states,flushStormHits};"
+    "\nreturn {ticks,start,tickBoss,advance,bolts,decide,STORM,archerLabel,states,flushStormHits,flow,stormDamage};"
 )(world,system,{damageMultiplier:1},{entityAttack:"entityAttack"},()=>null,()=>0,()=>{},()=>{});
 const {STORM}=api;
 
@@ -158,6 +158,18 @@ api.decide(s,STORM.maxRange+2);
 assert.equal(s.action,"arrow_rain","out of storm range");
 Math.random=random;
 
+// Guard catches direct projectiles, including a pooled volley, but not splash.
+const iron=actor("iron","infected:mutant_iron_golem",{x:0,y:0,z:16});
+const marks=damage.length;
+api.flow.guard(iron,15,boss.typeId);
+api.stormDamage(boss,iron,20);
+api.stormDamage(boss,iron,10);
+api.stormDamage(boss,iron,10);
+system.currentTick+=16; // guard is over when the pooled shots settle
+api.flushStormHits();
+api.stormDamage(boss,iron,20,"entityExplosion",false);
+system.currentTick+=10; api.flushStormHits();
+assert.deepEqual(damage.slice(marks).map(h=>h.power),[3,3,20]);
 // Death mid-storm: no more shots, bolts are discarded.
 api.start(s,"bolt_storm_loop",72);
 api.tickBoss(s); api.tickBoss(s); api.tickBoss(s);

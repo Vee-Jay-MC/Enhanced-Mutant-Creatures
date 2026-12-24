@@ -1,5 +1,6 @@
+import { readRival } from "./rival_tells.js";
 import { combat } from "./battle_sense.js";
-import { loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx, cheers, CHEER_WAIT } from "./runtime.js";
+import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx, cheers, CHEER_WAIT } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
 import { arenaState, applyBossScaling, getDuelPartner, handleDuelDeath, held } from "./battle_tools.js";
 import { ticks, RATES, POSES, LOOPS, LAYERS, CUES, CONFLICTS, POINTS } from "./golem_clips.js";
@@ -151,18 +152,19 @@ function acquire(s) {
 function hit(owner,target,power,cause) {
     const live=owner.isValid(), rank=states.get(owner.id)?.phase ?? 0;
     const state=states.get(owner.id);
-    const saw=state?.action.startsWith("saw") && broken(state,1);
-    const amount=power*arenaState.damageMultiplier*PHASE.damage[rank]*(saw ? .72 : 1)*(broken(state,4)?1.12:1);
+    const amount=power*arenaState.damageMultiplier*PHASE.damage[rank]*(broken(state,4)?1.12:1);
     combat.strike(owner,target,amount,live?{damagingEntity:owner,cause}:{cause});
 }
 // Bedrock drops weaker hits for ~10 ticks after damage. Turret rounds, saw teeth and splash
 // are pooled per victim across that window. Heavy blows land at once and take the pool along.
 const WINDOW=10;
-function harm(owner,target,power,heavy=false,cause=EntityDamageCause.entityAttack) {
-    const pool=pools.get(target.id);
+function harm(owner,target,power,heavy=false,cause=EntityDamageCause.entityAttack,turret=false) {
+    const state=states.get(owner.id);
+    if (!turret && cause===EntityDamageCause.entityAttack && state?.action.startsWith("saw") && broken(state,1)) power*=.72;
+    const key=owner.id+"|"+target.id, pool=pools.get(key);
     if (pool && !heavy) { pool.amount+=power; return; }
     hit(owner,target,power+(pool?.amount ?? 0),cause);
-    pools.set(target.id,{owner,target,cause,amount:0,due:system.currentTick+WINDOW});
+    pools.set(key,{owner,target,cause,amount:0,due:system.currentTick+WINDOW});
 }
 function flushPools() {
     for (const [id,p] of pools) {
@@ -515,7 +517,7 @@ function advance(shot) {
             return settleShell(shot);
         } else {
             fx(dim,"golem_flash",at);
-            if (victim) harm(owner,victim,shot.power,false);
+            if (victim) harm(owner,victim,shot.power,false,EntityDamageCause.entityAttack,true);
             else if (Math.random()<.4) sound(dim,"random.anvil_land",at,1.9,.25);
         }
         return false;
@@ -659,7 +661,11 @@ function stun(s,loopsCount=2) {
     s.queue=[];
     run(s,"stun_start",["stun_loop",ticks.stun_loop*loopsCount],"stun_end");
 }
+function shake(s,power) {
+    cameraShake(s.boss,`camerashake add @a[r=32] ${power} 0.25 positional`);
+}
 function quake(s,big) {
+    shake(s,big?.36:.12);
     const b=s.boss;
     pulse(s,"arms","shoulder_suspension");
     fx(b.dimension,"infected:slam_dirt_impact",b.location);
@@ -747,14 +753,18 @@ function cut(clip) {
 // Pose events by tick: start runs with the clip, each every tick, end replaces decide().
 // Magnetic Execution reserves mobs in the same registry as the hydraulic grab.
 // No persistent effects or gravity changes: losing the field immediately frees them.
+function releaseFieldTarget(e) {
+    held.delete(e.id);
+    if (e.isValid()) flow.moves.get(e.typeId)?.unpin?.(e);
+}
 function dropField(s) {
     if (!s.field) return;
-    for (const e of s.field.keys()) held.delete(e.id);
+    for (const e of s.field.keys()) releaseFieldTarget(e);
     s.field=null;
 }
 function candidates(b) {
     return near(b,b.dimension,b.location,11).filter(e=>e.typeId!=="minecraft:player" &&
-        !combat.external(e) && !held.has(e.id) && !e.getComponent("minecraft:riding") && sees(b,e))
+        !combat.external(e) && !flow.locked(e) && !held.has(e.id) && !e.getComponent("minecraft:riding") && sees(b,e))
         .sort((a,c)=>hdist(a.location,b.location)-hdist(c.location,b.location)).slice(0,6);
 }
 function lockFacing(s) {
@@ -767,12 +777,12 @@ function magnet(s,t) {
     if (t===17) { cry(s,"golem_clang",.62,3); fx(dim,"golem_shockwave",focus); }
     if (t===27) {
         contact(s);
-        cry(s,"golem_cannon",.65,3); vent(s,true);
+        shake(s,.38); cry(s,"golem_cannon",.65,3); vent(s,true);
         fx(dim,"golem_muzzle",origin); fx(dim,"golem_sparks",focus);
         for (let i=0;i<6;i++) fx(dim,"golem_ray",add(origin,scale(diff(focus,origin),i/5)));
     }
     for (const [e,slot] of s.field) {
-        const free=()=>{ held.delete(e.id); s.field.delete(e); };
+        const free=()=>{ releaseFieldTarget(e); s.field.delete(e); };
         if (!hostile(e,b) || e.dimension.id!==dim.id || !sees(b,e) || hdist(e.location,b.location)>14) { free(); continue; }
         const radius=t<13?1.65:Math.max(.38,1.65-(t-13)*.33), angle=slot+t*.16;
         const dest=add(focus,{x:radius*Math.cos(angle),y:Math.sin(angle)*radius*.5,z:radius*Math.sin(angle)});
@@ -795,6 +805,7 @@ function magnet(s,t) {
 
 // The beam follows the planted torso's 84 degree sweep, with elevation locked at charge.
 function deathRay(s,t) {
+    if (t===10) shake(s,.3);
     if (t>40) return;
     const b=s.boss, dim=b.dimension, from=clearMuzzle(b,bodyPoint(b,POINTS.ray[t]));
     if (t<10) {
@@ -828,7 +839,7 @@ const ON={
     magnetic_execution:{
         start:s=>{
             lockFacing(s);
-            const mobs=candidates(s.boss);
+            const mobs=candidates(s.boss).filter(e=>flow.moves.get(e.typeId)?.pin?.(e,28,s.boss)!==false);
             s.spread=Math.PI*18*(1-1/Math.max(1,mobs.length));
             s.field=new Map(mobs.map((e,i)=>[e,2*Math.PI*i/mobs.length]));
             for (const e of mobs) { held.set(e.id,s.boss.id); launches.delete(e.id); }
@@ -872,7 +883,7 @@ const ON={
     saw_grind_loop:{each:(s,t)=>{
         if (t%4) return;
         const b=s.boss, at=bodyPoint(b,POINTS.grind), v=grinding(b,at,2.4);
-        for (const e of v) { harm(b,e,SAW.grind*(s.lock?.5:1)); try { e.addEffect("slowness",8,{amplifier:3,showParticles:false}); } catch {} }
+        if (!s.lock) for (const e of v) { harm(b,e,SAW.grind); try { e.addEffect("slowness",8,{amplifier:3,showParticles:false}); } catch {} }
         fx(b.dimension,"golem_sparks",at);
         if (!v.length && t>8 && !s.lock) { s.queue=["saw_recover"]; start(s,"saw_grind_end"); }
     }},
@@ -896,6 +907,7 @@ const ON={
         if (t%16===1) cry(s,"golem_alarm",1.3,1);
     }},
     cannon_charged_fire:{[CUES.cannon_charged_fire[0]]:s=>{
+        shake(s,.28);
         fireShell(s,muzzleAt(s,POINTS.muzzle.cannon_charged_fire[0]),SHOT.charged);
         const f=heading(s.boss);
         s.boss.applyImpulse({x:-f.x*.45,y:0,z:-f.z*.45});
@@ -989,6 +1001,7 @@ const ON={
         if (t%16===1) cry(s,"golem_alarm",1+t*.006,1.7);
     }},
     overload_release:{[CUES.overload_release[0]]:s=>{
+        shake(s,.55);
         const b=s.boss, from=bodyPoint(b,POINTS.furnace);
         fx(b.dimension,"minecraft:huge_explosion_emitter",from); fx(b.dimension,"golem_shockwave",b.location); vent(s,true);
         sound(b.dimension,"random.explode",b.location,.5,3.5);
@@ -1035,6 +1048,7 @@ for (const [clip,on] of Object.entries(ON)) {
     ON[clip]=Object.fromEntries(Object.entries(on).map(([k,f])=>[Number(k)?at(clip,+k):k,f]));
 }
 function steamBlast(s,reach,power,force) {
+    shake(s,.35);
     const b=s.boss;
     vent(s,true); fx(b.dimension,"golem_shockwave",b.location); cry(s,"golem_roar",1,2.4);
     for (const e of near(b,b.dimension,b.location,reach)) { harm(b,e,power,true); push(e,b.location,force,.45); }
@@ -1266,14 +1280,18 @@ const MOVES={
     },
 };
 export function options(s,d) {
-    const b=s.boss, profile=combat.observe(b,s.target), dy=s.target.location.y-b.location.y, flyer=profile?.flying || dy>4 && !launches.has(s.target.id), p=s.phase, clear=sees(b,s.target);
+    const b=s.boss, profile=combat.observe(b,s.target), dy=s.target.location.y-b.location.y, flyer=(profile?.flying || dy>4) && !launches.has(s.target.id), p=s.phase, clear=sees(b,s.target);
+    const tell=readRival(s.target)?.tell(0);
     const list=[], stuck=(s.jam ?? 0)>8; // no way through on foot
     const offer=(name,weight)=>{
         if (!ready(s,name)) return;
+        if (tell?.kind==="guard" && /cyclone|ray|overload/.test(name)) weight*=4;
+        if (tell?.name==="deadeye_aim" && /charged|retreat_jet/.test(name)) weight*=4;
         if (profile?.anchored && /juggle|grab/.test(name)) return;
         if ((profile?.armor || profile?.finish) && /charged|ray|overload/.test(name)) weight*=4;
         if ((profile?.mobile || profile?.healing) && /barrage|saw/.test(name)) weight*=3;
         if (profile?.ranged && name==="rampage") weight*=3;
+        if (profile && !profile.flying && !profile.ranged && name==="retreat_jet") weight*=.8;
         list.push([name,name===s.move && name!=="chase" && name!=="melee"?weight*.25:weight]);
     };
     if (d<=11 && ready(s,"magnet")) { // best on a crowd, but a lone rival gets it too
@@ -1348,13 +1366,13 @@ function follow(s,cue,d) {
     }
     return false;
 }
-const lockable=s=>!s.queue.length && !s.grab && !s.leap && s.air===0 && (STANCE.includes(s.action) || CALM.has(s.action) || !!GAIT[s.action] && !RUNNING.test(s.action));
+const lockable=s=>!s.queue.length && !s.grab && !s.leap && s.air===0 && (STANCE.includes(s.action) || CALM.has(s.action) || !!GAIT[s.action] && !RUNNING.test(s.action) || s.action.endsWith("_recover"));
 flow.moves.set(GOLEM,{
     target:b=>states.get(b.id)?.target,
     free:b=>{ const s=states.get(b.id); return !!s && !s.dead && lockable(s); },
     turtled:b=>{ const s=states.get(b.id); return !!s && (KNEEL.test(s.action) || holding(s)); },
     lock(b,foe,time) { const s=states.get(b.id); s.lock={foe}; s.thrown=false; s.queue=[]; run(s,"saw_grind_start",["saw_grind_loop",time]); cry(s,"golem_saw",.6,2); },
-    unlock(b) { const s=states.get(b.id); if (!s) return; s.lock=null; if (/^saw_grind/.test(s.action)) { s.queue=[]; start(s,"saw_recover"); } },
+    unlock(b) { const s=states.get(b.id); if (!s || s.dead || b.getProperty("infected:dying")) return; s.lock=null; if (/^saw_grind/.test(s.action)) { s.queue=[]; start(s,"saw_recover"); } },
     throw(b) { const s=states.get(b.id); s.lock=null; s.thrown=true; s.queue=["saw_recover"]; start(s,"saw_grind_end"); return 3; },
     react(b,tier) {
         const s=states.get(b.id);
@@ -1370,20 +1388,25 @@ flow.moves.set(GOLEM,{
     // The Zombie is on its back: it sags to its knees under the pounding.
     pin(b,left) {
         const s=states.get(b.id);
-        if (!s || s.dead || s.action==="spawn") return false;
-        if (/^stun_/.test(s.action)) return true;
+        if (!s || s.dead || s.action==="spawn" || flow.locked(b)) return false;
+        if (s.pinned && /^stun_(start|loop)$/.test(s.action)) return true;
         if (s.pinned || AIRBORNE.test(s.action) || HOLDING.has(s.action)) return false;
         s.pinned=true; s.lock=null; gunMode(s,"none");
         run(s,"stun_start",["stun_loop",Math.max(10,left-ticks.stun_start)],"stun_end");
         cry(s,"golem_clang",.7,1.8);
         return true;
     },
-    unpin(b) { const s=states.get(b.id); if (s) s.pinned=false; },
+    unpin(b) { const s=states.get(b.id); if (s?.pinned) {
+        s.pinned=false;
+        if (!s.dead && /^stun_(start|loop)$/.test(s.action)) run(s,"stun_end");
+    } },
     // A Skeleton bolt on its way: up goes the armoured cannon arm.
+    fracture(b,owner) { const s=states.get(b.id); if (s && !s.dead) wear(s,32,{damagingEntity:owner,damagingProjectile:true}); },
     cover(b,from) {
         const s=states.get(b.id);
-        if (!s || s.dead || !lockable(s) || Math.random()>.6) return false;
-        flow.guard(b,26,from.typeId);
+        if (!s || s.dead || !lockable(s) || system.currentTick<(s.coverReady??0) || Math.random()>.6) return false;
+        s.coverReady=system.currentTick+45;
+        flow.guard(b,ticks.cannon_raise+ticks.cannon_lower,from.typeId);
         face(s,yaw(diff(from.location,b.location)),90);
         run(s,"cannon_raise","cannon_lower");
         return true;
@@ -1426,7 +1449,7 @@ function decide(s,d) {
     const cue=flow.plan(b,s.target);
     if (cue && follow(s,cue,d)) return;
     const list=options(s,d);
-    if (d<5 && ready(s,"melee") && combat.finishable(b,s.target)) {
+    if (d<5 && b.isOnGround && Math.abs(b.location.y-s.target.location.y)<3 && ready(s,"melee") && combat.finishable(b,s.target)) {
         contact(s);
         flow.swing(b,s.target,2);
         return run(s,"punch_heavy","ground_slam");
@@ -1437,7 +1460,7 @@ function decide(s,d) {
     if (pick!=="chase") s.jam=0;
     if (COST[pick]) flow.swing(b,s.target,COST[pick]);
     // A clean stop out of the run before planting for heavy work.
-    if (a==="run" && ["cannon","charged","barrage","overload","crusher","snipe","retreat_jet"].includes(pick)) {
+    if ((a==="run" || a==="overdrive_run") && ["cannon","charged","barrage","overload","crusher","snipe","retreat_jet"].includes(pick)) {
         s.queue=[()=>MOVES[pick](s,d)];
         return start(s,"run_stop");
     }
@@ -1494,6 +1517,7 @@ function moveBody(s,d) {
         face(s,yaw(side || gait[0]<0 || a==="combat_walk" ? f : s.way || dir),9);
         return footfalls(s,gait[1]);
     }
+    if (a==="crusher_launch" && s.move==="juggle") lockFacing(s);
     if (a==="rampage_loop") return footfalls(s,2.5);
     if (!s.target || a==="magnetic_execution" || a==="furnace_death_ray" || a==="saw_spin" || a==="saw_cyclone" || /^(crusher_(launch|air|desc|imp)|rampage_(start|impact|kick|wall|rec)|stun|stagger|knock|fall|land|overload_(rel|vent)|grab_(?!reach))/.test(a)) return;
     // Track during the windup, commit just before contact, and step into range.
@@ -1520,6 +1544,8 @@ function tickBoss(s) {
     if (combat.stopped(b)) return; // hit-stop: pose and script stand still together
     if (b.getProperty("infected:reset")) {
         b.setProperty("infected:reset",false);
+        s.grudge.clear(); s.gun.heat=0; s.gun.wait=0; s.gun.volley=[];
+        Object.assign(s,{pinned:false,savour:0,cheerBy:0,rounds:0,steady:0,burden:0,jam:0,coverReady:0});
         s.wear=null; s.broken=0; s.faults=0; b.setProperty("infected:broken",0);
         release(s);
         Object.assign(s,{phase:0,target:null,engaged:false,queue:[],leap:null,after:null,cool:{},standoff:0,rushed:false,lastContact:null,boostUntil:0,poise:0,lock:null,thrown:false});
@@ -1569,7 +1595,7 @@ function tickBoss(s) {
     const d=s.target?hdist(s.target.location,b.location):0;
 
     // Unplanned falls (knocked off a ledge, floor removed).
-    s.air=b.isOnGround || b.isInWater ? 0 : s.air+1;
+    s.air=s.pinned || b.isOnGround || b.isInWater ? 0 : s.air+1;
     if (s.action==="fall") {
         s.drop=Math.max(s.drop,b.location.y);
         if (s.air===0 && s.leap?.back) { s.leap=null; drive(b,0,0); vent(s,true); start(s,"land_light"); }
@@ -1605,7 +1631,7 @@ function wear(s,amount,source) {
     const side=wrap(yaw(diff(foe.location,b.location))-b.getRotation().y);
     const primary=/^cannon|^barrage/.test(s.action)?0:/^saw/.test(s.action)?1:
         /^(run|rampage|crusher)/.test(s.action)?3:/overload|vent/.test(s.action)?4:
-        Math.abs(side)>125?4:Math.abs(side)>50?(side<0?0:1):source.damagingProjectile?5:2;
+        Math.abs(side)>125?4:Math.abs(side)>50?(side>0?0:1):source.damagingProjectile?5:2;
     const index=[primary,2,3,5,4,0,1].find(i=>!broken(s,i));
     if (index===undefined) return;
     s.wear??=Array(6).fill(0);
@@ -1639,9 +1665,13 @@ world.afterEvents.entityHurt.subscribe(({hurtEntity:b,damage:amount,damageSource
     const weak=(WEAK[s.action] ?? 1)+(broken(s,2) ? .10 : 0), h=b.getComponent("minecraft:health");
     if (weak>1 && h?.currentValue>1) {
         // Kept above zero so the killing blow always goes through the shutdown sequence.
-        h.setCurrentValue(Math.max(1,h.currentValue-amount*(weak-1)));
-        fx(b.dimension,"golem_sparks",bodyPoint(b,POINTS.furnace));
-        cry(s,"golem_clang",1.5,.9);
+        const extra=Math.min(h.currentValue-1,amount*(weak-1));
+        h.setCurrentValue(h.currentValue-extra);
+        combat.bonusDamage?.(foe,b,extra);
+        if (WEAK[s.action]>1) {
+            fx(b.dimension,"golem_sparks",bodyPoint(b,POINTS.furnace));
+            cry(s,"golem_clang",1.5,.9);
+        }
     }
     if (s.action==="spawn") return;
     s.savour=0;

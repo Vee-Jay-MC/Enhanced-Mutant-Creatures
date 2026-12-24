@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.join(__dirname, "../addon/Infected Mutants BP/scripts");
-const source = ["battle_sense.js","runtime.js","fight_flow.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
+const source = ["battle_sense.js","runtime.js","fight_flow.js","rival_tells.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
 
 let solid=()=>false, entityHits=()=>[], spawned=[], damage=[], sounds=[], blasts=[];
 const dim={
@@ -68,6 +68,9 @@ const picks=flyer=>{
     Math.random=random;
     return n;
 };
+rival.typeId="infected:mutant_iron_golem";
+assert.equal(picks(false),0,"never reel a planted Golem");
+rival.typeId="infected:mutant_zombie";
 const ground=picks(false), air=picks(true);
 assert(ground>=30 && air>ground*1.2,`flyers favour harpoon (${ground} vs ${air})`);
 rival.isOnGround=true; rival.location={x:.5,y:0,z:14.5};

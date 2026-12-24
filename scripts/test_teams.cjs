@@ -94,6 +94,11 @@ const until=(sim,test,max=12000)=>{ for (let i=0;i<max;i++) { if (test()) return
     const sim=arena(dir,{seed:1}); let item="infected:duel_wand";
     const player={id:"p",typeId:"minecraft:player",families:["player"],tags:new Set(),props:{},location:{x:0,y:0,z:3},dimension:sim.dim,isValid:()=>true,sendMessage(){},getComponent:n=>n==="minecraft:equippable"?{getEquipment:()=>({typeId:item})}:undefined};
     for (const e of [sim.spawn("minecraft:zombie",{x:0,y:0,z:0},{hp:20,still:true}),sim.spawn("other:colossus",{x:4,y:0,z:0},{hp:300,still:true}),sim.boss("iron_golem",{x:12,y:0,z:0})]) {
+        if (e.typeId==="infected:mutant_iron_golem") {
+            e.applyDamage(10,{damagingEntity:player,cause:"entityAttack"});
+            assert.equal(e.health.currentValue,e.health.effectiveMax,"protected during assembly");
+            sim.steps(90);
+        }
         const hp=e.health.currentValue=e.health.effectiveMax-5, hit=()=>{ e.applyDamage(1.5,{damagingEntity:player,cause:"entityAttack"}); sim.steps(1); };
         item="infected:duel_wand"; hit(); assert.equal(e.health.currentValue,hp,e.typeId); sim.steps(12);
         item="minecraft:iron_sword"; hit(); assert(e.health.currentValue<hp);

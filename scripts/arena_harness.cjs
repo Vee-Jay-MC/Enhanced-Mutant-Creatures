@@ -4,7 +4,7 @@
 const fs=require("node:fs"), path=require("node:path");
 const create=require("./golem_harness.cjs");
 const RIGS={mutant_zombie:[3.9,1.05],mutant_skeleton_archer:[3.5,.68],mutant_iron_golem:[4.9,1.2],mutant_enderman:[5.2,.95]};
-module.exports=function arena(dir,{seed=1}={}) {
+module.exports=function arena(dir,{seed=1,inspect={}}={}) {
     const sim=create(dir,{seed,scripts:[],arena:true}), {world,system,dim}=sim, events={}, defs=new Map();
     const each=(name,ev)=>{ for (const f of events[name] ?? []) f(ev); };
     const listen=name=>({subscribe:f=>(events[name]??=[]).push(f)});
@@ -34,6 +34,7 @@ module.exports=function arena(dir,{seed=1}={}) {
         if (f.any_of) return f.any_of.some(v=>pass(v,self,other,fatal));
         const e=f.subject==="other"?other:self, op=f.operator ?? "==", want=f.value ?? true;
         const is={has_tag:()=>!!e?.tags.has(want),is_family:()=>!!e?.families.includes(want),bool_property:()=>!!e.props[f.domain]===want,has_target:()=>!!e.prey===want,
+            int_property:()=>e.props[f.domain]===want,target_distance:()=>!!e.prey && Math.hypot(...["x","y","z"].map(k=>e.location[k]-e.prey.location[k]))<=want,
             has_damage:()=>want==="fatal" && !!fatal,actor_health:()=>e.health.currentValue<=want}[f.test];
         if (!is) throw new Error("unknown filter "+f.test);
         return op==="!=" || op==="not"?!is():is();
@@ -154,6 +155,7 @@ module.exports=function arena(dir,{seed=1}={}) {
             return "";
         });
         const out=[...body.matchAll(/^export (?:const|let|function) (\w+)/gm)].map(m=>m[1]);
+        out.push(...(inspect[file] ?? []));
         const api=Function(...names,"Math","console",body.replace(/^export /gm,"")+`\nreturn {${out.map(n=>`get ${n}(){return ${n};}`)}};`)(...values,math,{warn:m=>sim.warnings.push(m),log(){}});
         loaded.set(file,api);
         return api;

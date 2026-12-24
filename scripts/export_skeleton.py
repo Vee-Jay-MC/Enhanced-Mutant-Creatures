@@ -102,8 +102,10 @@ def export(name, texture, bounds):
             states[a] = {"animations":layers,"transitions":[{b:f"q.property('infected:pose') == {i}"} for i,b in enumerate(actions) if b!=a]}
             if a in ("deadeye_aim","walk","run","idle","walk_backward","strafe_left","strafe_right","combat_idle"):
                 states[a]["blend_transition"] = 0.1
+            else:
+                states[a]["blend_transition"] = 0.08
         # Bedrock rejects an empty "animations" list and then drops every controller in the file.
-        upper_states = {u: {**({"animations":[u]} if i else {}),
+        upper_states = {u: {"blend_transition":0.08, **({"animations":[u]} if i else {}),
             "transitions":[{v:f"q.property('infected:upper') == {j}"} for j,v in enumerate(UPPER) if v!=u]}
             for i,u in enumerate(UPPER)}
         write_file(rp / f"animation_controllers/{name}.animation_controllers.json", {

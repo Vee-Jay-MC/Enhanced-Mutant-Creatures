@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = path.join(__dirname, "../addon/Infected Mutants BP/scripts");
-const source = ["battle_sense.js","runtime.js","fight_flow.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
+const source = ["battle_sense.js","runtime.js","fight_flow.js","rival_tells.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
 let block, hits=[], arrows=[], damage=[], effects=[], particles=[], sounds=[], mobs=[], blastLog=[];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const dim={
@@ -110,6 +110,11 @@ rival.impulses=[];
 tick();
 assert.equal(rival.impulses.length,0,"no shove near the centre");
 
+rival.location={...ring.center,x:ring.center.x+24};
+effects=[]; tick();
+assert.equal(rival.impulses.length,0,"a blink beyond the cage stays free");
+assert(!effects.some(e=>e.name==="slowness" && e.id===rival.id));
+rival.location={...ring.center};
 // Fuse, chained edge blasts every 2 ticks, then the core blast.
 const formed=ring.formedAt;
 while (system.currentTick-formed<RING.armDelay-RING.fuseWarn) tick();

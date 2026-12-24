@@ -44,7 +44,11 @@
         "boss_climb": "animation.mutant_zombie.boss_climb",
         "move_controller": "controller.animation.mutant_zombie.move",
         "hurt_controller": "controller.animation.mutant_zombie.hurt",
-        "look_controller": "controller.animation.mutant_zombie.look"
+        "look_controller": "controller.animation.mutant_zombie.look",
+        "posture_taunt": "animation.mutant_zombie.posture_taunt",
+        "posture_rest": "animation.mutant_zombie.posture_rest",
+        "posture_reel": "animation.mutant_zombie.posture_reel",
+        "posture_circle": "animation.mutant_zombie.posture_circle"
       },
       "particle_effects": {
         "enrage_smoke": "infected:enrage_aura_smoke",
@@ -62,7 +66,19 @@
             "overdrive_aura": "q.property('infected:overdrive') && !q.property('infected:dying') && !q.property('infected:teleporting')"
           },
           "move_controller",
-          "hurt_controller"
+          "hurt_controller",
+          {
+            "posture_taunt": "q.property('infected:posture') == 1 && q.property('infected:rage_move') == 0 && !q.property('infected:dying') && !q.property('infected:roaring')"
+          },
+          {
+            "posture_rest": "q.property('infected:posture') == 2 && q.property('infected:rage_move') == 0 && !q.property('infected:dying') && !q.property('infected:roaring')"
+          },
+          {
+            "posture_reel": "q.property('infected:posture') == 3 && q.property('infected:rage_move') == 0 && !q.property('infected:dying') && !q.property('infected:roaring')"
+          },
+          {
+            "posture_circle": "q.property('infected:posture') == 4 && q.property('infected:rage_move') == 0 && !q.property('infected:dying') && !q.property('infected:roaring')"
+          }
         ],
         "initialize": [
           "v.flow = 1;"

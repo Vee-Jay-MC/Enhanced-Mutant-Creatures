@@ -142,6 +142,8 @@ export function chooseMoveOrder(boss, target, rng = Math.random) {
         add("skydunk", 110);
     }
 
+    if (target.typeId?.startsWith("infected:mutant_") && Math.abs(dy)<=4) add("berserk",enraged?42:70);
+
     // 2. Ground Slam: close-to-mid grounded opponents
     if (horiz <= 12.0 && Math.abs(dy) <= 1.8) {
         add("slam", overdrive ? 52 : 42);

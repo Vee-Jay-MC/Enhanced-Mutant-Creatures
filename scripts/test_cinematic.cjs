@@ -80,7 +80,9 @@ assert(rows.some(([,,s])=>s.winds.size>0),"second winds happen");
         for (const seed of [1,2,3]) {
             const o=duel(a,b,seed,{limit:2400,lock:1});
             locks+=o.stats.locks; downs+=o.stats.lockDowns;
-            assert.equal(o.flow.peek().locks.size,0,"no struggle outlives the fight");
+            // The sample may end mid-struggle with both fighters alive. Follow that lock through its deadline.
+            if (!o.ended && o.flow.peek().locks.size) o.sim.steps(o.flow.FLOW.lock.ticks[1]+1);
+            assert.equal(o.flow.peek().locks.size,0,"no struggle outlives the fight or its duration");
         }
         assert(locks>=1,`${a} and ${b} lock up`);
         assert(downs>=1,`${a} vs ${b}: the loser of a struggle is thrown down (${downs} of ${locks})`);

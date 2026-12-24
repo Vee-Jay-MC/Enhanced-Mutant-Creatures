@@ -139,7 +139,7 @@ assert.equal(state["infected:slamming"], true);
 assert(boss.location.y >= 8, `Boss must warp above flyer, got y=${boss.location.y}`);
 assert(wither.impulses.some((i) => i.tick === SKYDUNK.warpTick && i.y < -1.5), "Flyer must receive downward slam impulse");
 
-// Tick 24: meteor crater detonates at ground level (y=0)
+// Tick 30: meteor crater detonates at ground level (y=0)
 advance(SKYDUNK.warpTick + SKYDUNK.impactDelay);
 assert.equal(boss.location.y, 0);
 assert.equal(wither.damage.length, 1);
@@ -157,7 +157,7 @@ const impBefore = wither.impulses.length;
 advance(SKYDUNK.warpTick + SKYDUNK.impactDelay + SKYDUNK.pinStep);
 assert(wither.impulses.length > impBefore && wither.impulses.at(-1).y < -0.5, "Anti-air pin must push rising flyer down");
 
-// Tick 44: clean recovery
+// Tick 50: clean recovery
 advance(SKYDUNK.recoveryTick);
 assert.equal(state["infected:slamming"], false);
 assert.equal(isSkyDunkActive(boss.id), false);
@@ -172,5 +172,18 @@ state["infected:dying"] = true;
 cancelSkyDunk(boss);
 advance(360);
 assert.equal(wither.damage.length, 1, "Cancelled Sky-Dunk must not detonate crater");
+
+// A target that blinks out during the drop keeps its new position.
+state["infected:dying"]=false;
+state["infected:teleporting"]=false;
+advance(700);
+wither.location={x:10,y:9,z:0};
+boss.location={x:0,y:0,z:0};
+assert(updateSkyDunk(boss,700,wither));
+advance(700+SKYDUNK.warpTick);
+wither.location={x:35,y:9,z:0};
+advance(700+SKYDUNK.recoveryTick);
+assert.equal(wither.location.x,35);
+assert.equal(wither.damage.length,1);
 
 console.log("PASS: Sky-Dunk airborne gating, mid-air warp, downward pin, crater AoE, exclusions, and death cancel");

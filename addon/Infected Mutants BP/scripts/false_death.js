@@ -40,6 +40,8 @@ export const falseDeath=(()=>{
         at(FEIGN.twitch+FEIGN.wake,()=>{
             act.foe=near(b,foe)?foe:find(b);
             if (!near(b,act.foe)) act.foe=null;
+        });
+        at(FEIGN.twitch+FEIGN.grab-2,()=>{
             b.setProperty("infected:dying",false);
             triggerOverdrive(b,helpers,!!act.foe); // the blast would throw its victim out of reach
             flow.risen(b,act.foe ?? foe);
@@ -57,7 +59,8 @@ export const falseDeath=(()=>{
             const dx=e.location.x-b.location.x, dz=e.location.z-b.location.z, d=Math.hypot(dx,dz)||1, left=FEIGN.grab-n;
             const step=Math.max(0,d-2.4)/left, p=b.location;
             if (n===FEIGN.leap) dim.spawnParticle("infected:slam_dirt_debris",p);
-            const y=p.y+(n<FEIGN.leap+3?.35:0);
+            act.baseY??=p.y;
+            const u=(n-FEIGN.leap+1)/(FEIGN.grab-FEIGN.leap), y=act.baseY+4*u*(1-u);
             b.tryTeleport({x:p.x+dx/d*step,y,z:p.z+dz/d*step},{checkForBlocks:true,keepVelocity:true});
         });
         at(FEIGN.twitch+FEIGN.grab,()=>{

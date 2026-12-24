@@ -277,10 +277,10 @@
               "boss_climb": "!q.property('infected:roaring') && q.property('infected:rage_move') == 9"
             },
             {
-              "attacking_cleave": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 1)"
+              "attacking_cleave": "!q.property('infected:roaring') && (q.is_delayed_attacking && q.property('infected:attack_variant') == 1)"
             },
             {
-              "attacking_uppercut": "(q.is_delayed_attacking && q.property('infected:attack_variant') == 2)"
+              "attacking_uppercut": "!q.property('infected:roaring') && (q.is_delayed_attacking && q.property('infected:attack_variant') == 2)"
             },
             {
               "run": "!q.property('infected:roaring') && q.all_animations_finished && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
@@ -588,6 +588,12 @@
             },
             {
               "attacking_uppercut": "!q.property('infected:slamming') && q.is_delayed_attacking && q.property('infected:attack_variant') == 2"
+            },
+            {
+              "run": "!q.property('infected:slamming') && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "!q.property('infected:slamming') && q.modified_move_speed > 0.08"
             },
             {
               "default": "!q.property('infected:slamming')"
@@ -1154,6 +1160,12 @@
               "dying": "q.property('infected:rage_move') != 7 && q.property('infected:dying')"
             },
             {
+              "run": "q.property('infected:rage_move') != 7 && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "q.property('infected:rage_move') != 7 && q.modified_move_speed > 0.08"
+            },
+            {
               "default": "q.property('infected:rage_move') != 7"
             }
           ]
@@ -1208,6 +1220,12 @@
             },
             {
               "boss_climb": "q.property('infected:rage_move') == 9"
+            },
+            {
+              "run": "q.property('infected:rage_move') != 8 && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "q.property('infected:rage_move') != 8 && q.modified_move_speed > 0.08"
             },
             {
               "default": "q.property('infected:rage_move') != 8"
@@ -1266,6 +1284,12 @@
               "boss_grab": "q.property('infected:rage_move') == 8"
             },
             {
+              "run": "q.property('infected:rage_move') != 9 && q.modified_move_speed > 0.08 && (q.property('infected:chasing') || q.property('infected:enraged'))"
+            },
+            {
+              "walk": "q.property('infected:rage_move') != 9 && q.modified_move_speed > 0.08"
+            },
+            {
               "default": "q.property('infected:rage_move') != 9"
             }
           ]
@@ -1319,7 +1343,7 @@
           "blend_transition": 0.2,
           "transitions": [
             {
-              "away": "!(!q.property('infected:dying') && !q.property('infected:emerging') && !q.property('infected:roaring') && !q.property('infected:teleporting') && !q.property('infected:slamming') && !q.property('infected:vortexing') && !q.property('infected:barraging') && q.property('infected:rage_move') == 0)"
+              "away": "!(!q.property('infected:dying') && !q.property('infected:emerging') && !q.property('infected:roaring') && !q.property('infected:throwing') && !q.property('infected:teleporting') && !q.property('infected:slamming') && !q.property('infected:vortexing') && !q.property('infected:barraging') && q.property('infected:rage_move') == 0)"
             }
           ]
         },
@@ -1327,7 +1351,7 @@
           "blend_transition": 0.2,
           "transitions": [
             {
-              "default": "!q.property('infected:dying') && !q.property('infected:emerging') && !q.property('infected:roaring') && !q.property('infected:teleporting') && !q.property('infected:slamming') && !q.property('infected:vortexing') && !q.property('infected:barraging') && q.property('infected:rage_move') == 0"
+              "default": "!q.property('infected:dying') && !q.property('infected:emerging') && !q.property('infected:roaring') && !q.property('infected:throwing') && !q.property('infected:teleporting') && !q.property('infected:slamming') && !q.property('infected:vortexing') && !q.property('infected:barraging') && q.property('infected:rage_move') == 0"
             }
           ]
         }

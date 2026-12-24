@@ -10,8 +10,8 @@ export const SKYDUNK = {
     maxHeightAbove: 26.0,
     maxHorizRange: 28.0,
     warpTick: 14,          // 0.70s vanished midpoint of teleport clip -> warp above flyer & slam
-    impactDelay: 10,       // 0.50s meteor drop to crater shockwave (tick 24 total)
-    recoveryTick: 44,      // 2.20s clean handoff back to combat
+    impactDelay: 16,       // fist contact, relative to the slam handoff
+    recoveryTick: 50,      // warp + 36 ticks of slam
     pinTicks: 40,          // 2.0s anti-air grounding suppression on the dunked target
     pinStep: 4,            // downward pulse every 0.20s
     craterRadius: 8.5,
@@ -37,7 +37,7 @@ export function isSkyDunkDamage(boss, target, tick) {
 }
 
 function eligible(target,boss) {
-    if (!combat.allowed(boss,target)) return false;
+    if (!combat.allowed(boss,target) || target?.getProperty?.("infected:dying")) return false;
     if (combat.mirror(boss,target)) return true;
     if (!target || target.typeId === "infected:mutant_zombie" || target.typeId === "infected:crystal_projectile") {
         return false;
@@ -204,7 +204,10 @@ function detonateCrater(boss, primaryTarget, groundLoc, helpers) {
     }, 4);
 
     // Slam the dunked flyer into the dirt first so it's inside the crater
-    if (primaryTarget && (!primaryTarget.isValid || primaryTarget.isValid())) {
+    const inCrater=()=>primaryTarget?.isValid() && primaryTarget.dimension?.id===dim.id &&
+        Math.hypot(primaryTarget.location.x-groundLoc.x,primaryTarget.location.z-groundLoc.z)<=SKYDUNK.craterCoreRadius;
+    if (!inCrater()) primaryTarget=null;
+    if (primaryTarget) {
         try {
             primaryTarget.tryTeleport(
                 { x: groundLoc.x + 1.2, y: groundLoc.y + 0.2, z: groundLoc.z },
@@ -283,7 +286,7 @@ function detonateCrater(boss, primaryTarget, groundLoc, helpers) {
             system.runTimeout(() => {
                 try {
                     if (!boss.isValid() || boss.getProperty("infected:dying")) return;
-                    if (primaryTarget.isValid && !primaryTarget.isValid()) return;
+                    if (!inCrater()) return;
                     if (primaryTarget.location.y > ceilingY) {
                         primaryTarget.clearVelocity?.();
                         primaryTarget.applyImpulse?.({ x: 0, y: -0.75, z: 0 });
@@ -308,7 +311,7 @@ export function updateSkyDunk(boss, tick, target, helpers = {}) {
     const id = boss.id;
     if (active.has(id)) return true;
 
-    if (!boss.getProperty("infected:chasing")) return false;
+    if (!boss.getProperty("infected:chasing") && !combat.pairs.has(boss.id) && !combat.teams.has(boss.id)) return false;
     if (target?.typeId === "infected:mutant_iron_golem" || combat.external(target) && combat.mass(target)<=.22) return false; // too heavy to dunk out of its own leap
     if (
         ["roaring", "throwing", "teleporting", "emerging", "dying", "slamming", "vortexing", "barraging", "roar_ready"].some(
@@ -331,6 +334,7 @@ export function updateSkyDunk(boss, tick, target, helpers = {}) {
     const state = { cancelled: false, landed: false };
     try {
         helpers.faceTarget?.(boss, tLoc);
+        boss.setProperty?.("infected:blink_intent",2);
         boss.triggerEvent("infected:start_teleport");
     } catch {
         return false;

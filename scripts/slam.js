@@ -19,7 +19,7 @@ export function isSlamDamage(boss, target, tick) {
 }
 
 function eligible(target,boss) {
-    if (!combat.allowed(boss,target)) return false;
+    if (!combat.allowed(boss,target) || target?.getProperty?.("infected:dying")) return false;
     if (combat.mirror(boss,target)) return true;
     if (!target || target.typeId === "infected:mutant_zombie" || target.typeId === "infected:crystal_projectile") {
         return false;
@@ -317,25 +317,27 @@ export function isSlamActive(bossId) {
     return active.has(bossId);
 }
 
-export function interruptSlam(boss) {
+export function interruptSlam(boss,immediate=false) {
     const id = boss.id, swing = active.get(id);
     if (!swing || swing.landed) return;
     swing.cancelled = true;
     // Allow death/enrage to take ownership before restoring any melee goals.
-    system.run(() => finish(boss, id, swing));
+    if (immediate) finish(boss,id,swing);
+    else system.run(() => finish(boss, id, swing));
 }
 
 // Called by the existing boss AI scan. Only the one-shot contact callback can deal damage.
-export function updateSlam(boss, tick, helpers = {}) {
+export function updateSlam(boss, tick, helpers = {}, target) {
     const id = boss.id;
     if (active.has(id)) return true;
     if (ownsPose(boss)) { // Script reload during windup. Never replay a pending hit.
         boss.triggerEvent("infected:finish_slam");
         return true;
     }
-    if (!boss.getProperty("infected:chasing") || !boss.getProperty("infected:in_melee_range") ||
+    if ((!boss.getProperty("infected:chasing") || !boss.getProperty("infected:in_melee_range")) && !combat.pairs.has(id) && !combat.teams.has(id) ||
         ["roaring", "throwing", "teleporting", "emerging", "dying", "vortexing", "barraging", "roar_ready"].some(
             state => boss.getProperty("infected:" + state)) || tick < (cooldown.get(id) ?? 0)) return false;
+    if (target && eligible(target,boss) && Math.hypot(target.location.x-boss.location.x,target.location.z-boss.location.z)<=SLAM.range) helpers.faceTarget?.(boss,target.location);
     const origin = boss.location, yaw = boss.getRotation().y * radians;
     if (!boss.dimension.getEntities({location: origin, maxDistance: Math.hypot(SLAM.range, SLAM.height) + 0.1}).some(
         t => eligible(t,boss) && inWedge(origin, yaw, t.location))) return false;

@@ -165,7 +165,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "aim": {
           "animations": [
@@ -328,7 +329,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "aim_hold": {
           "animations": [
@@ -491,7 +493,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "arrow_rain": {
           "animations": [
@@ -654,7 +657,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "bolt_storm_end": {
           "animations": [
@@ -817,7 +821,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "bolt_storm_loop": {
           "animations": [
@@ -980,7 +985,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "bolt_storm_start": {
           "animations": [
@@ -1143,7 +1149,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "charged_shot": {
           "animations": [
@@ -1306,7 +1313,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "combat_idle": {
           "animations": [
@@ -1636,7 +1644,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "death": {
           "animations": [
@@ -1799,7 +1808,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "enrage": {
           "animations": [
@@ -1962,7 +1972,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "fall": {
           "animations": [
@@ -2125,7 +2136,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "harpoon_reel": {
           "animations": [
@@ -2288,7 +2300,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "harpoon_shot": {
           "animations": [
@@ -2451,7 +2464,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "harpoon_yank": {
           "animations": [
@@ -2614,7 +2628,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "harpoon_zip": {
           "animations": [
@@ -2777,7 +2792,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "hurt": {
           "animations": [
@@ -2940,7 +2956,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "idle": {
           "animations": [
@@ -3267,7 +3284,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "idle_bone_crack": {
           "animations": [
@@ -3430,7 +3448,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "idle_look_around": {
           "animations": [
@@ -3593,7 +3612,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "jump": {
           "animations": [
@@ -3756,7 +3776,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "kick": {
           "animations": [
@@ -3919,7 +3940,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "knockback": {
           "animations": [
@@ -4082,7 +4104,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "land": {
           "animations": [
@@ -4245,7 +4268,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "leap_backward": {
           "animations": [
@@ -4408,7 +4432,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "melee_punch": {
           "animations": [
@@ -4571,7 +4596,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "multi_shot": {
           "animations": [
@@ -4734,7 +4760,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "recover": {
           "animations": [
@@ -4897,7 +4924,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "reload": {
           "animations": [
@@ -5060,7 +5088,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "reload_fast": {
           "animations": [
@@ -5223,7 +5252,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "roar": {
           "animations": [
@@ -5386,7 +5416,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "run": {
           "animations": [
@@ -5718,7 +5749,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "shoot_quick": {
           "animations": [
@@ -5881,7 +5913,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "spawn": {
           "animations": [
@@ -6044,7 +6077,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "stagger": {
           "animations": [
@@ -6207,7 +6241,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "strafe_left": {
           "animations": [
@@ -6714,7 +6749,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "turn_left": {
           "animations": [
@@ -6877,7 +6913,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "turn_right": {
           "animations": [
@@ -7040,7 +7077,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "victory": {
           "animations": [
@@ -7203,7 +7241,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "walk": {
           "animations": [
@@ -7871,7 +7910,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "deadeye_fire": {
           "animations": [
@@ -8034,7 +8074,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "deadeye_point": {
           "animations": [
@@ -8197,7 +8238,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "marrow_snap": {
           "animations": [
@@ -8360,7 +8402,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "scatter_burst": {
           "animations": [
@@ -8523,7 +8566,8 @@
             {
               "scatter_form": "q.property('infected:pose') == 52"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "scatter_form": {
           "animations": [
@@ -8686,7 +8730,8 @@
             {
               "scatter_burst": "q.property('infected:pose') == 51"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         }
       }
     },
@@ -8707,7 +8752,8 @@
             {
               "rapid_shot_upper": "q.property('infected:upper') == 4"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "aim_upper": {
           "animations": [
@@ -8726,7 +8772,8 @@
             {
               "rapid_shot_upper": "q.property('infected:upper') == 4"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "shoot_upper": {
           "animations": [
@@ -8745,7 +8792,8 @@
             {
               "rapid_shot_upper": "q.property('infected:upper') == 4"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "reload_upper": {
           "animations": [
@@ -8764,7 +8812,8 @@
             {
               "rapid_shot_upper": "q.property('infected:upper') == 4"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         },
         "rapid_shot_upper": {
           "animations": [
@@ -8783,7 +8832,8 @@
             {
               "reload_upper": "q.property('infected:upper') == 3"
             }
-          ]
+          ],
+          "blend_transition": 0.08
         }
       }
     },

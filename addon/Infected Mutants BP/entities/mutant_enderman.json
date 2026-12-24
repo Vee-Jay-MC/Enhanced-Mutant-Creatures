@@ -96,7 +96,7 @@
         "height": 5.2
       },
       "minecraft:boss": {
-        "hud_range": 48,
+        "hud_range": 64,
         "name": "Enhanced Mutant Enderman",
         "should_darken_sky": false
       },

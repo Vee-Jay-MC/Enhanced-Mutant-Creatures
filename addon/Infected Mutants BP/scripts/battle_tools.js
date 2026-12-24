@@ -166,11 +166,18 @@ export function applyBossScaling(boss) {
     } catch {}
 }
 
+const nudges=new Map();
+export function isNudge(victim,attacker) {
+    const n=nudges.get(victim.id);
+    return n?.tick===system.currentTick && n.by===attacker?.id;
+}
 function nudge(victim, attacker) {
+    if (combat.own(victim) && combat.own(attacker)) return;
     try {
         const health = victim.getComponent?.("minecraft:health");
         const before = Number(health?.currentValue ?? 0);
         if (health && before <= 2) return; // Don't accidentally kill a 1-HP mob during aggro nudge
+        nudges.set(victim.id,{by:attacker.id,tick:system.currentTick});
         victim.applyDamage(1, {
             cause: EntityDamageCause.entityAttack,
             damagingEntity: attacker,
@@ -199,6 +206,7 @@ export function provokeMutualAggro(entityA, entityB) {
 const APART=64, regrouped=new Map(); // fighter id -> tick
 function regroup(e, foe) {
     if (!combat.own(e) || !e.isValid() || !foe?.isValid() || held.has(e.id) || e.dimension.id!==foe.dimension.id || [e,foe].some(o=>o.getProperty?.("infected:dying"))) return false;
+    if (e.isOnGround===false || flow.locked(e)) return false;
     const p=e.location, q=foe.location, dim=e.dimension, now=system.currentTick, gap=Math.hypot(p.x-q.x,p.z-q.z);
     if (gap<=APART || now-(regrouped.get(e.id) ?? -1e4)<60) return false;
     regrouped.set(e.id,now);
@@ -207,8 +215,8 @@ function regroup(e, foe) {
         const spot={x:q.x+Math.cos(heading+turn)*16,y:Math.floor(q.y)+up,z:q.z+Math.sin(heading+turn)*16};
         try {
             if (!supportsFeet(blockAt(dim,{...spot,y:spot.y-1})) || !e.tryTeleport(spot,{checkForBlocks:true})) continue;
-            dim.spawnParticle("infected:teleport_afterimage",p);
-            dim.playSound("mob.endermen.portal",spot,{volume:1.6,pitch:.7});
+            dim.spawnParticle(e.typeId===GOLEM?"infected:golem_steam_burst":"infected:teleport_afterimage",p);
+            dim.playSound(e.typeId===GOLEM?"infected.mutant.golem_steam":"mob.endermen.portal",spot,{volume:1.6,pitch:.7});
             return true;
         } catch {} // unloaded ground: try the next spot
     }
@@ -218,7 +226,8 @@ function regroup(e, foe) {
 // One world-wide roster. Selection belongs to each referee, not to the wand item.
 const brushes=new Map(), colors=["red","blue","green","gold"];
 const {teams,match}=combat;
-const badges=[...colors,"bench"].map(name=>"im_"+name); // the Zombie's own targeting reads these tags
+const lanes=Array.from({length:16},(_,i)=>"im_duel_"+i);
+const badges=[...colors,"bench","duel"].map(name=>"im_"+name).concat(lanes); // the Zombie's own targeting reads these tags
 const TEAM_HELP="Team options: red, blue, green, gold, remove, duel, start, gauntlet, tournament, stats, clear";
 let restore=null; // set by registerBattleToolEvents
 function clearColors(e) {
@@ -298,7 +307,7 @@ function tickBracket() {
         if (match.queue.length>1) try { restore?.(row.entity); } catch (error) { warnOnce("Tournament",error); }
     }
     match.bout=null;
-    match.next=system.currentTick+60;
+    match.next=system.currentTick+120;
 }
 function teamCommand(source,msg) {
     const reply=text=>source?.typeId==="minecraft:player"?source.sendMessage(text):notifyAllPlayers(text);
@@ -356,6 +365,7 @@ function maintainTeams() {
     if (sides.size<=1) endTeams(sides.size?[...sides][0]+" wins!":"Draw",[...teams.values()].filter(r=>!r.out));
 }
 function eliminate(e) {
+    creditLethal(e);
     const row=teams.get(e.id);
     if (!row || row.out) return;
     if (!match.running) return removeMember(e);
@@ -419,12 +429,18 @@ export function handleDuelWandHit(player, target) {
         if (combat.own(e)) e.setProperty?.("infected:mirror",fighterA.typeId===fighterB.typeId);
     }
     // Opposite sides, so the Zombie's own targeting stays on its rival instead of the nearest animal or spectator.
+    // Vanilla Zombie targeting also needs the pair boundary. Other bosses use combat.allowed.
+    const lane=lanes.find(tag=>![...activeDuels.values()].some(d=>d.lane===tag && d.a.dimension.id===fighterA.dimension.id));
+    for (const e of [fighterA,fighterB]) {
+        e.addTag?.("im_duel");
+        if (lane) e.addTag?.(lane);
+    }
     fighterA.addTag?.("im_red");
     fighterB.addTag?.("im_blue");
     duelPartners.set(fighterA.id, fighterB.id);
     duelPartners.set(fighterB.id, fighterA.id);
     activeDuels.set(pairKey(fighterA.id, fighterB.id), {
-        a: fighterA,
+        lane, a: fighterA,
         b: fighterB,
         nameA: prev.name,
         nameB: targetName,
@@ -445,10 +461,13 @@ export function handleDuelWandHit(player, target) {
     return true;
 }
 
+let nextPrune=0;
 export function maintainActiveDuels(tick) {
     maintainTeams();
-    if (tick%100===0) {
+    if (tick>=nextPrune) {
+        nextPrune=tick+100;
         combat.prune();
+        for (const [id,n] of nudges) if (n.tick<tick) nudges.delete(id);
         for (const [id,at] of regrouped) if (tick-at>200) regrouped.delete(id);
     }
     for (const [key, duel] of activeDuels) {
@@ -502,13 +521,20 @@ function celebrate(winner,at,finisher) {
     },12);
     pose(8);
 }
-function scoreHit(ev,helpers) {
+const lethal=new Map();
+function creditLethal(b) {
+    const hit=lethal.get(b.id);
+    lethal.delete(b.id);
+    if (!hit || system.currentTick-hit.tick>3 || !b.getProperty?.("infected:dying") || b.getProperty("infected:feigning")) return;
+    scoreHit(hit,hit.helpers,true);
+}
+function scoreHit(ev,helpers,fatal=false) {
     const b=ev.hurtEntity, source=ev.damageSource, a=source?.damagingEntity;
     if (!a?.isValid() || !b?.isValid() || ev.damage<=0) return;
     const duel=activeDuels.size ? activeDuels.get(pairKey(a.id,b.id)) : null;
-    if (duel && ev.damage===1 && system.currentTick===duel.lastNudgeTick) return;
-    if (ev.damage===1 && teams.get(b.id)?.nudgeAt===system.currentTick) return;
-    const clash=combat.contact(a,b,ev.damage,source);
+    if (isNudge(b,a)) return;
+    if (!fatal) lethal.delete(b.id);
+    const clash=!fatal && combat.contact(a,b,ev.damage,source);
     if (clash) flow.clash(a,b);
     if (match.running && teams.has(a.id) && teams.has(b.id) && combat.allowed(a,b)) {
         const row=teams.get(a.id), victim=teams.get(b.id);
@@ -618,6 +644,18 @@ export function handleScriptEvent(ev, helpers = {}) {
     const msg = String(ev?.message ?? "").trim();
     if (!id.startsWith("infected:")) return false;
 
+    if (id === "infected:duel") {
+        if (msg==="clear") {
+            for (const duel of [...activeDuels.values()]) clearDuelFor(duel.a.id);
+            pendingFighter.clear();
+            notifyAllPlayers("Duels cleared.");
+        } else if (msg==="stats") {
+            const lines=[...activeDuels.values()].map(d=>d.nameA+" vs "+d.nameB+" / "+d.clashes+" clashes / "+[...d.scores.values()].map(r=>Math.round(r.damage)).join(" vs ")+" damage");
+            const message=lines.join("\n") || "No active duels.";
+            if (ev.sourceEntity?.sendMessage) ev.sourceEntity.sendMessage(message); else console.warn(message);
+        } else return false;
+        return true;
+    }
     if (id === "infected:team") return teamCommand(ev.sourceEntity,msg.toLowerCase());
     if (id === "infected:effects") {
         if (!["performance","balanced","cinematic"].includes(msg)) return false;
@@ -685,7 +723,8 @@ export function handleScriptEvent(ev, helpers = {}) {
             combat.reset(b.id);
             try {
                 if (b.getProperty("infected:dying")) continue;
-                if (b.typeId === BOSS_ID) helpers.resetBossState?.(b);
+                helpers.resetCombat?.(b);
+                if (b.typeId===BOSS_ID) helpers.resetBossState?.(b);
                 b.triggerEvent("infected:reset_boss");
                 applyBossScaling(b);
             } catch {}
@@ -731,7 +770,7 @@ export function updateSpectatorHud(bosses, helpers = {}) {
             let nearest = null;
             let bestDist = 64.0;
             for (const b of bosses) {
-                if (!b || b.dimension?.id !== player.dimension?.id) continue;
+                if (!b || b.dimension?.id !== player.dimension?.id || teams.get(b.id)?.bench) continue;
                 const d = Math.hypot(b.location.x - pLoc.x, b.location.y - pLoc.y, b.location.z - pLoc.z);
                 if (d < bestDist) {
                     bestDist = d;
@@ -759,11 +798,24 @@ export function updateSpectatorHud(bosses, helpers = {}) {
                   : "§aP1";
             const move = skeleton ? helpers.archerLabel(nearest.id) : golem ? helpers.golemLabel(nearest.id) : enderman ? helpers.endermanLabel(nearest.id) : helpers.getActiveMoveLabel?.(nearest.id) ?? "Combat";
 
-            const rage=nearest.typeId===BOSS_ID || skeleton?helpers.rageLabel?.(nearest.id):null;
+            const rage=helpers.rageLabel?.(nearest.id);
             const parts=golem ? helpers.damagedParts?.(nearest.id) : null;
-            let rivalText = parts?.length ? " | Damaged "+parts.join(", ") : "";
+            let rivalText = parts?.length ? " | Damaged "+parts.length+": "+parts.join(", ") : "";
             if (rage) rivalText+=" | "+rage;
-            const partnerId = getDuelPartner(nearest.id);
+            const state=flow.peek().fighters.get(nearest.id);
+            if (flow.locked(nearest)) rivalText+=" | LOCKED!";
+            else if (state?.winded>system.currentTick) rivalText+=" | WINDED";
+            else if (state?.wind==="roared") rivalText+=" | 2ND WIND";
+            const row=teams.get(nearest.id);
+            const partnerId = getDuelPartner(nearest.id) ?? (row && match.running ? combat.rival(nearest,64)?.id : null);
+            if (row && match.running) {
+                const bench=[...teams.values()].filter(r=>r.bench && !r.out).length;
+                const color={red:"\u00a7c",blue:"\u00a79",green:"\u00a7a",gold:"\u00a76"}[row.side] ?? "";
+                rivalText+=" | "+color+row.side+" \u00a7r"+match.mode+" | "+bench+" waiting | "+match.clashes+" clashes";
+            } else if (partnerId) {
+                const duel=activeDuels.get(pairKey(nearest.id,partnerId));
+                if (duel) rivalText+=" | "+duel.clashes+" clashes";
+            }
             if (partnerId) {
                 try {
                     const rival = world.getEntity?.(partnerId);
@@ -784,9 +836,25 @@ export function updateSpectatorHud(bosses, helpers = {}) {
 }
 
 export function registerBattleToolEvents(helpers = {}) {
+    combat.pendingKill=(a,b,damage,source)=>{
+        const hit={tick:system.currentTick,hurtEntity:b,damage,damageSource:source,helpers};
+        lethal.set(b.id,hit);
+        system.runTimeout(()=>{ if (lethal.get(b.id)===hit) lethal.delete(b.id); },4);
+    };
+    combat.bonusDamage=(a,b,amount)=>{
+        if (!a || amount<=0) return;
+        const score=activeDuels.get(pairKey(a.id,b.id))?.scores.get(a.id);
+        if (score) score.damage+=amount;
+        if (match.running && teams.has(a.id) && teams.has(b.id) && combat.allowed(a,b)) {
+            teams.get(a.id).damage+=amount;
+            teams.get(b.id).taken+=amount;
+        }
+    };
     restore=e=>{
         if (!e.isValid()) return;
         if (!combat.own(e)) { const h=e.getComponent("minecraft:health"); h.setCurrentValue(h.effectiveMax); return; }
+        combat.reset(e.id);
+        helpers.resetCombat?.(e);
         if (e.typeId===BOSS_ID) helpers.resetBossState?.(e);
         e.triggerEvent("infected:reset_boss");
         applyBossScaling(e);
@@ -853,7 +921,8 @@ export function registerBattleToolEvents(helpers = {}) {
                 if (catalysts[item.typeId]) {
                     handleCatalystUse(player, helpers, undefined, item.typeId);
                 } else if (item.typeId === DUEL_WAND_ID && player.isSneaking) {
-                    if (pendingFighter.delete(player.id)) {
+                    if (brushes.has(player.id)) { player.sendMessage?.("Cleared "+brushes.get(player.id)+" Team Brush. Duel Wand restored."); brushes.delete(player.id); }
+                    else if (pendingFighter.delete(player.id)) {
                         player.sendMessage?.("§d[Duel Wand] §7Cleared pending Fighter 1 selection.");
                     } else {
                         player.sendMessage?.(`§d[Duel Wand] §7Active duels: §e${activeDuels.size}`);

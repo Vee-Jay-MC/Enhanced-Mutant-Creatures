@@ -43,7 +43,7 @@ export function isVortexDamage(boss, target, tick) {
 }
 
 function eligible(target,boss) {
-    if (!combat.allowed(boss,target)) return false;
+    if (!combat.allowed(boss,target) || target?.getProperty?.("infected:dying")) return false;
     if (combat.mirror(boss,target)) return true;
     if (!target || target.typeId === "infected:mutant_zombie" || target.typeId === "infected:crystal_projectile") {
         return false;
@@ -314,6 +314,7 @@ function detonateNova(boss, helpers = {}) {
                 try {
                     if (item.target.isValid && !item.target.isValid()) continue;
                     // Players get applyKnockback; mobs (including Iron Golems) get clearVelocity + applyImpulse
+                    combat.fling(item.target,item.outX,item.outZ,item.push);
                     safeKnockback(item.target, item.outX, item.outZ, item.push, item.lift, 0.24, 0.98, true);
                 } catch {}
             }
@@ -342,7 +343,7 @@ export function updateVortex(boss, tick, helpers = {}) {
     }
 
     // Phase 2 signature attack only
-    if (!boss.getProperty("infected:enraged") || !boss.getProperty("infected:chasing")) return false;
+    if (!boss.getProperty("infected:enraged") || (!boss.getProperty("infected:chasing") && !combat.pairs.has(boss.id) && !combat.teams.has(boss.id))) return false;
     if (
         ["roaring", "throwing", "teleporting", "emerging", "dying", "slamming", "barraging", "roar_ready"].some((s) =>
             boss.getProperty("infected:" + s)
@@ -360,6 +361,7 @@ export function updateVortex(boss, tick, helpers = {}) {
             if (!t || t.id === id || !eligible(t,boss)) return false;
             const p = t.location;
             const horiz = Math.hypot(p.x - origin.x, p.z - origin.z);
+            if (horiz>12 && !combat.mass(t)) return false;
             return (
                 horiz >= VORTEX.triggerMinRange &&
                 horiz <= VORTEX.triggerMaxRange &&

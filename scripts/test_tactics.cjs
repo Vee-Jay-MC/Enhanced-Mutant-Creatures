@@ -7,7 +7,7 @@ const ring=(...names)=>{
     return {sim,combat,pair,rage:sim.module("berserker.js"),dummy:(x,z,hp=400,type="other:brute")=>sim.spawn(type,{x,y:0,z},{hp,tall:2.5,radius:.6,still:true})};
 };
 // A Zombie out of its spawn animation, frozen so only the move under test acts.
-const zombie=(sim,z=.5)=>{ const b=sim.boss("zombie",{x:.5,y:0,z}); sim.steps(106); b.location={x:.5,y:0,z}; b.vel={x:0,y:0,z:0}; b.groups.delete("infected:alive"); b.props["infected:roaring"]=true; return b; };
+const zombie=(sim,z=.5)=>{ const b=sim.boss("zombie",{x:.5,y:0,z}); sim.steps(106); b.location={x:.5,y:0,z}; b.vel={x:0,y:0,z:0}; b.groups.delete("infected:alive"); b.props["infected:chasing"]=false; return b; };
 const lost=(e,from)=>from-e.health.currentValue;
 
 { // A second attacker neither wipes the rage nor cancels the blow that is already on its way.
@@ -48,7 +48,7 @@ const lost=(e,from)=>from-e.health.currentValue;
     // Real TNT blasts are the world's own; nothing else in a duel may touch a bystander.
     const blast=sim.dim.createExplosion, strays=[]; let tnt=false; sim.dim.createExplosion=(...a)=>{ tnt=true; try { return blast.apply(sim.dim,a); } finally { tnt=false; } };
     sim.hit=(e,n,o)=>{ if (!tnt && (e===cow || e===crate)) strays.push(sim.system.currentTick+" "+e.typeId+" by "+o.damagingEntity?.typeId+" "+o.cause); };
-    sim.solid=(x,y,k)=>Math.abs(x)===9 && y<12 || Math.abs(k-6)===16 && y<12;
+    sim.solid=(x,y,k)=>Math.abs(x)===6 && y<12 || Math.abs(k-6)===16 && y<12;
     sim.steps(2600,()=>{
         for (const e of sim.entities) {
             if (e.typeId==="infected:mutant_charge") { if (!mines.has(e)) mines.add(e); crate.location=mines.size%2?{...e.location}:crate.location; }

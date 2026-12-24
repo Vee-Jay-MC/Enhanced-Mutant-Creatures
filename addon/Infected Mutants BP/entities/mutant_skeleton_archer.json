@@ -101,7 +101,7 @@
         "height": 3.5
       },
       "minecraft:boss": {
-        "hud_range": 48,
+        "hud_range": 64,
         "name": "Enhanced Mutant Skeleton",
         "should_darken_sky": false
       },

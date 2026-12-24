@@ -1,3 +1,4 @@
+import { readRival } from "./rival_tells.js";
 import { combat } from "./battle_sense.js";
 import { cameraShake, loadedBosses, blockAt, terrainRay, warnOnce, decorativeFx, cheers, CHEER_WAIT } from "./runtime.js";
 import { world, system, GameMode, EntityDamageCause } from "@minecraft/server";
@@ -18,7 +19,7 @@ const TNT = "infected:mutant_charge";
 export const BOMB = { charges:2, ragedCharges:3, spread:1.3, hop:8, fuse:50, gap:3, hold:50, power:4 };
 // Real explosion; the Skeleton's damage_sensor ignores blasts it sourced itself.
 function tntBlast(owner,dim,at,power) {
-    if (combat.teams.has(owner.id)) return explode(owner,dim,at,{radius:power+2,core:power*11,edge:5,push:2,lift:.38});
+    if (combat.teams.has(owner.id) || combat.pairs.has(owner.id)) return explode(owner,dim,at,{radius:power+2,core:power*11,edge:5,push:2,lift:.38});
     const opts={breaksBlocks:arenaState.griefingEnabled,causesFire:false,allowUnderwater:true};
     try { if (owner.isValid()) opts.source=owner; } catch {}
     dim.createExplosion(at,power,opts);
@@ -262,6 +263,7 @@ function getaway(s,away) {
 function readThreat(s,d) {
     const e=s.target, prev=s.lastD;
     s.lastD=d;
+    if (readRival(e)?.tell(0)?.name==="teleport_out") layMines(s);
     if (e.typeId===ZOMBIE) {
         const was=s.zombie ?? {};
         s.zombie={};
@@ -276,15 +278,15 @@ function readThreat(s,d) {
     }
     if (prev!==undefined && d<KITE.rushRange && prev-d>=KITE.rushSpeed) return "rush";
 }
+function guardedPower(owner,target,power) {
+    if (!flow.guarded(target,owner)) return power;
+    fxAt(target.dimension,"infected:golem_sparks",target.getHeadLocation());
+    soundAt(target.dimension,"random.anvil_land",target.location,1.6,1.2);
+    return power*.15;
+}
 function damage(owner,target,power,arrow,cause=EntityDamageCause.entityAttack) {
     const live=owner.isValid();
-    let amount = power*arenaState.damageMultiplier*(live && owner.getProperty("infected:enraged")?1.25:1);
-    // The Golem saw it coming and took it on its cannon arm.
-    if (arrow && flow.guarded(target,owner)) {
-        amount*=.15;
-        fxAt(target.dimension,"infected:golem_sparks",target.getHeadLocation());
-        soundAt(target.dimension,"random.anvil_land",target.location,1.6,1.2);
-    }
+    const amount=(arrow?guardedPower(owner,target,power):power)*arenaState.damageMultiplier*(live && owner.getProperty("infected:enraged")?1.25:1);
     // Bedrock infers projectile damage from damagingProjectile and rejects an explicit projectile cause.
     combat.strike(owner,target,amount,arrow
         ? {damagingEntity:owner,damagingProjectile:arrow}
@@ -314,7 +316,7 @@ function explode(owner,dim,at,cfg={radius:BLAST.radius,core:BLAST.core,edge:BLAS
     for (const e of dim.getEntities({location:at,maxDistance:cfg.radius})) {
         if (!hostile(e,owner)) continue;
         const k=1-Math.min(1,length(diff(e.location,at))/cfg.radius);
-        try { stormDamage(owner,e,cfg.edge+(cfg.core-cfg.edge)*k,EntityDamageCause.entityExplosion); } catch {}
+        try { stormDamage(owner,e,cfg.edge+(cfg.core-cfg.edge)*k,EntityDamageCause.entityExplosion,false); } catch {}
         push(e,at,cfg.push*(.45+.55*k),cfg.lift);
     }
 }
@@ -370,7 +372,7 @@ function updateRings() {
             for (const e of ring.caged) {
                 if (!e.isValid() || e.dimension.id!==dim.id) continue;
                 const r=hdist(e.location,ring.center);
-                if (r<RING.radius-1) continue;
+                if (r<RING.radius-1 || r>RING.radius+RING.capture+1.5) continue;
                 const k=RING.shove/(r||1);
                 shove(e,(ring.center.x-e.location.x)*k,(ring.center.z-e.location.z)*k,.08);
                 try { e.addEffect("slowness",8,{amplifier:4,showParticles:false}); } catch {}
@@ -421,7 +423,7 @@ function holdPinned() {
         try {
             if (system.currentTick>=pin.until || !pin.e.isValid()) { pinned.delete(id); continue; }
             const v=pin.e.getVelocity();
-            if (pin.e.typeId!=="minecraft:player") pin.e.applyImpulse({x:-v.x,y:0,z:-v.z});
+            if (combat.mass(pin.e) && pin.e.typeId!=="minecraft:player") pin.e.applyImpulse({x:-v.x,y:0,z:-v.z});
         } catch { pinned.delete(id); }
     }
 }
@@ -433,14 +435,16 @@ function airborne(b,target) {
 // Bedrock ignores a weaker hit for ~10 ticks after damage, which would drop
 // most 3-tick storm bolts. Pool them per target and apply once per window.
 const HURT_WINDOW = 10;
-function stormDamage(owner,target,power,cause=EntityDamageCause.entityAttack) {
-    const pool=stormHits.get(target.id);
+function stormDamage(owner,target,power,cause=EntityDamageCause.entityAttack,guardable=true) {
+    // Decide guard at contact. Splash shares the hurt window but bypasses the arm.
+    if (guardable) power=guardedPower(owner,target,power);
+    const key=owner.id+"|"+target.id, pool=stormHits.get(key);
     if (pool) {
         pool.amount+=power;
         return;
     }
     damage(owner,target,power,false,cause);
-    stormHits.set(target.id,{owner,target,cause,amount:0,due:system.currentTick+HURT_WINDOW});
+    stormHits.set(key,{owner,target,cause,amount:0,due:system.currentTick+HURT_WINDOW});
 }
 function flushStormHits() {
     for (const [id,pool] of stormHits) {
@@ -522,7 +526,8 @@ function stormShot(s) {
     if (!target?.isValid()) return;
     const n=s.shots=(s.shots??0)+1;
     const r=b.getRotation().y*Math.PI/180, f={x:-Math.sin(r),y:0,z:Math.cos(r)};
-    const anchor=add(b.location,{x:f.x*3.3625-f.z*.798,y:2.1976,z:f.z*3.3625+f.x*.798});
+    const reach=Math.min(3.3625,Math.max(.4,hdist(b.location,target.location)-.6));
+    const anchor=add(b.location,{x:f.x*reach-f.z*.798,y:2.1976,z:f.z*reach+f.x*.798});
     if (!accessible(b.dimension,anchor)) return;
     const p=clearMuzzle(b,anchor);
     const aim=add(target.location,scale(diff(target.getHeadLocation(),target.location),.55));
@@ -561,7 +566,7 @@ function sight(s,lock) {
     if (!eye.locked) {
         const aim=centre(s.target), v=s.target.getVelocity();
         const time=Math.min(14,length(diff(aim,b.location))/DEADEYE.speed+DEADEYE.lock);
-        eye.aim=add(aim,scale(v,time));
+        eye.aim=add(aim,scale({...v,y:Math.max(-.12,Math.min(.12,v.y))},time));
         eye.facing=yaw(diff(eye.aim,b.location));
         if (lock) {
             eye.locked=true;
@@ -588,7 +593,7 @@ function fireDeadeye(s,point) {
     sound(b,"crossbow.shoot",.55,3);
     sound(b,"random.explode",1.7,1.8);
     fxAt(dim,"minecraft:large_explosion",rail);
-    if (point) shove(b,-s.forward.x*1.45,-s.forward.z*1.45,.54);
+    if (point && clearance(b,scale(s.forward,-1),3)>=3) b.applyImpulse({x:-s.forward.x*1.45,z:-s.forward.z*1.45,y:.54});
 }
 // March voxel boundaries up to the first entity. Count a block only once across ticks.
 function coverStop(shot,dir,limit) {
@@ -672,6 +677,7 @@ function tickDeadeye(s,a,t,d) {
         sound(b,"infected.mutant.sweep");
     } else if (a==="deadeye_escape" && t>=s.duration) {
         sound(b,"infected.mutant.landing");
+        eye.age=Math.min(eye.age,DEADEYE.charge-12);
         start(s,"deadeye_aim");
     } else if (eye.age>=DEADEYE.charge) start(s,"deadeye_fire");
 }
@@ -815,7 +821,9 @@ function dropHarpoon(s) {
 function fireHarpoon(s) {
     const b=s.boss, h=s.harpoon;
     const from=bodyPoint(b,HARPOON_CFG.rail);
-    let p=bodyPoint(b,HARPOON_CFG.spawn);
+    const [right,up,forward]=HARPOON_CFG.spawn;
+    const reach=h.mode==="zip"?forward:Math.min(forward,16*Math.max(.4,hdist(b.location,s.target.location)-.6));
+    let p=bodyPoint(b,[right,up,reach]);
     if (!accessible(b.dimension,p)) return;
     p=clearMuzzle(b,p);
     let aim;
@@ -896,12 +904,16 @@ function updateHarpoon(s,a,t) {
     if (a==="harpoon_zip") from=bodyPoint(b,HARPOON_CFG.zip);
     if (h.hooked) {
         const e=h.hooked;
+        if (flow.moves.get(e.typeId)?.hidden?.(e) || !combat.mass(e)) {
+            s.duration=t;
+            s.unloaded=true;
+            return dropHarpoon(s);
+        }
         h.bolt.teleport(add(e.location,h.offset));
         const line=diff(h.bolt.location,from);
         h.dir=scale(line,1/(length(line)||1));
         orient(h.bolt,line);
         if (a==="harpoon_reel") {
-            if (combat.external(e) && !combat.mass(e)) { s.duration=t; return dropHarpoon(s); }
             if (t%5===0) sound(b,"armor.equip_chain",.7,1.3);
             if (t%10===5) sound(b,"infected.mutant.effort",1.25,.9);
             const d=diff(b.location,e.location), flat=Math.hypot(d.x,d.z)||1;
@@ -1007,14 +1019,15 @@ function tickUpper(s) {
 }
 function startMoveFire(s,d) {
     const b=s.boss, away=scale(s.forward,-1);
-    const gait=d<12 && clearance(b,away,KITE.backClear)>=KITE.backClear ? "walk_backward" : d>22 ? "walk" : openSide(s);
+    const gait=d<12 && clearance(b,away,KITE.backClear)>=KITE.backClear ? "walk_backward" : d>22 ? (combat.own(s.target)?"run":"walk") : openSide(s);
     s.rapid=Math.random()<(s.raged?MOVE_FIRE.ragedRapidChance:MOVE_FIRE.rapidChance);
     setUpper(s,"aim_upper");
     sound(b,"infected.mutant.inhale",1.25,.7);
     const total=upperTicks.aim_upper+(s.rapid?upperTicks.rapid_shot_upper:upperTicks.shoot_upper)+upperTicks.reload_upper;
-    return start(s,gait,total+1);
+    return start(s,gait,combat.own(s.target)?total:total+1);
 }
 function start(s,action,duration=ticks[action]) {
+    if (action===RELOAD && s.reloadCredit) { duration=Math.max(6,duration-s.reloadCredit); s.reloadCredit=0; }
     if (!action.startsWith("deadeye_") && action!=="kick") s.deadeye=null;
     if (action==="death" || action==="spawn" || (action==="idle" && !s.target)) {
         s.combo=s.dodged=s.bombed=false;
@@ -1025,7 +1038,7 @@ function start(s,action,duration=ticks[action]) {
         s.boss.setProperty("infected:voice",0);
     }
     if (!action.startsWith("scatter")) s.scatter=null;
-    if (action!=="shoot_quick") s.ambush=false;
+    if (action!=="shoot_quick") { s.ambush=false; s.intercepted=false; }
     if (s.up && !movement.includes(action)) setUpper(s,null);
     if (action==="victory") s.cheerBy=0;
     s.drift=null;
@@ -1102,13 +1115,14 @@ function decide(s,d) {
     }
     if (s.action==="stagger") return start(s,"recover");
     if (s.action==="knockback" && s.down) { s.down=false; return start(s,"recover"); } // back up off the floor
-    if (s.action==="leap_backward" && !b.isOnGround) return start(s,"land");
+    if ((s.action==="leap_backward" || s.action==="fall") && !b.isOnGround) return start(s,"fall",2);
+    if (s.action==="fall") return start(s,"land");
     if (s.up && movement.includes(s.action)) return start(s,s.action,6); // keep walking while the upper layer fires
     if (s.action==="run" && s.combo && !s.unloaded) { s.combo=false; return start(s,"shoot_quick"); }
     if (s.target && d<4.5 && swatting(s)) return beatOff(s); // melee needs no bolt: small fry in reach first
     if (s.unloaded) { s.combo=false; return start(s,RELOAD); }
     if (s.cheerBy>system.currentTick && !(s.target && getDuelPartner(b.id))) return start(s,"victory");
-    if (!s.target) return start(s,choose(["idle","idle","idle_look_around","idle_adjust_crossbow","idle_bone_crack"]));
+    if (!s.target) return start(s,choose(["idle","idle","idle_look_around","idle_adjust_crossbow","idle_bone_crack"].filter(a=>a!==s.action || a==="idle")));
     if (s.action.startsWith("turn_")) return start(s,"aggro");
     if (s.action==="aim" && s.quick) { s.quick=false; return start(s,"shoot"); }
     if (s.action==="aim") return s.raged ? start(s,"shoot") : start(s,"aim_hold",4);
@@ -1179,7 +1193,7 @@ function decide(s,d) {
         const escape=pickEscape(s,away);
         if (escape) return leap(s,escape);
         s.combo=false;
-        return start(s,d<4.5?"crossbow_bash":"combat_idle",d<4.5?undefined:4);
+        return start(s,d<4.5?(s.action==="crossbow_bash"?"kick":"crossbow_bash"):"combat_idle",d<4.5?undefined:4);
     }
     // Only spend time on a movement step when spacing is off (or now and then for variety).
     if (!movement.includes(s.action) && !landed && (d>19 || d<10 || Math.random()<.3)) {
@@ -1199,8 +1213,14 @@ function decide(s,d) {
     if (!blocked && d>=6 && system.currentTick>=(s.tntAt??0)) options.push("tnt","tnt");
     if (!flyer && d>=RING.minRange && d<=RING.maxRange && system.currentTick>=(s.ringAt??0)) options.push("death_ring","death_ring");
     // Harpoon: the answer to flyers, and a way to drag distant rivals into its kill zone.
-    if (!profile?.anchored && !blocked && d>=7 && d<=HARPOON_CFG.range-2 && system.currentTick>=(s.harpoonAt??0)) {
+    if (combat.mass(s.target) && !profile?.anchored && !blocked && d>=7 && d<=HARPOON_CFG.range-2 && system.currentTick>=(s.harpoonAt??0)) {
         options.push(...Array(flyer?7:4).fill("harpoon"));
+    }
+    const tell=readRival(s.target)?.tell(0);
+    if (!blocked && tell?.kind==="open") options.push(...Array(6).fill("charged_shot"));
+    if (!flyer && (tell?.kind==="guard" || flow.turtled(s.target))) {
+        options.push("arrow_rain","arrow_rain","arrow_rain");
+        if (options.includes("tnt")) options.push("tnt","tnt","tnt");
     }
     if (profile?.mobile || profile?.healing) options.push("multi_shot","move_fire","shoot_quick","multi_shot");
     if (profile?.armor || profile?.finish) options.push("charged_shot","charged_shot","charged_shot","charged_shot");
@@ -1310,11 +1330,12 @@ flow.moves.set(ARCHER,{
         const s=states.get(b.id);
         if (!s || s.deadeye || /^(death|spawn|leap_backward|deadeye_escape|harpoon_zip|scatter_\w+)$/.test(s.action)) return false;
         if (s.action==="stagger" && s.pinned) return true;
+        dropHarpoon(s);
         s.pinned=true; s.combo=false;
         start(s,"stagger",Math.max(4,left+2)); // the clip holds its last frame
         return true;
     },
-    unpin(b) { const s=states.get(b.id); if (s) s.pinned=false; },
+    unpin(b) { const s=states.get(b.id); if (s?.pinned) { s.pinned=false; if (s.action==="stagger") s.duration=s.age+1; } },
     react(b,tier) {
         const s=states.get(b.id);
         if (!s || s.deadeye || /^(death|spawn|leap_backward|deadeye_escape|harpoon_zip|scatter_\w+)$/.test(s.action) || !b.isOnGround) return false;
@@ -1400,7 +1421,8 @@ export const marrow=(()=>{
         soundAt(dim,"infected.mutant.fracture",at,.75,2.4);
         soundAt(dim,"infected.mutant.rattle",at,1.2,2);
         cameraShake(owner,"camerashake add @a[r=26] 0.25 0.2 positional");
-        stormDamage(owner,e,Math.min(MARROW.cap,MARROW.damage+max*MARROW.share));
+        damage(owner,e,Math.min(MARROW.cap,MARROW.damage+max*MARROW.share),false,EntityDamageCause.magic);
+        if (count>=MARROW.stacks) flow.moves.get(e.typeId)?.fracture?.(e,owner);
         push(e,add(at,diff(at,owner.location)),.55,MARROW.lift); // it is dragged a step toward the archer
         if (alive(e)) flow.react(e,combat.own(e)?"stagger":"down",owner);
         gloat(owner,"cackle",1);
@@ -1520,7 +1542,7 @@ function tickBoss(s) {
         b.setProperty("infected:reset",false);
         flow.forget(b.id);
         marrow.clear(b.id);
-        s.raged=false;
+        s.raged=false; s.pinned=false; s.reloadCredit=0; s.cheerBy=0;
         s.target=s.main=null;
         s.grudge?.clear();
         start(s,s.unloaded?RELOAD:"idle");
@@ -1545,7 +1567,7 @@ function tickBoss(s) {
         b.applyImpulse({x:L.dir.x*go-v.x,y:lift,z:L.dir.z*go-v.z});
     }
     if (leaping && t===KITE.leapUntil) s.leap=null;
-    if (a==="leap_backward" && t===KITE.leapUntil+1) {
+    if (a==="leap_backward" && b.isOnGround && t===KITE.leapUntil+1) {
         fx(b,"slam_dirt_crumble");
         sound(b,"infected.mutant.landing",1.16);
         if (s.dodged) { s.dodged=false; laugh(s,"chuckle",.7); }
@@ -1602,7 +1624,14 @@ function tickBoss(s) {
             const away=scale(f,-1), teleport=threat==="infected:teleporting" || !!projectile;
             if (projectile && projectile.eta<3 && !s.unloaded && !s.up) {
                 s.dodgeAt=system.currentTick+65;
-                combat.brace(b,s.target,65);
+                const shot=projectile.shot;
+                if (shot?.isValid() && ["infected:arena_spike","infected:crystal_projectile","infected:mutant_enderman_block"].includes(shot.typeId)) {
+                    fxAt(b.dimension,"infected:marrow_burst",shot.location);
+                    sound(b,"random.bowhit",1.3);
+                    shot.remove();
+                    s.intercepted=true;
+                    combat.reaction(b,"counter");
+                } else combat.brace(b,s.target,65);
                 return start(s,"shoot_quick");
             }
             if (combat.contest(b,s.target) && (close || threat==="rush")) layMines(s);
@@ -1611,6 +1640,7 @@ function tickBoss(s) {
             const escape=run ? null : pickEscape(s,away);
             if (close) s.closeAt=system.currentTick+KITE.closeCooldown;
             if (run || escape) {
+                if (a===RELOAD && t>=10 && combat.own(s.target)) s.reloadCredit=t;
                 if (!close) s.dodgeAt=system.currentTick+(s.raged?KITE.ragedDodgeCooldown:KITE.dodgeCooldown);
                 s.combo=close;
                 s.quick=false;
@@ -1688,7 +1718,8 @@ function tickBoss(s) {
         }
         if (releases[a]?.includes(t)) {
             s.unloaded=true;
-            launch(s,f);
+            if (s.intercepted && a==="shoot_quick") s.intercepted=false;
+            else launch(s,f);
         }
         if (melee[a] && t===melee[a][0]) {
             sound(b,"infected.mutant.sweep");
@@ -1719,7 +1750,7 @@ function tickBoss(s) {
     const hooked=s.harpoon?.hooked;
     if (a==="harpoon_reel" && hooked) {
         const gap=hdist(hooked.location,b.location);
-        if (gap<=HARPOON_CFG.reelStop && t%10===0) return start(s,"harpoon_yank");
+        if (gap<=HARPOON_CFG.reelStop && t>=4) return start(s,"harpoon_yank");
         if (gap>HARPOON_CFG.range+4) { dropHarpoon(s); return start(s,RELOAD); }
     }
     if (a==="harpoon_yank" && hooked) {
@@ -1759,7 +1790,7 @@ function tickBoss(s) {
     if (a==="multi_shot" && (t===15 || t===21)) sound(b,"random.click",1.1,.8);
     if (a===RELOAD) {
         if (t===MOVE_FIRE.handoff) sound(b,"crossbow.loading.middle",.85);
-        if (t===MOVE_FIRE.seat) { sound(b,"random.click",.62,1.6); s.unloaded=false; }
+        if (t===Math.min(s.duration,MOVE_FIRE.seat)) { sound(b,"random.click",.62,1.6); s.unloaded=false; }
     }
     if (a==="shoot_quick" && t===1) sound(b,"crossbow.loading.end",1.2,.8);
     if (s.age>=s.duration) decide(s,d);
