@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const root = path.join(__dirname, "../addon/Infected Mutants BP/");
+const root = path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/");
 const read = f=>fs.readFileSync(path.join(root,f),"utf8");
 const json = f=>JSON.parse(read(f));
 const source = ["battle_sense","runtime","battle_tools"].map(f=>read("scripts/"+f+".js")).join("\n")

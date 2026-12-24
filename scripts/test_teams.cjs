@@ -1,7 +1,7 @@
 // Team battles, gauntlets and tournaments with the whole pack loaded: friendly fire, targeting tags, scores and cleanup.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
 const down=e=>e.props["infected:dying"] && !e.props["infected:feigning"]; // a Zombie plays dead once
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const arena=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"arena_harness.cjs")).find(f=>fs.existsSync(f)));
 const tags=e=>[...e.tags].filter(t=>t.startsWith("im_")).join();
 const setup=(seed,list)=>{

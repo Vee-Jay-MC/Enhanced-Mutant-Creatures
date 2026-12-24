@@ -11,7 +11,7 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import butter, fftconvolve, sosfilt
 
-root = Path(__file__).resolve().parents[1] / "addon/Infected Mutants RP/sounds"
+root = Path(__file__).resolve().parents[1] / "addon/Enhanced Mutant Creatures RP/sounds"
 rate, tau = 44100, 2*np.pi
 # name: seconds, variations, peak level
 BANK = {"scream": (1.5, 3, .8), "roar": (2.7, 2, .88), "growl": (1.35, 3, .62), "idle": (1.7, 4, .42), "effort": (.6, 4, .6),

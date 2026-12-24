@@ -1,7 +1,7 @@
 // The fight director (fight_flow.js) with the whole pack loaded: turns, clashes, hit-stop, wall splats, knockdowns,
 // stamina, the second wind and locked struggles, in every pairing of our four bosses.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const arena=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"arena_harness.cjs")).find(f=>fs.existsSync(f)));
 const NAMES=["zombie","skeleton_archer","iron_golem","enderman"], MELEE=new Set(["zombie","iron_golem","enderman"]);
 const down=e=>e.props["infected:dying"] && !e.props["infected:feigning"];

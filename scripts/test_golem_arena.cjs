@@ -1,6 +1,6 @@
 // Arena tools treat the golem as its own boss, not as a zombie.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const src=["battle_sense.js","runtime.js","fight_flow.js","battle_tools.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
+const src=["battle_sense.js","runtime.js","fight_flow.js","battle_tools.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
 const GOLEM="infected:mutant_iron_golem", props={}, events=[], bars=[], effects=[];
 const health={effectiveMax:1800,currentValue:1800,setCurrentValue(v){ this.currentValue=v; }};
 const golem={id:"g",typeId:GOLEM,location:{x:0,y:0,z:0},dimension:{id:"overworld"},isValid:()=>true,getProperty:k=>props[k],

@@ -1,6 +1,6 @@
 // The Zombie's own tricks: infection, the boss grapple and the false death, with the whole pack loaded.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const arena=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"arena_harness.cjs")).find(f=>fs.existsSync(f)));
 const Z=e=>e.props, RIVALS=["skeleton_archer","iron_golem","enderman","zombie"];
 function setup(rival,seed=1,{gap=3.2,duel=true}={}) {

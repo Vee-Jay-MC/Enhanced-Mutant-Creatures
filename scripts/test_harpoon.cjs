@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const dir = path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir = path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const source = ["battle_sense.js","runtime.js","fight_flow.js","rival_tells.js","archer_clips.js","archer.js"].map(file=>fs.readFileSync(path.join(dir,file),"utf8")).join("\n");
 
 let solid=()=>false, entityHits=()=>[], spawned=[], damage=[], sounds=[], blasts=[];

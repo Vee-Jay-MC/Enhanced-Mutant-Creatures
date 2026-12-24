@@ -6,8 +6,8 @@ models/Mutant Zombie/scripts/export_addon.py without modifying anything inside
 models/Mutant Zombie/.
 
 Outputs two separate packs (no .mcaddon):
-  - <workspace>/addon/Infected Mutants RP
-  - <workspace>/addon/Infected Mutants BP
+  - <workspace>/addon/Enhanced Mutant Creatures RP
+  - <workspace>/addon/Enhanced Mutant Creatures BP
 And installs them (overwriting existing installs) into Minecraft Bedrock's
 development_resource_packs and development_behavior_packs folders.
 """
@@ -31,8 +31,8 @@ TEXTURE_SRC = SOURCE_DIR / "textures" / "mutant.png"
 PORTRAIT_SRC = SOURCE_DIR / "renders" / "portrait-refined.png"
 
 ADDON_DIR = WORKSPACE / "addon"
-RP_NAME = "Infected Mutants RP"
-BP_NAME = "Infected Mutants BP"
+RP_NAME = "Enhanced Mutant Creatures RP"
+BP_NAME = "Enhanced Mutant Creatures BP"
 
 NS = "infected"
 ID = "mutant_zombie"
@@ -3710,7 +3710,7 @@ def build_and_install() -> None:
     for d in (rp_dir, bp_dir):
         if d.exists():
             shutil.rmtree(d)
-    stale_mcaddon = ADDON_DIR / "Infected Mutants.mcaddon"
+    stale_mcaddon = ADDON_DIR / "Enhanced Mutant Creatures.mcaddon"
     if stale_mcaddon.exists():
         stale_mcaddon.unlink()
 

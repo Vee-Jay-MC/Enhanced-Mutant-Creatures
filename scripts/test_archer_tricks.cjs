@@ -1,7 +1,7 @@
 // The Skeleton's two tricks with the whole pack loaded: Marrow Marks (bolts in our bosses, shards around others, snapped at full stacks) and
 // Scatter (half a blow passes through a heap of bones).
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const arena=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"arena_harness.cjs")).find(f=>fs.existsSync(f)));
 const RIVALS={zombie:4,iron_golem:4,enderman:4}, ARROW="infected:mutant_skeleton_arrow", flat=(a,b)=>Math.hypot(a.location.x-b.location.x,a.location.z-b.location.z);
 function setup(seed,{hp=600,at={x:.5,y:0,z:14.5},still=true,type="other:colossus",tall=3}={}) {

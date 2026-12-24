@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const harness=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
 const read=name=>fs.readFileSync(path.join(dir,name+".js"),"utf8");
 const load=Function("world","system","GameMode","EntityDamageCause",

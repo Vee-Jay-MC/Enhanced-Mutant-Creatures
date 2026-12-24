@@ -1,6 +1,6 @@
 // Cross-boss contracts exercised with all four controllers registered.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const arena=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"arena_harness.cjs")).find(f=>fs.existsSync(f)));
 const inspect={"archer.js":["states","start"],"golem.js":["states","start","wear","dropField","candidates"],"enderman.js":["states","start"]};
 const sim=arena(dir,{inspect}), {combat}=sim.module("battle_sense.js"), {flow}=sim.module("fight_flow.js");

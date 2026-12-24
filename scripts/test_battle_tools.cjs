@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 // Part A: Boss Brain tests (priority targeting, cheese-effect purge, context-aware anti-spam move director)
-const brainSrc = fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts/boss_brain.js"), "utf8");
+const brainSrc = fs.readFileSync(path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts/boss_brain.js"), "utf8");
 const brain = Function(
     "GameMode",
     brainSrc
@@ -65,7 +65,7 @@ assert(!closeMoves.includes("vortex"), "Should not waste Vortex on a target alre
 assert(closeMoves.includes("slam"));
 
 // Part B: Battle Tools tests (Duel Wand, /scriptevent Arena Controls, Catalyst Summon, Spectator HUD)
-const toolsSrc = ["battle_sense.js","runtime.js","fight_flow.js","battle_tools.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
+const toolsSrc = ["battle_sense.js","runtime.js","fight_flow.js","battle_tools.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts",f),"utf8")).join("\n").replace(/^import .*;/gm,"");
 const messages = [];
 const actionBars = [];
 const spawned = [];

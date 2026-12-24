@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
 // Signature abilities, interruptions and grab safety.
 let sim, api;

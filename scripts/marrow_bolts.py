@@ -15,7 +15,7 @@ import pathlib
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-BP, RP = ROOT / "addon/Infected Mutants BP", ROOT / "addon/Infected Mutants RP"
+BP, RP = ROOT / "addon/Enhanced Mutant Creatures BP", ROOT / "addon/Enhanced Mutant Creatures RP"
 ARROW, RING, COUNT = "mutant_skeleton_arrow", "marrow_ring", 8
 RENDER = "controller.render.infected.marrow_bolts"
 SCALE, DEEP = .85, 7.5  # bolt size next to one in flight; how far below the surface the tip ends up (pixels)

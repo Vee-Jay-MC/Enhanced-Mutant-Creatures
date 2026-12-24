@@ -1,6 +1,6 @@
 // Mob battles with the real boss scripts fighting each other. COUNTS=1 runs the full sweep and prints statistics.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
 const health=name=>+process.env.HP || JSON.parse(fs.readFileSync(path.join(dir,`../entities/${name}.json`),"utf8"))["minecraft:entity"].components["minecraft:health"].max;
 const ENDERMAN={type:"infected:mutant_enderman",hp:health("mutant_enderman"),tall:5.2,radius:.95,files:["enderman_clips.js","rival_tells.js","foe_sense.js","enderman.js"]};
@@ -92,7 +92,7 @@ else {
         if (process.env.SHOW) console.log(name,"fists",fists.toFixed(2),"ranged",far.toFixed(2),"kinds",kinds.toFixed(1),"far",mid(o.list.flatMap(f=>f.far)).toFixed(1),"near",mid(o.list.flatMap(f=>f.near)).toFixed(1));
         assert(fists>.15 && far>.15 && fists/far>.6 && fists/far<1.7,`${name}: blows ${fists}, ranged ${far}`); assert(kinds>=least,name+" kinds of attack "+kinds); assert(mid(o.list.flatMap(f=>f.far))>12); assert(mid(o.list.flatMap(f=>f.near))<7); }
     // Its own voice and void sounds all through the fights, never a wall of noise.
-    const bank=JSON.parse(fs.readFileSync(path.join(process.cwd(),"addon/Infected Mutants RP/sounds/sound_definitions.json"),"utf8")).sound_definitions, heard=new Set();
+    const bank=JSON.parse(fs.readFileSync(path.join(process.cwd(),"addon/Enhanced Mutant Creatures RP/sounds/sound_definitions.json"),"utf8")).sound_definitions, heard=new Set();
     for (const o of all) { for (const n of o.sim.sounds) { heard.add(n); assert(!n.startsWith("infected.mutant.") || bank[n],n); }
         const voices=o.sim.sounds.filter(n=>/ender_(idle|growl|effort|hurt|pain|scream|roar)$/.test(n)).length/o.time*20, total=o.sim.sounds.filter(n=>/ender_/.test(n)).length/o.time*20;
         assert(voices>.15 && voices<1,"voices per second "+voices); assert(total<5,"sounds per second "+total); }

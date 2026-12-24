@@ -1,6 +1,6 @@
 // Boss tactics for mob battles: the Zombie's rage moves, the Skeleton's ricochets and mines, and reactions to incoming shots.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const arena=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"arena_harness.cjs")).find(f=>fs.existsSync(f)));
 const ring=(...names)=>{
     const sim=arena(dir,{seed:4}), {combat}=sim.module("battle_sense.js"), pair=(a,b)=>{ combat.pairs.set(a.id,b.id); combat.pairs.set(b.id,a.id); };

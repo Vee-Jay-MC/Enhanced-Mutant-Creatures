@@ -2,7 +2,7 @@
 // goes back to its rival. Small fry gets melee and quick shots, never the signature moves. Free-for-alls only: an
 // organised fight keeps it on the one opponent.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const arena=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"arena_harness.cjs")).find(f=>fs.existsSync(f)));
 const hd=(a,b)=>Math.hypot(a.location.x-b.location.x,a.location.z-b.location.z);
 const BIG=["bolt storm","death ring","harpoon bomb","harpoon zip","tnt shot","tnt volley","deadeye execution","point-blank execution","taunt","arrow rain"];

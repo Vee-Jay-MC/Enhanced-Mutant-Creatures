@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=process.env.GOLEM_DIR ?? path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=process.env.GOLEM_DIR ?? path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const create=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"golem_harness.cjs")).find(f=>fs.existsSync(f)));
 // Mob battles: rivals that walk up and hit back. Melee has to dominate, land often and launch.
 const MELEE=/^(magnetic|punch|backhand|uppercut|cannon_bash|shoulder|stomp|ground|melee|saw|grab)/, RANGED=/^(cannon|barrage|furnace_death_ray)/;

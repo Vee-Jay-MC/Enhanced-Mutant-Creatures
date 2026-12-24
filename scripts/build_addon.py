@@ -1,6 +1,6 @@
 """Unified build, verification, dev-pack sync, and .mcaddon packager for Infected Mutants.
 
-Source of truth: addon/Infected Mutants BP and addon/Infected Mutants RP.
+Source of truth: addon/Enhanced Mutant Creatures BP and addon/Enhanced Mutant Creatures RP.
 Unlike the legacy export_addon.py, this script never overwrites animation controllers,
 revised model clips, or hand-maintained behavior scripts.
 
@@ -20,10 +20,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ADDON_DIR = ROOT / "addon"
-BP_DIR = ADDON_DIR / "Infected Mutants BP"
-RP_DIR = ADDON_DIR / "Infected Mutants RP"
+BP_DIR = ADDON_DIR / "Enhanced Mutant Creatures BP"
+RP_DIR = ADDON_DIR / "Enhanced Mutant Creatures RP"
 SCRIPTS_DIR = ROOT / "scripts"
-MCADDON_PATH = ADDON_DIR / "Infected Mutants.mcaddon"
+MCADDON_PATH = ADDON_DIR / "Enhanced Mutant Creatures.mcaddon"
 
 EXPECTED_RP_UUID = "ab8a9894-2bd7-443c-bd60-0f357408deb5"
 EXPECTED_BP_UUID = "73778e40-cf26-4125-913a-95868d0f61b3"
@@ -173,42 +173,50 @@ def validate_golem():
     import export_golem as X
 
     name, prefix = X.NAME, X.PREFIX
-    model, geo, clips, names, poses, cues = X.build()
     source = ROOT / "models/Mutant Iron Golem"
-    assert (RP_DIR / f"textures/entity/{name}.png").read_bytes() == (source / f"textures/{name}.png").read_bytes()
-    assert read_json(RP_DIR / f"models/entity/{name}.geo.json") == json.loads(json.dumps(geo))
-    shipped = read_json(RP_DIR / f"animations/{name}.animation.json")["animations"]
-    assert shipped == json.loads(json.dumps(clips)), "Golem clips differ from the model: run export_golem.py"
-    bones = {b["name"]: b for b in geo["minecraft:geometry"][0]["bones"]}
-    assert len(bones) == 74 and sum(len(b.get("cubes", [])) for b in bones.values()) == 721 and len(names) == 148 and len(model["animations"]) == 144
-
-    # Every source key survives the axis conversion, including multi-turn rotations and root height.
-    for a in model["animations"]:
-        clip = shipped[a["name"].replace(X.SOURCE_PREFIX, prefix)]
-        assert abs(clip["animation_length"] - a["length"]) < 1e-4
-        rate = X.RATE.get(a["name"].removeprefix(X.SOURCE_PREFIX))
-        assert not rate or clip["anim_time_update"].endswith(f"* {rate}"), a["name"]
-        assert (clip.get("loop") is True) == (a["loop"] == "loop") and not (a["loop"] == "hold" and clip.get("loop") != "hold_on_last_frame")
-        for an in a["animators"].values():
-            for k in an["keyframes"]:
-                keys = clip["bones"][an["name"]][k["channel"]]
-                got = keys[str(X.num(k["time"]))] if isinstance(keys, dict) else keys
-                sign = {"rotation": (-1, -1, 1), "position": (-1, 1, 1), "scale": (1, 1, 1)}[k["channel"]]
-                want = [float(k["data_points"][0][c]) * s for c, s in zip("xyz", sign)]
-                assert all(abs(g - w) < 1e-3 for g, w in zip(got, want)), (a["name"], an["name"], k["time"])
-
     client = read_json(RP_DIR / f"entity/{name}.entity.json")["minecraft:client_entity"]["description"]
     server = read_json(BP_DIR / f"entities/{name}.json")["minecraft:entity"]
     props = server["description"]["properties"]
     ctl = read_json(RP_DIR / f"animation_controllers/{name}.animation_controllers.json")["animation_controllers"]
+    shipped = read_json(RP_DIR / f"animations/{name}.animation.json")["animations"]
     module = (BP_DIR / "scripts/golem_clips.js").read_text(encoding="utf-8")
     const = lambda k: json.loads(re.search(rf"export const {k} = (.*?);\n(?://|export|$)", module, re.S)[1])
     listed = const("POSES")
-    assert sorted(listed) == sorted(poses)
-    assert module == X.clip_module(clips, names, listed, cues), "golem_clips.js is stale: run export_golem.py"
     ticks, table = const("ticks"), const("CUES")
-    for clip, times in cues.items():
-        assert table[clip] == [X.tick(t, clip) for t in times] and all(0 <= t < ticks[clip] for t in table[clip])
+
+    if source.exists():
+        model, geo, clips, names, poses, cues = X.build()
+        assert (RP_DIR / f"textures/entity/{name}.png").read_bytes() == (source / f"textures/{name}.png").read_bytes()
+        assert read_json(RP_DIR / f"models/entity/{name}.geo.json") == json.loads(json.dumps(geo))
+        assert shipped == json.loads(json.dumps(clips)), "Golem clips differ from the model: run export_golem.py"
+        bones = {b["name"]: b for b in geo["minecraft:geometry"][0]["bones"]}
+        assert len(bones) == 74 and sum(len(b.get("cubes", [])) for b in bones.values()) == 721 and len(names) == 148 and len(model["animations"]) == 144
+
+        # Every source key survives the axis conversion, including multi-turn rotations and root height.
+        for a in model["animations"]:
+            clip = shipped[a["name"].replace(X.SOURCE_PREFIX, prefix)]
+            assert abs(clip["animation_length"] - a["length"]) < 1e-4
+            rate = X.RATE.get(a["name"].removeprefix(X.SOURCE_PREFIX))
+            assert not rate or clip["anim_time_update"].endswith(f"* {rate}"), a["name"]
+            assert (clip.get("loop") is True) == (a["loop"] == "loop") and not (a["loop"] == "hold" and clip.get("loop") != "hold_on_last_frame")
+            for an in a["animators"].values():
+                for k in an["keyframes"]:
+                    keys = clip["bones"][an["name"]][k["channel"]]
+                    got = keys[str(X.num(k["time"]))] if isinstance(keys, dict) else keys
+                    sign = {"rotation": (-1, -1, 1), "position": (-1, 1, 1), "scale": (1, 1, 1)}[k["channel"]]
+                    want = [float(k["data_points"][0][c]) * s for c, s in zip("xyz", sign)]
+                    assert all(abs(g - w) < 1e-3 for g, w in zip(got, want)), (a["name"], an["name"], k["time"])
+
+        assert sorted(listed) == sorted(poses)
+        assert module == X.clip_module(clips, names, listed, cues), "golem_clips.js is stale: run export_golem.py"
+        for clip, times in cues.items():
+            assert table[clip] == [X.tick(t, clip) for t in times] and all(0 <= t < ticks[clip] for t in table[clip])
+    else:
+        geo = read_json(RP_DIR / f"models/entity/{name}.geo.json")
+        clips = shipped
+        bones = {b["name"]: b for b in geo["minecraft:geometry"][0]["bones"]}
+        names = [k.removeprefix(prefix) for k in shipped if k.startswith(prefix) and k not in (prefix + X.LIVE, prefix + X.AIM)]
+        assert len(bones) == 74 and sum(len(b.get("cubes", [])) for b in bones.values()) == 721
 
     # Controllers: complete state machines in index order; together they play all source and generated clips.
     root = "controller.animation." + X.SPACE + name
@@ -285,53 +293,59 @@ def validate_enderman():
     import export_enderman as X
 
     name = X.NAME
-    model, geo, clips, names = X.build()
     poses = X.shipped_poses()
-    same = lambda path, data: read_json(path) == json.loads(json.dumps(data))
-    assert sorted(poses) == sorted(names) and len(names) == 123
-    assert same(RP_DIR / f"models/entity/{name}.geo.json", geo), "run export_enderman.py"
-    assert same(RP_DIR / f"animations/{name}.animation.json", {"format_version": "1.8.0", "animations": clips}), "run export_enderman.py"
-    assert same(RP_DIR / f"animation_controllers/{name}.animation_controllers.json",
-                {"format_version": "1.10.0", "animation_controllers": X.controllers(poses)})
-    entity, body = X.client(poses)
-    assert same(RP_DIR / f"entity/{name}.entity.json", entity) and same(RP_DIR / f"render_controllers/{name}.render_controllers.json", body)
-    assert (BP_DIR / "scripts/enderman_clips.js").read_text(encoding="utf-8") == X.clip_module(geo, clips, poses)
-    flying, spin = X.block_client()
-    assert same(RP_DIR / f"models/entity/{name}_block.geo.json", X.block_art(geo)) and same(RP_DIR / f"render_controllers/{name}_block.render_controllers.json", X.block_controllers())
-    assert same(RP_DIR / f"entity/{name}_block.entity.json", flying) and same(RP_DIR / f"animations/{name}_block.animation.json", spin)
-    for owner in (name, name + "_block"):
-        assert read_json(BP_DIR / f"entities/{owner}.json")["minecraft:entity"]["description"]["properties"]["infected:block_look"]["range"] == [0, len(X.LOOKS) - 1]
-    assert X.texture(model)[1] > 100
-    for look, image in X.skins(model).items():
-        with X.Image.open(RP_DIR / f"textures/entity/{name}{'' if look == 'default' else '_' + look}.png") as shipped:
-            assert np.array_equal(np.array(shipped), np.array(image)), look
+    if X.SOURCE.exists():
+        model, geo, clips, names = X.build()
+        same = lambda path, data: read_json(path) == json.loads(json.dumps(data))
+        assert sorted(poses) == sorted(names) and len(names) == 123
+        assert same(RP_DIR / f"models/entity/{name}.geo.json", geo), "run export_enderman.py"
+        assert same(RP_DIR / f"animations/{name}.animation.json", {"format_version": "1.8.0", "animations": clips}), "run export_enderman.py"
+        assert same(RP_DIR / f"animation_controllers/{name}.animation_controllers.json",
+                    {"format_version": "1.10.0", "animation_controllers": X.controllers(poses)})
+        entity, body = X.client(poses)
+        assert same(RP_DIR / f"entity/{name}.entity.json", entity) and same(RP_DIR / f"render_controllers/{name}.render_controllers.json", body)
+        assert (BP_DIR / "scripts/enderman_clips.js").read_text(encoding="utf-8") == X.clip_module(geo, clips, poses)
+        flying, spin = X.block_client()
+        assert same(RP_DIR / f"models/entity/{name}_block.geo.json", X.block_art(geo)) and same(RP_DIR / f"render_controllers/{name}_block.render_controllers.json", X.block_controllers())
+        assert same(RP_DIR / f"entity/{name}_block.entity.json", flying) and same(RP_DIR / f"animations/{name}_block.animation.json", spin)
+        for owner in (name, name + "_block"):
+            assert read_json(BP_DIR / f"entities/{owner}.json")["minecraft:entity"]["description"]["properties"]["infected:block_look"]["range"] == [0, len(X.LOOKS) - 1]
+        assert X.texture(model)[1] > 100
+        for look, image in X.skins(model).items():
+            with X.Image.open(RP_DIR / f"textures/entity/{name}{'' if look == 'default' else '_' + look}.png") as shipped:
+                assert np.array_equal(np.array(shipped), np.array(image)), look
 
-    bones = {b["name"] for b in geo["minecraft:geometry"][0]["bones"]}
-    assert len(bones) == 88 and sum(len(b.get("cubes", [])) for b in geo["minecraft:geometry"][0]["bones"]) == 321
-    for a in model["animations"]:
-        clip = clips.get(a["name"].replace(X.SOURCE_PREFIX, X.PREFIX))
-        if not clip:
-            continue
-        assert set(clip["bones"]) <= bones
-        for an in a["animators"].values():
-            by_kind = {}
-            for k in an["keyframes"]:
-                by_kind.setdefault(k["channel"], []).append(k)
-            for kind, keys in by_kind.items():
-                out = clip["bones"][an["name"]][kind]
-                sign = np.array({"rotation": (-1, -1, 1), "position": (-1, 1, 1), "scale": (1, 1, 1)}[kind])
-                point = lambda p: np.array([float(p[c]) for c in "xyz"]) * sign
-                single = [k for k in keys if len(k["data_points"]) == 1]
-                split = [k for k in keys if len(k["data_points"]) > 1]
-                want = np.array([point(k["data_points"][0]) for k in single])
-                flat = [(float(t), x) for t, v in out.items() for x in ((v["pre"], v["post"]) if isinstance(v, dict) else (v,))] if isinstance(out, dict) else [(0, out)]
-                ts, vs = np.array([f[0] for f in flat]), np.array([f[1] for f in flat], float)
-                got = np.array([np.interp([X.num(k["time"]) for k in single], ts, axis) for axis in vs.T]).T
-                assert np.abs(got - want).max() < X.TOLERANCE[kind] + .02, (a["name"], an["name"], kind)
-                for k in split:
-                    pair = out[str(X.num(k["time"]))]
-                    for side, p in zip(("pre", "post"), k["data_points"]):
-                        assert np.abs(np.array(pair[side]) - point(p)).max() < 1e-3, (a["name"], an["name"], k["time"])
+        bones = {b["name"] for b in geo["minecraft:geometry"][0]["bones"]}
+        assert len(bones) == 88 and sum(len(b.get("cubes", [])) for b in geo["minecraft:geometry"][0]["bones"]) == 321
+        for a in model["animations"]:
+            clip = clips.get(a["name"].replace(X.SOURCE_PREFIX, X.PREFIX))
+            if not clip:
+                continue
+            assert set(clip["bones"]) <= bones
+            for an in a["animators"].values():
+                by_kind = {}
+                for k in an["keyframes"]:
+                    by_kind.setdefault(k["channel"], []).append(k)
+                for kind, keys in by_kind.items():
+                    out = clip["bones"][an["name"]][kind]
+                    sign = np.array({"rotation": (-1, -1, 1), "position": (-1, 1, 1), "scale": (1, 1, 1)}[kind])
+                    point = lambda p: np.array([float(p[c]) for c in "xyz"]) * sign
+                    single = [k for k in keys if len(k["data_points"]) == 1]
+                    split = [k for k in keys if len(k["data_points"]) > 1]
+                    want = np.array([point(k["data_points"][0]) for k in single])
+                    flat = [(float(t), x) for t, v in out.items() for x in ((v["pre"], v["post"]) if isinstance(v, dict) else (v,))] if isinstance(out, dict) else [(0, out)]
+                    ts, vs = np.array([f[0] for f in flat]), np.array([f[1] for f in flat], float)
+                    got = np.array([np.interp([X.num(k["time"]) for k in single], ts, axis) for axis in vs.T]).T
+                    assert np.abs(got - want).max() < X.TOLERANCE[kind] + .02, (a["name"], an["name"], kind)
+                    for k in split:
+                        pair = out[str(X.num(k["time"]))]
+                        for side, p in zip(("pre", "post"), k["data_points"]):
+                            assert np.abs(np.array(pair[side]) - point(p)).max() < 1e-3, (a["name"], an["name"], k["time"])
+    else:
+        clips = read_json(RP_DIR / f"animations/{name}.animation.json")["animations"]
+        geo = read_json(RP_DIR / f"models/entity/{name}.geo.json")
+        bones = {b["name"] for b in geo["minecraft:geometry"][0]["bones"]}
+        assert len(bones) == 88 and sum(len(b.get("cubes", [])) for b in geo["minecraft:geometry"][0]["bones"]) == 321
 
     server = read_json(BP_DIR / f"entities/{name}.json")["minecraft:entity"]
     props = server["description"]["properties"]
@@ -377,16 +391,18 @@ def validate_skeleton():
         assert geo["description"]["identifier"] == client["geometry"]["default"]
         bones = {b["name"] for b in geo["bones"]}
         assert len(bones) == count and sum(len(b.get("cubes", [])) for b in geo["bones"]) == cubes
-        assert (RP_DIR / (client["textures"]["default"] + ".png")).read_bytes() == (source / "textures" / texture).read_bytes()
+        if source.exists():
+            assert (RP_DIR / (client["textures"]["default"] + ".png")).read_bytes() == (source / "textures" / texture).read_bytes()
         path = RP_DIR / f"animations/{name}.animation.json"
         clips = read_json(path)["animations"]
         lower = {}
         if name.endswith("archer"):
             lower_path = RP_DIR / "animations/mutant_skeleton_archer_lower.animation.json"
             lower = read_json(lower_path)["animations"]
-            import hitstop  # the exported gait loops, paced for hit-stop
-            expected = read_json(source / "exports/moving_lower.animation.json")["animations"]
-            assert lower == {k: hitstop.pace(clip) for k, clip in expected.items()}
+            if source.exists():
+                import hitstop  # the exported gait loops, paced for hit-stop
+                expected = read_json(source / "exports/moving_lower.animation.json")["animations"]
+                assert lower == {k: hitstop.pace(clip) for k, clip in expected.items()}
         controllers = {client["animations"].get(k) for k in ("actions", "upper", "voice")}
         assert set(clips) | set(lower) == set(client["animations"].values()) - controllers
         for clip in lower.values():
@@ -497,8 +513,9 @@ def validate_battles():
         assert states[name]["animations"] == [name]
         for state in ("default", "walk", "run", "attacking_cleave", "attacking_uppercut"):
             assert {name: f"q.property('infected:rage_move') == {move}"} in states[state]["transitions"], (state, name)
-    import export_zombie
-    assert not export_zombie.differences(), "run export_zombie.py"
+    if (ROOT / "models/Mutant Zombie/Mutant Zombie.bbmodel").exists():
+        import export_zombie
+        assert not export_zombie.differences(), "run export_zombie.py"
     particles = {read_json(p)["particle_effect"]["description"]["identifier"] for p in (RP_DIR / "particles").glob("*.json")}
     infect = (BP_DIR / "scripts/infection.js").read_text(encoding="utf-8")
     assert set(re.findall(r'spawnParticle\("(infected:\w+)"', rage + grip + feign + infect)) <= particles
@@ -532,7 +549,7 @@ def check_js_and_tests(bp_root: pathlib.Path, label: str) -> None:
         if bp_root == BP_DIR:
             return run([str(test_file)])
         src = test_file.read_text(encoding="utf-8").replace(
-            'path.join(__dirname, "../addon/Infected Mutants BP/',
+            'path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/',
             "path.join(" + json.dumps(str(bp_root)) + ', "',
         )
         try:

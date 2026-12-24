@@ -11,10 +11,9 @@ node_modules/
 *.mcaddon
 *.mcpack
 
-# Preview renders and audio previews
-models/*/renders/*
-# Pack icon source, read by the export scripts
-!models/Mutant Zombie/renders/portrait-refined.png
+# Source Blockbench projects, renders, reference art, and audio previews
+models/
+docs/reference/
 addon/*Preview.wav
 
 # Blockbench backups

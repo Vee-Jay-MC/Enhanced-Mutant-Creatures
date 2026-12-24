@@ -1,6 +1,6 @@
 // How the Mutant Enderman reads its opponents: our own bosses by their poses, any other mob by what it visibly does.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const helper=name=>require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,name)).find(f=>fs.existsSync(f)));
 const create=helper("golem_harness.cjs"), strangers=helper("stranger_bosses.cjs");
 const load=(file,names)=>Function(fs.readFileSync(path.join(dir,file),"utf8").replace(/^import .*;/gm,"").replaceAll("export ","")+"\nreturn {"+names+"};")();

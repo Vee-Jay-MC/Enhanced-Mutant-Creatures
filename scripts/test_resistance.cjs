@@ -4,7 +4,7 @@ const path = require("node:path");
 
 // 1. Validate damage_sensor trigger order and multipliers in mutant_zombie.json
 const entityJson = JSON.parse(
-    fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/entities/mutant_zombie.json"), "utf8")
+    fs.readFileSync(path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/entities/mutant_zombie.json"), "utf8")
 );
 const triggers = entityJson["minecraft:entity"].component_groups["infected:alive"]["minecraft:damage_sensor"].triggers;
 assert.equal(triggers[0].on_damage.event, "infected:play_dead", "the first fatal blow only seems to land");
@@ -38,7 +38,7 @@ assert.equal(triggers.at(-1).cause, "all", "catch-all multiplier must be last tr
 assert.equal(triggers.at(-1).damage_multiplier, 0.75);
 
 // 2. Test dynamic Resistance I/II and single-hit damage cap in main.js
-const source = ["battle_sense.js","runtime.js","fight_flow.js","berserker.js","infection.js","boss_grapple.js","false_death.js","main.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Infected Mutants BP/scripts",f),"utf8")).join("\n").replaceAll("export ","");
+const source = ["battle_sense.js","runtime.js","fight_flow.js","berserker.js","infection.js","boss_grapple.js","false_death.js","main.js"].map(f=>fs.readFileSync(path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts",f),"utf8")).join("\n").replaceAll("export ","");
 const handlers = {};
 const intervals = [];
 const effects = [];

@@ -1,7 +1,7 @@
 // Balance report: wand duels between all four bosses with the whole pack loaded. COUNTS=40 runs a wider sweep and prints every
 // pairing; PAIR=zombie-enderman limits it to one, so a sweep can run them side by side. The Zombie's walking and swings are a stand-in (see arena_harness.cjs), so its three rows are approximate.
 const assert=require("node:assert/strict"), fs=require("node:fs"), path=require("node:path");
-const dir=path.join(__dirname, "../addon/Infected Mutants BP/scripts");
+const dir=path.join(__dirname, "../addon/Enhanced Mutant Creatures BP/scripts");
 const arena=require([__dirname,path.join(process.cwd(),"scripts")].map(d=>path.resolve(d,"arena_harness.cjs")).find(f=>fs.existsSync(f)));
 const SEEDS=+process.env.COUNTS || 10, LIMIT=9000, NAMES=["zombie","skeleton_archer","iron_golem","enderman"];
 function duel(first,second,seed) {

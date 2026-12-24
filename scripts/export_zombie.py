@@ -6,7 +6,7 @@ import hitstop
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODEL = ROOT / "models/Mutant Zombie/Mutant Zombie.bbmodel"
-SHIPPED = ROOT / "addon/Infected Mutants RP/animations/mutant_zombie.animation.json"
+SHIPPED = ROOT / "addon/Enhanced Mutant Creatures RP/animations/mutant_zombie.animation.json"
 FLIP = {"rotation": (-1, -1, 1), "position": (-1, 1, 1), "scale": (1, 1, 1)}  # Blockbench space to pack space
 
 

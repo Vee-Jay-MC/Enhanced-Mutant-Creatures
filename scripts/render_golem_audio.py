@@ -9,7 +9,7 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import butter, sosfilt
 
-root = Path(__file__).resolve().parents[1] / "addon/Infected Mutants RP/sounds"
+root = Path(__file__).resolve().parents[1] / "addon/Enhanced Mutant Creatures RP/sounds"
 rate, tau = 44100, 2*np.pi
 rng = np.random.default_rng(2214)
 
