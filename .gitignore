@@ -1,0 +1,42 @@
+# Python caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# Packaged add-on (rebuilt by scripts/build_addon.py)
+*.mcaddon
+*.mcpack
+
+# Preview renders and audio previews
+models/*/renders/*
+# Pack icon source, read by the export scripts
+!models/Mutant Zombie/renders/portrait-refined.png
+addon/*Preview.wav
+
+# Blockbench backups
+*.bbmodel.bak
+*.bbmodel~
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+.vscode/
+.idea/
+
+# Logs, temp and OS files
+*.log
+*.tmp
+*.bak
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local agent instructions
+AGENTS.md
+CLAUDE.md
